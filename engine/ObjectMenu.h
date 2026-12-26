@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace refit {
+struct WorldChoice {
+    Interaction code;
+    Str text,why;
+    int icon=253;
+    bool enabled=true;
+};
+struct ObjectMenu {
+    GroundLabels labels;
+    std::vector<ObjectRef> list;
+    std::vector<WorldChoice> actions;
+    int left=0,top=0,page=0,focus=-1,skillPage=0;
+    bool skills=false;
+    bool open()const{return !list.empty();}
+    void clear(FieldWindows& windows){
+        list.clear();actions.clear();skills=false;focus=-1;page=skillPage=0;
+        windows.hide(Dock::Menu);windows.changed=true;
+    }
+    void reset(FieldWindows& p){
+        clear(p);labels.reset();p[Dock::Labels].areas.clear();
+    }
+    bool back(FieldWindows& p){
+        if(!open())return false;
+        if(skills){skills=false;skillPage=0;}
+        else if(focus>=0 && list.size()>1)focus=-1;
+        else clear(p);
+        p.changed=true;return true;
+    }
+    Obj* target()const{return unsigned(focus)<list.size()?list[focus].find():nullptr;}
+    void start(FieldWindows& p,std::vector<ObjectRef> rows,int x,int y){
+        clear(p);left=x+8;top=y-22;
+        list=std::move(rows);focus=list.size()==1?0:-1;
+        for(auto i:{Dock::Member,Dock::Orders})p.hide(i);
+        p.tip.clear();p.tooltip.destroy();
+    }
+    bool press(FieldWindows& p,bool right){
+        labels.outline.cancelled=true;
+        if(p.hover==Dock::Menu || p.hover==Dock::Labels)return false;
+        if(open()){clear(p);return true;}
+        if(!right || p.hover!=Dock::None || !insideMap(p.x,p.y) || p.capture!=Dock::None ||
+            world::gmouse_3d_current_mode>=2 || !worldInputAllowed())return false;
+        auto rows=labels.hits(p.x,p.y);
+        // A right click on empty ground still changes the original mouse mode.
+        if(rows.empty() || (rows.size()==1 && world::gmouse_3d_current_mode==0 && !alt()))return false;
+        start(p,std::move(rows),p.x,p.y);
+        return true;
+    }
+    void choices(Obj* obj){
+        actions.clear();
+        auto type=fieldKind(obj);
+        bool locked=(type==Kind::Door || type==Kind::Cache) && !exitTile(obj) && game::obj_is_locked(obj);
+        auto* match=locked?carriedKey(player(),obj):nullptr;
+        auto add=[&](Interaction code,const Str& label,int icon,bool ok=true,Str tip={}){
+            actions.push_back({code,label,tip,icon,ok});
+        };
+        if(type==Kind::Loose)add(Interaction::Pick,"Взять",261,pickupAllowed(obj),
+            pickupAllowed(obj)?"Подойти и взять":"Недостаточно места или веса");
+        if(type==Kind::Body)add(Interaction::Loot,"Обыскать",261);
+        if(type==Kind::Person && !inFight() && game::obj_action_can_talk_to(obj))add(Interaction::Talk,"Поговорить",263);
+        if(type==Kind::Machine || type==Kind::Passage)add(Interaction::Open,"Использовать",259);
+        if((type==Kind::Door && !exitTile(obj)) || type==Kind::Cache){
+            if(match && option(AutoKeys))add(Interaction::Key,"Открыть ключом",259,true,nameOf(match));
+            else{
+                add(Interaction::Open,type==Kind::Cache?"Обыскать":game::obj_is_open(obj)?"Закрыть":"Открыть",259);
+                if(match)add(Interaction::Key,"Применить ключ",259,true,nameOf(match));
+            }
+            if(locked)add(Interaction::Lock,"Взлом    "+num(game::skill_level(player(),skillIds[1]))+"%",257);
+        }
+        add(Interaction::Look,"Осмотреть",255);
+        if(!exitTile(obj)){
+            add(Interaction::Item,"Предмет на цель",261,affordable(inventoryCost()),priceHint("Выбрать в инвентаре",inventoryCost()));
+            add(Interaction::Skills,"Навыки",257);
+        }
+    }
+    void draw(Panel& p,Obj* obj,int visible){
+        auto& c=p.surface.raster;int w=c.w;
+        c.body({0,0,w,c.h});
+        Str name=skills?"НАВЫКИ":obj?nameOf(obj):"ОБЪЕКТЫ";
+        if(name.empty())name="ДЕЙСТВИЯ";
+        bool child=skills || (focus>=0 && list.size()>1);
+        {TextSize fit(100);
+            p.header({12,11,w-55,29},name);
+            p.keycap({w-42,11,29,29},{child?Verb::WorldBack:Verb::WorldExit},child?"<":"X",child?"Назад":"Закрыть");
+        }
+        int y=44;
+        if(focus<0){
+            page=limit(page,0,std::max(0,int(list.size())-visible));
+            for(int j=0;j<visible;++j,y+=32){
+                auto* who=list[j+page].find();if(!who)continue;
+                auto row=describeObject(who);
+                Rect r{13,y,w-26,31};Act a{Verb::WorldTarget,j+page};
+                p.keycap(r,a,"",row.title);
+                c.fit(row.art,{r.x+6,r.y+3,38,25});
+                c.text({r.x+50,r.y,w-91,30},row.display(),p.over==a?cream:brass,0,true);
+                if(row.searched)c.decal(83,r.right()-12,r.y+13);
+            }
+            if(int(list.size())>visible){
+                p.keycap({14,y,29,23},{Verb::WorldPage,-1},"<","Выше",false,page>0);
+                c.text({44,y,w-88,23},statsPair(page+visible,int(list.size())),cream,1,true);
+                p.keycap({w-44,y,29,23},{Verb::WorldPage,1},">","Ниже",false,page+visible<int(list.size()));
+            }
+        }else if(skills){
+            skillPage=limit(skillPage,0,std::max(0,7-visible));
+            for(int i=1+skillPage;i<=visible+skillPage;++i,y+=32){
+                Act a{Verb::WorldSkill,i};
+                p.keycap({13,y,w-26,31},a,"",skillTitle(i));
+                c.fit(skillArt(i),{17,y+3,29,25});
+                c.text({52,y,w-135,31},skillTitle(i),p.over==a?cream:brass,0,true);
+                c.text({w-77,y,51,31},num(game::skill_level(player(),skillIds[i]))+"%",green,2,true);
+            }
+        }else{
+            for(int i=0;i<int(actions.size());++i,y+=32){
+                auto& a=actions[i];
+                p.action({13,y,w-26,31},{Verb::WorldAction,i},a.text,a.icon,a.why,a.enabled);
+            }
+        }
+    }
+    void show(FieldWindows& p,int bottom){
+        if(!open())return;
+        if(!worldInputAllowed() || !lens.live){clear(p);return;}
+        auto* obj=target();
+        if(focus>=0 && !obj){clear(p);return;}
+        int w=283;
+        if(obj && !skills)choices(obj);
+        int count=!obj?int(list.size()):skills?7:int(actions.size());
+        int visible=std::min(count,7);
+        int h=60+visible*32+(visible<count?24:0);
+        int z=std::min(fieldZoom(),(bottom-8)*1000/h);
+        Rect at{limit(left,4,screenW()-w*z/1000-4),limit(top,4,bottom-h*z/1000-4),w*z/1000,h*z/1000};
+        TextSize fit(std::min(textPercent,115));
+        p.paint(Dock::Menu,at,w,h,[&](Panel& l){draw(l,obj,visible);});
+    }
+    bool action(FieldWindows& p,Gesture g){
+        auto a=g.a;
+        if(a.v<Verb::WorldLabel || a.v>Verb::WorldExit)return false;
+        if(g.drag)return true;
+        if(a.v==Verb::WorldLabel){
+            for(auto& row:labels.seen)if(row.ref.id==a.n){
+                if(auto* it=row.ref.find()){
+                    if(g.right)start(p,{row.ref},p.x,p.y);
+                    else interact(it,Interaction::Pick);
+                }
+                break;
+            }
+            return true;
+        }
+        if(a.v==Verb::WorldBack){back(p);return true;}
+        if(a.v==Verb::WorldExit){clear(p);return true;}
+        if(a.v==Verb::WorldTarget){focus=a.n;return true;}
+        if(a.v==Verb::WorldPage){page+=a.n;return true;}
+        auto* item=target();
+        if(!item){clear(p);return true;}
+        if(a.v==Verb::WorldSkill){clear(p);interact(item,Interaction::Skills,a.n);}
+        else if(a.v==Verb::WorldAction && unsigned(a.n)<actions.size()){
+            auto opt=actions[a.n];
+            if(!opt.enabled)return true;
+            if(opt.code==Interaction::Skills)skills=true;
+            else{clear(p);interact(item,opt.code);}
+        }
+        return true;
+    }
+    void paintOnMap(FieldWindows& p,int bottom){
+        labels.draw(p,bottom);
+        if(!open())return;
+        if(p.over.v==Verb::WorldTarget && unsigned(p.over.n)<list.size()){
+            if(auto* obj=list[p.over.n].find())contour(obj,cream);
+        }else if(auto* obj=target())contour(obj,cream);
+    }
+};
+ObjectMenu objectsMenu;
+} // namespace refit

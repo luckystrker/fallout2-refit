@@ -37,6 +37,9 @@ void squad(){
     tapAt(Dock::Crew,{Verb::Portrait,friend1->id},true);
     check(deck.crew.member==friend1->id,"Open member card");
     exportPanel("sulik",deck.pane[Dock::Member]);
+    check(std::none_of(deck.pane[Dock::Member].areas.begin(),deck.pane[Dock::Member].areas.end(),
+        [](auto& area){return area.action==Act{Verb::Details,1};}),"Reduced profile has no forecast tab");
+    showGrowth=true;deck.pane.changed=true;deck.update(true);
     tapAt(Dock::Member,{Verb::Details,1});exportPanel("growth",deck.pane[Dock::Member]);
     tapAt(Dock::Member,{Verb::Details,2});exportPanel("behavior",deck.pane[Dock::Member]);
     tapAt(Dock::Member,{Verb::Disposition,4});check(preview::disposition==2,"Unsupported preset disabled");
@@ -64,6 +67,6 @@ void squad(){
     exportPanel("crew-turn",deck.pane[Dock::Crew]);
     world::obj_dude=hero;preview::flags=0;
     friend1->critter.poison=0;world::partyMemberCount=2;
-    leaveField();inventoryMember=-1;
+    leaveField();inventoryMember=-1;showGrowth=false;
 }
 }

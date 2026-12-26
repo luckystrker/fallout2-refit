@@ -9,7 +9,8 @@ enum class Verb {
     More, TakeAll, SellAll, Balance, Deal, Table, Cash, Toggle, Button, Inspect, Scroll, Display,
     Compact, Recipient, TransferTo, AddOffer, Revise, Abort, AcceptLoss, CashLess, CashMore, CashAuto, CashMax, Payment, SubBag, Owner, EmptyTray,
     Trigger, Attack, Reload, Magazine, Rounds, Indicator, History, LogSize, HotSlot, ClearSlot, Top, Bottom,
-    Portrait, Order, TeamOrder, TeamMenu, Details, Disposition, SquadPage, Growth
+    Portrait, Order, TeamOrder, TeamMenu, Details, Disposition, SquadPage, Growth, Turn, TurnPage,
+    WorldLabel, WorldTarget, WorldAction, WorldSkill, WorldRoot, WorldPage, WorldOpen, WorldBack, WorldExit
 };
 struct Act {
     Verb v=Verb::None;

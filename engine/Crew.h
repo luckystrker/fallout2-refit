@@ -43,6 +43,7 @@ void portrait(Canvas& c,Obj* who,Rect r,bool active,bool hot){
     }
     if(active || hot)c.rim(r.inner(2),hot?cream:amber,active?brass:olive);
 }
+bool showGrowth=false;
 struct CrewPanel {
     int page=0,member=-1,tab=0,step=0,skip=0,items=0;
     bool commandsOpen=false;
@@ -117,14 +118,16 @@ struct CrewPanel {
         p.header({14,14,w-58,30},nameOf(who));
         p.keycap({w-43,14,29,30},{Verb::Cancel},"X","Закрыть карточку");
         TextSize fit(std::min(textPercent,110));
-        auto plan=growth.plan(who);
+        auto plan=showGrowth?growth.plan(who):GrowthPlan{};
         bool agent=who!=protagonist() && !inFight();
         if(!plan.valid() && tab==1)tab=0;
         if(!agent && tab==2)tab=0;
-        int t=(w-30)/3;
+        int tabs=1+int(plan.valid())+int(agent);
+        int t=(w-30)/tabs,index=0;
         for(int i=0;i<3;++i){
+            if((i==1 && !plan.valid()) || (i==2 && !agent))continue;
             const char* labels[]={"Состояние","Рост","Поведение"};
-            p.keycap({15+t*i,48,t,26},{Verb::Details,i},labels[i],
+            p.keycap({15+t*index++,48,t,26},{Verb::Details,i},labels[i],
                 i==1 && !plan.valid()?"У этого персонажа нет ступеней роста":"",i==tab,
                 i==0 || (i==1?plan.valid():agent));
         }

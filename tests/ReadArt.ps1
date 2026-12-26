@@ -58,6 +58,15 @@ public static class RefitLocalArt {
                 bw.Write(id);bw.Write(data.Length);bw.Write(data);
             }
             emit(-10,resolve("color.pal"));
+            var itemList=resolve(@"proto\items\items.lst");
+            if(itemList!=null)foreach(var entry in Encoding.ASCII.GetString(itemList).Replace("\r","").Split('\n')){
+                var name=entry.Trim().Split(' ','\t',',',';')[0];
+                if(!name.EndsWith(".pro",StringComparison.OrdinalIgnoreCase) || Path.GetFileName(name)!=name)continue;
+                var pro=resolve(@"proto\items\"+name);
+                if(pro==null || pro.Length<12 || pro[0]!=0)continue;
+                int index=(pro[1]<<16)+(pro[2]<<8)+pro[3];
+                emit(-20000-index,pro);
+            }
             var types=resolve(@"proto\critters\critters.lst");
             if(types!=null) {
                 var entries=Encoding.ASCII.GetString(types).Replace("\r","").Split('\n');
@@ -71,13 +80,14 @@ public static class RefitLocalArt {
                 }
             }
             for(int i=0;i<=4;i++) emit(-100-i,resolve("font"+i+".aaf"));
-            foreach(var folder in new []{"intrface","inven","skilldex","critters","tiles","walls","scenery"}) {
+            foreach(var folder in new []{"intrface","inven","skilldex","critters","tiles","walls","scenery","items"}) {
                 var dir=@"art\"+folder+@"\";
                 var raw=resolve(dir+folder+".lst"); if(raw==null) continue;
                 var rows=Encoding.ASCII.GetString(raw).Replace("\r","").Split('\n');
                 int kind=folder=="intrface"?6:(folder=="inven"?7:(folder=="skilldex"?10:(folder=="critters"?1:4)));
                 if(folder=="walls")kind=3;
                 if(folder=="scenery")kind=2;
+                if(folder=="items")kind=0;
                 for(int i=0;i<rows.Length;i++) {
                     var file=rows[i].Trim().Split(' ','\t',',',';')[0];
                     if (file.Length<2 || file.Contains("/") || file.Contains("\\") || file.Contains(":")) continue;

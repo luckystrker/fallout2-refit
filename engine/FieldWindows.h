@@ -37,6 +37,7 @@ struct FieldWindows {
             if(i==int(Dock::Labels) && windows[i].hit(s.localX(sx),s.localY(sy)).action.v==Verb::None)continue;
             if(int(world::window_index[s.id])>index){index=world::window_index[s.id];hit=Dock(i);}
         }
+        if(hit==Dock::None && (*this)[Dock::Labels].hit(sx,sy).action.v!=Verb::None)return Dock::Labels;
         return hit;
     }
     Hotspot point(int sx,int sy){
@@ -44,7 +45,8 @@ struct FieldWindows {
         auto hit=at(x,y);
         if(hover!=hit){(*this)[hover].over={};hover=hit;changed=true;}
         auto& p=(*this)[hit];
-        p.mx=p.surface.localX(x);p.my=p.surface.localY(y);
+        p.mx=hit==Dock::Labels?x:p.surface.localX(x);
+        p.my=hit==Dock::Labels?y:p.surface.localY(y);
         auto h=p.hit(p.mx,p.my);
         if(tip!=h.hint || over!=h.action){
             over=h.action;tip=h.hint;hoverAt=nowMs();

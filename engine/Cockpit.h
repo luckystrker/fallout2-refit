@@ -24,12 +24,13 @@ struct Cockpit {
         original=-1;saved=nullptr;
     }
     void leave(){
-        camera.cancel();
+        trail.reset();objectsMenu.reset(pane);tactics.reset();camera.cancel();
         crew.close(pane);pane.clear();restore();live=false;owner=-1;swallow=false;
         pending.clear();field.ammoMenu=field.targetSlot=-1;
     }
     void reset(){leave();off=hidden=false;board=Dashboard{};crew=CrewPanel{};inventoryMember=-1;feed={};}
     bool closePopup(){
+        if(objectsMenu.back(pane))return true;
         if(field.ammoMenu!=-1){field.ammoMenu=-1;pane.hide(Dock::Ammo);}
         else if(field.targetSlot!=-1)field.targetSlot=-1;
         else if(crew.close(pane)){}
@@ -45,6 +46,7 @@ struct Cockpit {
             return true;
         }
         if(off)return false;
+        if(scan==DIK_ESCAPE)trail.abort();
         if(scan==DIK_ESCAPE && closePopup())return true;
         return field.press(scan);
     }
@@ -56,11 +58,22 @@ struct Cockpit {
         if(button>1)return;
         bool& own=button?pane.right:pane.left;
         if(!down && own){own=false;swallow=true;}
-        else if(!down)return;
+        else if(!down){
+            if(!button && useMouse() && !objectsMenu.open() && world::gmouse_3d_current_mode==0){
+                pane.updatePoint();
+                if(pane.hover==Dock::None && insideMap(pane.x,pane.y))trail.note(cursorTile(pane.x,pane.y));
+            }
+            return;
+        }
         if(!useMouse())return;
         long x=0,y=0;game::mouse_get_position(&x,&y);auto hit=pane.point(x,y);
         if(down){
+            trail.abort();
             if(pane.capture!=Dock::None){own=true;return;}
+            if(field.ammoMenu<0 && objectsMenu.press(pane,button!=0)){
+                if(objectsMenu.open())crew.close(pane);
+                own=true;return;
+            }
             if(field.ammoMenu>=0 && pane.hover!=Dock::Ammo && hit.action.v!=Verb::Magazine){
                 closePopup();own=true;return;
             }
@@ -85,7 +98,9 @@ struct Cockpit {
         if(!useMouse())return false;
         pane.updatePoint();
         int dir=delta>0?-1:1;
-        if(crew.scroll(pane.hover,dir)){}
+        if(pane.hover==Dock::Menu || objectsMenu.open())objectsMenu.page+=dir;
+        else if(pane.hover==Dock::Turns)tactics.order.offset+=dir;
+        else if(crew.scroll(pane.hover,dir)){}
         else if(pane.hover==Dock::Ammo)board.offset+=dir;
         else if(pane.hover==Dock::Log || pane.over.v==Verb::History || pane.over.v==Verb::Bottom || pane.over.v==Verb::LogSize)
             board.monitor.scroll(dir);
@@ -94,6 +109,8 @@ struct Cockpit {
     }
     long run(Gesture g){
         auto a=g.a;
+        if(objectsMenu.action(pane,g))return -1;
+        if(a.v==Verb::Turn || a.v==Verb::TurnPage){tactics.order.click(a);return -1;}
         if((a.v>=Verb::Portrait && a.v<=Verb::Growth) || (g.drag && g.b.v==Verb::Portrait))
             return crew.action(pane,g);
         if(g.drag){
@@ -143,7 +160,7 @@ struct Cockpit {
         if(id>=Gather && id<=HealTeam){partyCommand(id);crew.pauseUntil=nowMs()+9000;return -1;}
         if(id==HideHud){
             hidden=!hidden;
-            if(hidden){pane.clear();field.ammoMenu=field.targetSlot=-1;}
+            if(hidden){objectsMenu.reset(pane);pane.clear();field.ammoMenu=field.targetSlot=-1;}
             else pane.changed=true;
             return -1;
         }
@@ -155,6 +172,7 @@ struct Cockpit {
         if(!enabled || off || busy)return native;
         if(!worldInputAllowed() || blockedByGame()){pending.clear();field.queue.clear();return native;}
         busy=true;
+        if(!objectsMenu.open() && pending.empty() && field.queue.empty())trail.tick(crew.pauseUntil);
         int event=-1;
         if(field.pendingRefill && !inFight() && canAct()){field.pendingRefill=false;refillTeam();}
         while(!pending.empty()){
@@ -208,12 +226,15 @@ struct Cockpit {
         }
         pane.updatePoint();
         camera.begin(pane,hidden?screenH():screenH()-156*fieldZoom()/1000);
+        tactics.update(pane,board,camera.height,hidden);
         lens.refresh();
         if(hidden){hideOriginal();return;}
         if(!pane.changed && !logbook.changed && nowMs()-drawn<88){pane.hint();pane.showDrag();return;}
         Font f;
         if(!paintBar()){leave();return;}
         crew.show(pane,barY());
+        tactics.order.show(pane);
+        objectsMenu.show(pane,barY());
         pane.changed=false;logbook.changed=false;drawn=nowMs();
         pane.hint();pane.showDrag();
     }

@@ -47,6 +47,10 @@ bool key(unsigned scanCode,bool down) {
     static bool swallowed[256]={};
     if (!enabled || scanCode>=256) return false;
     heldKeys[scanCode]=down;
+    if(deck.live && !deck.off && !active()){
+        objectsMenu.labels.key(scanCode,down);
+        deck.pane.changed=true;
+    }
     // A native key-down can open one of our screens before the key-up arrives.
     // Return each release to the same side that received its corresponding press.
     if (!down) {
@@ -130,6 +134,7 @@ void startScreen(Screen k) {
     ui.background.reset(r.w,r.h);
     view->init();
     if (k==Screen::Trade && trading())survey.rememberService(contact(),Shop);
+    if (k==Screen::Loot)noteSearched(contact());
     ui.dirty=true;
     trace("open "+num(int(k))+" "+statsPair(target.w,target.h)+" src="+num(from)+" view="+num(ui.surface.id));
 }
@@ -309,12 +314,38 @@ void fitGameWindow() {
                      w,h,SWP_NOACTIVATE|SWP_NOZORDER);
     if (diagnostics) trace("requested "+statsPair(w-frameW,h-frameH)+" game "+statsPair(screenW(),screenH()));
 }
+// The original loop tests the actor's regular AP first. Its next instruction
+// (the free-move check) is replaced only on the supported 1.02d instruction
+// sequence. The Space and Enter handlers remain stock.
+bool allowAutoEnd(){return letTurnFinish(enabled && !deck.off && worldInputAllowed());}
+static __declspec(naked) void endOfMovement(){
+    __asm {
+        pushad
+        call allowAutoEnd
+        test al,al
+        popad
+        jnz finish
+        push 0x422879
+        retn
+finish:
+        push 0x4228A8
+        retn
+    }
+}
+void installAutoEnd(){
+    constexpr BYTE check[]={0x83,0x3D,0x9C,0xD3,0x56,0x00,0x00,0x7E,0x2F};
+    if(!std::memcmp(reinterpret_cast<const void*>(0x422870),check,sizeof(check)))
+        sfall::MakeJump(0x422870,endOfMovement,2);
+}
 void install() {
     enabled=GetPrivateProfileIntA("Profile","Native",0,".\\Refit.ini")==1;
     if (!enabled) return;
     diagnostics=GetPrivateProfileIntA("Diagnostics","ScreenLog",0,".\\Refit.ini")!=0;
     trace("Refit / native init");
     installFieldCamera();
+    showGrowth=GetPrivateProfileIntA("Extras","GrowthPreview",0,".\\Refit.ini")!=0;
+    installAutoEnd();
+    installPassage();
     sfall::LoadGameHook::OnAfterGameInit() += fitGameWindow;
     sfall::LoadGameHook::OnAfterGameInit() += [](){settings.read();settings.apply();};
     sfall::LoadGameHook::OnGameModeChange() += changeMode;

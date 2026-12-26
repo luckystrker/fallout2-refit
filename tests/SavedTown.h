@@ -4,6 +4,7 @@ namespace scene {
 // A display-only fixture: read the elevation-zero square block and recognise
 // already-seen static wall/scenery records. No scripts, actors or live save IO.
 // This is deliberately not a game loader. Never write the result back.
+MapScene townForChecks;
 void savedTown() {
     std::ifstream f("Klamath.map",std::ios::binary);
     std::vector<Byte> data((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());
@@ -44,6 +45,7 @@ void savedTown() {
         beginView(Screen::Area);
         localView.scene.fit(canvas().w-92,canvas().h-190);
         show("klamath");
+        townForChecks=localView.scene;
         std::cout<<"Klamath fixture  "<<count<<" static objects, "<<localView.scene.floors.size()<<" floor tiles\n";
         check(localView.scene.objects.size()>4,"Static saved town geometry");
         survey=oldSurvey;

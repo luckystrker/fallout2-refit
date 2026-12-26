@@ -71,6 +71,10 @@ void aimAt(Dock dock,Act act){
     auto& p=deck.pane[dock];
     auto spot=std::find_if(p.areas.begin(),p.areas.end(),[&](auto& h){return h.action==act;});
     check(spot!=p.areas.end(),"Field button present");
+    if(dock==Dock::Labels){
+        preview::mx=spot->box.cx();preview::my=spot->box.cy();deck.pane.updatePoint();return;
+    }
+    check(p.surface.raster.w && p.surface.raster.h,"Valid widget surface");
     preview::mx=p.surface.rect.x+spot->box.cx()*p.surface.rect.w/p.surface.raster.w;
     preview::my=p.surface.rect.y+spot->box.cy()*p.surface.rect.h/p.surface.raster.h;
     deck.pane.updatePoint();
@@ -110,7 +114,8 @@ void barActions(){
     check(key(DIK_F8,true) && key(DIK_F8,false) && deck.off && !deck.live,"Native field fallback");
     check(!key(DIK_I,true) && !key(DIK_I,false),"Release native keys to the game");
     key(DIK_F8,true);key(DIK_F8,false);deck.update(true);
-    check(deck.live && !deck.off && world::num_windows==5 && deck.pane.exists(Dock::Crew),"Resume once");
+    check(deck.live && !deck.off && world::num_windows==6 && deck.pane.exists(Dock::Crew) &&
+        deck.pane.exists(Dock::Turns) && deck.pane.exists(Dock::Bar),"Resume once");
     preview::flags=0;
     leaveField();
 }
