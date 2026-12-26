@@ -1,0 +1,390 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace refit {
+void Inventory::rebuild() {
+    for (auto &items:list) items.rows.clear();
+    if (group) {
+        for (Obj* p:party()) list[0].add(p);
+    } else list[0].add(list[0].resolve(who()));
+    if (twoBags) list[1].add(receiver());
+    list[0].finish();list[1].finish();
+}
+void refreshBody() {
+    game::adjust_fid();
+    auto* hand=game::intface_is_item_right_hand()?world::i_rhand:world::i_lhand;
+    if(hand) game::inven_update_lighting(hand);
+    ui.dirty=true;
+}
+bool wear(const Row& r,int index) {
+    if (!r.valid() || !isMember(r.bag) || (inFight() && r.bag!=player())) return false;
+    if (index==0 && r.kind!=armor) return false;
+    if (r.bag!=world::inven_dude) {
+        if (r.kind==weapon && !game::ai_can_use_weapon(r.bag,r.it,index==1?2:0)) {
+            ui.message("Спутник не может использовать оружие");return false;
+        }
+        return game::inven_wield(r.bag,r.it,index==1?1:0)==0;
+    }
+    auto& slot=wornSlot(index);
+    if (index==0) {
+        Obj* prev=slot;
+        if (game::item_remove_mult(r.bag,r.it,1)!=0) return false;
+        slot=nullptr;
+        if (prev && game::item_add_mult(r.bag,prev,1)!=0) {
+            slot=prev;
+            game::item_add_force(r.bag,r.it,1);
+            return false;
+        }
+        game::adjust_ac(r.bag,prev,r.it);
+        slot=r.it;
+    } else {
+        game::switch_hand(r.it,&slot,nullptr,0);
+    }
+    refreshBody();
+    return slot==r.it;
+}
+bool takeOff(int index) {
+    Obj* who=bag.who();
+    if (index<0 || index>2 || !gear(who,index)) return false;
+    if (inFight() && who!=player()) return false;
+    if (who!=world::inven_dude) {
+        if (index!=0) return game::inven_unwield(who,index==1?1:0)==0;
+        Obj* old=gear(who,0);
+        old->flags&=~fo::ObjectFlag::Worn;
+        game::adjust_ac(who,old,nullptr);
+        return true;
+    }
+    auto& slot=wornSlot(index);
+    Obj* old=slot;
+    if (!old) return false;
+    slot=nullptr;
+    if (game::item_add_mult(who,old,1)!=0) {slot=old;return false;}
+    if(index==0) game::adjust_ac(who,old,nullptr);
+    refreshBody();
+    return true;
+}
+bool moveRow(const Row& r,Obj* to,int count) {
+    if (!r.valid() || r.locked || !to || r.bag==to || r.it==to || !contains(r.bag,r.it,count)) return false;
+    if (inFight()) {ui.message("В бою обмен недоступен");return false;}
+    if (isMember(to) && int64_t(r.weight)*count>spare(to)) {
+        ui.message("Перегруз. Свободно: "+num(spare(to)));
+        return false;
+    }
+    // Reject a bag inside itself even when the target is nested.
+    for (Obj* p=to;p;p=p->owner) if (p==r.it) return false;
+    if (game::item_move(r.bag,to,r.it,count)!=0) {
+        ui.message("Игра запретила перенос");return false;
+    }
+    ui.message("Перемещено: "+num(count)+"   "+r.title);
+    return true;
+}
+
+bool reload(Obj* who,Obj* gun,Obj* pack) {
+    if (!gun || !pack || game::item_get_type(gun)!=weapon || game::item_get_type(pack)!=ammo ||
+        !contains(who,pack) || !game::item_w_can_reload(gun,pack)) return false;
+    int pid=pack->protoId;
+    int left=game::item_w_reload(gun,pack);
+    if (left<0) return false;
+    if (!left) {game::item_remove_mult(who,pack,1); game::obj_destroy(pack);}
+    setPref('A',gun->protoId,pid);
+    return true;
+}
+void unload(const Row& r) {
+    if (!r.it || r.kind!=weapon || !game::item_w_can_unload(r.it)) return;
+    bool stored=bag.equip<0;
+    if (stored && (!r.valid() || game::item_remove_mult(r.bag,r.it,1))) return;
+    for (int i=0;i<100 && r.it->item.charges>0;i++) {
+        int before=r.it->item.charges;
+        Obj* pack=game::item_w_unload(r.it);
+        if (!pack) break;
+        fo::BoundRect rect;
+        game::obj_disconnect(pack,&rect);
+        game::item_add_force(r.bag,pack,1);
+        if (before==r.it->item.charges) break;
+    }
+    if(stored) game::item_add_force(r.bag,r.it,1);
+}
+void useThing(const Row& r) {
+    if (bag.equip>=0) {
+        if (takeOff(bag.equip)) bag.fresh();
+        return;
+    }
+    if (!r.valid()) return;
+    if (r.kind==container) {
+        if (bag.group || bag.focus!=0) {ui.message("Сначала выберите владельца");return;}
+        if (bag.list[0].path.size()>=9) return;
+        bag.list[0].path.push_back({r.id,r.pid});
+        bag.list[0].clearFilters();
+        return;
+    }
+    if (!isMember(r.bag)) {ui.message("Сначала переложите в рюкзак");return;}
+    if (inFight() && r.bag!=player()) {ui.message("Сейчас ход другого персонажа");return;}
+    if (r.kind==armor || r.kind==weapon) {
+        if (wear(r,r.kind==armor?0:bag.hand)) ui.message("Экипировано   "+r.title);
+        return;
+    }
+    if (r.kind==ammo) {
+        ui.message(reload(r.bag,gear(r.bag,bag.hand),r.it)?"Оружие перезаряжено":"Проверьте тип патронов и руку");
+        return;
+    }
+    Obj* p=r.bag;
+    int used=0;
+    if (r.kind==drug) {
+        if (game::item_d_take_drug(p,r.it)==0) {ui.message("Нет эффекта");return;}
+        if (game::item_remove_mult(p,r.it,1)!=0) return;
+        used=1;
+    } else if (game::obj_action_can_use(r.it)) {
+        if (game::item_remove_mult(p,r.it,1)!=0) return;
+        used=game::protinst_use_item(p,r.it);
+        if (used!=1) game::item_add_force(p,r.it,1);
+    } else {ui.message("Выберите предмет для руки или цель в мире");return;}
+    if (used==1) {
+        game::obj_connect(r.it,player()->tile,player()->elevation,nullptr);
+        game::obj_destroy(r.it);
+        ui.message("Использовано   "+r.title);
+    }
+}
+
+void chooseMember(bool to,int dir) {
+    int count=int(party().size());
+    if (count<2) {ui.message("Нет спутников рядом");return;}
+    auto& n=to?bag.recipient:bag.owner;
+    n=(n+count+dir)%count;
+    if(!to) {
+        bag.group=false;
+        bag.list[0].path.clear();bag.list[0].reset();
+        if (bag.owner==bag.recipient) bag.recipient=(bag.owner+1)%count;
+    }
+    bag.list[1].reset();bag.focus=0;bag.fresh();
+}
+void mark(const Row& r,Verb cmd) {
+    if (!r.it) return;
+    if (cmd==Verb::Pin) {flip('F',r.pid);return;}
+    if (r.protectedItem) {ui.message("Вещь защищена от массовой продажи");return;}
+    if(cmd==Verb::MarkType) flip('J',r.pid);
+    else if (pref('J',r.pid)) ui.message("Снимите пометку со всего типа");
+    else setPref('j',r.id,r.junk?0:r.pid);
+}
+void drawItemModal() {
+    Row r=bag.selected();
+    auto& c=canvas();
+    if (ui.dragging && !bag.popup && !bag.quantity && !bag.bind) {
+        if(ui.pressed.v==Verb::Select) {
+            auto& src=bag.list[ui.pressed.pane];
+            if (unsigned(ui.pressed.n)<src.rows.size()) itemIcon(src.rows[ui.pressed.n],{ui.mx-36,ui.my-23,72,46});
+        } else if(ui.pressed.v==Verb::Gear) {
+            itemIcon(describe(bag.who(),gear(bag.who(),ui.pressed.n)),{ui.mx-36,ui.my-23,72,46});
+        }
+    }
+    if (!bag.popup && !bag.quantity && !bag.bind) return;
+    ui.areas.clear();
+    ui.add({0,0,c.w,c.h},{Verb::Cancel});
+    if (!r.it) {bag.resetModal();return;}
+    if (bag.popup) {
+        int x=limit(bag.popupX,5,c.w-237),y=limit(bag.popupY,5,c.h-317);
+        c.body({x,y,232,312});
+        auto menu=[&](int n,Verb v,Str s,bool enabled=true,Str msg=""){
+            ui.keycap({x+20,y+17+n*28,192,27},{v},s,msg,false,enabled);
+        };
+        menu(0,Verb::ItemUse,defaultVerb(r),!inFight() || r.bag==player());
+        menu(1,Verb::Transfer,"Передать",!inFight() && bag.equip<0);
+        menu(2,Verb::Pin,r.fav?"Убрать из избранного":"В избранное");
+        menu(3,Verb::Mark,"Продать стопку",!r.protectedItem && bag.equip<0);
+        menu(4,Verb::MarkType,pref('J',r.pid)?"Снять со всего типа":"Продать весь тип",!r.protectedItem);
+        menu(5,Verb::Shortcut,"Быстрый слот");
+        menu(6,Verb::Unload,"Разрядить",r.kind==weapon && r.it->item.charges>0);
+        menu(7,Verb::Drop,"Выбросить",bag.equip<0 && r.pid!=moneyPid && !inFight());
+        menu(8,Verb::Inspect,"Описание");
+        menu(9,Verb::Cancel,"Закрыть");
+    } else {
+        Rect m{c.w/2-207,c.h/2-94,414,188};
+        int x=m.x,y=m.y;
+        c.body(m);
+        c.glass({x+16,y+16,382,75});
+        c.text({x+38,y+31,338,18},r.title,green,1);
+        if (bag.bind) {
+            c.text({x+38,y+51,336,20},"Выберите быстрый слот",soft,1);
+            for (int i=0;i<10;i++) ui.keycap({x+23+37*i,y+97,36,30},{Verb::Shortcut,i+1},num((i+1)%10));
+        } else {
+            c.text({x+32,y+51,348,20},"Вес: "+num(r.weight*bag.quantity)+"   Всего: "+num(r.qty),soft,1);
+            ui.keycap({x+23,y+97,70,29},{Verb::Minimum},"Мин.");
+            ui.keycap({x+96,y+97,42,29},{Verb::Minus},"-");
+            c.slit({x+143,y+97,128,29});
+            c.text({x+143,y+97,128,29},num(bag.quantity),green,1);
+            ui.keycap({x+276,y+97,42,29},{Verb::Plus},"+");
+            ui.keycap({x+321,y+97,70,29},{Verb::Maximum},"Все");
+            ui.push({x+27,y+136,174,28},{Verb::Confirm},bag.pending.v==Verb::Drop?"Выбросить":"Передать");
+        }
+        ui.push({x+216,y+136,173,28},{Verb::Cancel},"Отмена");
+    }
+}
+void bindSlot(int slot) {
+    auto r=bag.selected();
+    if (slot<0 || slot>9 || !r.it) return;
+    if (r.bag==player()) {
+        // The script layer owns the field shortcuts until the panel opens.
+        sfall::SetGlobalVar("RftHotID",r.pid);
+        sfall::SetGlobalVar("RftHotNo",slot+1);
+    }
+    setPref('H',int(bag.who()->protoId&65535)*16+slot,r.pid);
+    ui.message("Назначено: "+num((slot+1)%10)+"   "+r.title);
+    bag.resetModal();
+}
+void submitMove(Act command,int count) {
+    Row r=bag.selected();
+    if (!r.valid() || count<1 || count>r.qty) return;
+    if (command.v==Verb::Drop) {
+        if (inFight() || !isMember(r.bag) || r.pid==moneyPid) return;
+        for(int i=0;i<count;++i) {
+            Obj* obj=nullptr;
+            for(int n=0;n<r.bag->invenSize;++n) {
+                Obj* candidate=r.bag->invenTable[n].object;
+                if (candidate && candidate->protoId==r.pid && !(candidate->flags&wornMask) &&
+                    (i || candidate==r.it)) {obj=candidate;break;}
+            }
+            if (!obj) break;
+            int old=quantityOf(r.bag,r.pid);
+            game::obj_drop(r.bag,obj);
+            if (quantityOf(r.bag,r.pid)>=old) break;
+        }
+    } else {
+        Obj* target=bag.focus==1?bag.who():bag.receiver();
+        if (!bag.list[0].path.empty() && bag.focus==0) target=bag.who();
+        if (target==r.bag) {ui.message("Выберите другого получателя");return;}
+        moveRow(r,target,count);
+    }
+}
+void requestMove(Act a,Event e) {
+    auto r=bag.selected();
+    if (!r.valid()) return;
+    if ((e.ctrl && r.qty>1) || a.v==Verb::Drop) {bag.quantity=e.shift?r.qty:1;bag.pending=a;return;}
+    submitMove(a,e.shift?r.qty:1);
+}
+void itemScroll(Act hit,int amount) {
+    if(bag.quantity) {bag.quantity=limit(bag.quantity+amount,1,bag.selected().qty);return;}
+    if(bag.popup || bag.bind) return;
+    if (hit.v==Verb::Inspect) {bag.detailOffset=limit(bag.detailOffset+amount,0,16);return;}
+    int pane=hit.v==Verb::Select || hit.v==Verb::Scroll?hit.pane:bag.focus;
+    auto& list=bag.list[pane];
+    int count=listRows;
+    list.start=limit(list.start+amount,0,int(list.rows.size())-count);
+    list.select(limit(list.cursor+amount,list.start,list.start+count-1),count);
+    bag.focus=pane;bag.fresh();
+}
+void itemClick(Act a,Event e,bool twice) {
+    auto& list=bag.list[a.pane];
+    int dir=e.code==1?-1:1;
+    auto n=a.n;
+    if (a.v!=Verb::Find && a.v!=Verb::Language) bag.edit=-1;
+    if (a.v!=Verb::More) bag.popup=false;
+    if (a.v!=Verb::None && a.v!=Verb::Scroll) clickSound();
+    switch(a.v) {
+    case Verb::Back:
+        if (!list.path.empty()) list.path.pop_back();
+        list.clearFilters();break;
+    case Verb::Select:
+        if (unsigned(n)>=list.rows.size()) return;
+        bag.fresh();bag.focus=a.pane;list.select(n);
+        if (e.code==1) {
+            bag.popup=true;bag.popupX=e.x;bag.popupY=e.y;
+        } else if(twice || e.ctrl || e.shift) {
+            if (twice && !e.ctrl && !e.shift && !bag.twoBags && (bag.receiver()==bag.who() || bag.selected().kind==container)) useThing(bag.selected());
+            else requestMove({Verb::Transfer},e);
+        }
+        break;
+    case Verb::Find:case Verb::Language:
+        if(a.v==Verb::Language) ui.english=!ui.english;
+        bag.edit=a.pane;bag.focus=a.pane;bag.fresh();break;
+    case Verb::Clear:
+        if (n) list.clearFilters();else list.query.clear();
+        list.reset();bag.focus=a.pane;bag.fresh();break;
+    case Verb::Filter:list.cat=n;list.reset();bag.focus=a.pane;bag.fresh();break;
+    case Verb::Sort:list.order=(list.order+6+dir)%6;list.save();list.reset();break;
+    case Verb::Direction:list.reverse=!list.reverse;list.save();list.reset();break;
+    case Verb::Show:list.show=(list.show+3+dir)%3;list.reset();break;
+    case Verb::Source:case Verb::Other:chooseMember(a.v==Verb::Other,n*dir);break;
+    case Verb::Group:
+        bag.group=!bag.group;bag.list[0].reset();bag.list[0].path.clear();bag.focus=0;bag.fresh();break;
+    case Verb::Display:
+        if (party().size()<2) {ui.message("Сейчас в отряде только герой");return;}
+        bag.twoBags=!bag.twoBags;bag.focus=0;bag.fresh();break;
+    case Verb::Gear:
+        if (!gear(bag.who(),n)) return;
+        bag.fresh();bag.equip=n;
+        if (twice || e.code==1) {if (takeOff(n)) bag.fresh();}
+        break;
+    case Verb::Hand:bag.hand=3-bag.hand;break;
+    case Verb::Transfer:case Verb::Drop:requestMove(a,e);break;
+    case Verb::Unload:unload(bag.selected());break;
+    case Verb::ItemUse:useThing(bag.selected());break;
+    case Verb::Mark:case Verb::MarkType:case Verb::Pin:mark(bag.selected(),a.v);break;
+    case Verb::Shortcut:if(n) bindSlot(n-1);else bag.bind=true;break;
+    case Verb::More:bag.popup=true;bag.popupX=e.x-180;bag.popupY=e.y-248;break;
+    case Verb::Inspect:ui.message(protoName(bag.selected().pid,1));break;
+    case Verb::Minimum:bag.quantity=1;break;
+    case Verb::Maximum:bag.quantity=bag.selected().qty;break;
+    case Verb::Minus:case Verb::Plus:
+        bag.quantity=limit(bag.quantity+(a.v==Verb::Plus?1:-1)*(e.shift?10:1),1,bag.selected().qty);break;
+    case Verb::Confirm:submitMove(bag.pending,bag.quantity);bag.resetModal();break;
+    case Verb::Cancel:bag.resetModal();break;
+    default: break;
+    }
+}
+void itemDrag(Act src,Act dst,Event e) {
+    if (src.v==Verb::Gear && (dst.v==Verb::Select || dst.v==Verb::Scroll)) {
+        if (takeOff(src.n)) bag.fresh();
+        return;
+    }
+    if(src.v!=Verb::Select || unsigned(src.n)>=bag.list[src.pane].rows.size()) return;
+    bag.focus=src.pane;bag.list[src.pane].select(src.n);bag.fresh();
+    auto r=bag.selected();
+    if (!r.valid()) return;
+    if (dst.v==Verb::Gear) {
+        if (r.kind==ammo) reload(r.bag,gear(r.bag,dst.n),r.it);
+        else wear(r,dst.n);
+    } else if (dst.v==Verb::Other || dst.v==Verb::Transfer || ((dst.v==Verb::Select || dst.v==Verb::Scroll) && src.pane!=dst.pane)) {
+        requestMove({Verb::Transfer},e);
+    } else if (dst.v==Verb::Select && unsigned(dst.n)<bag.list[dst.pane].rows.size()) {
+        auto& target=bag.list[dst.pane].rows[dst.n];
+        if (!target.valid() || target.it==r.it) return;
+        if (target.kind==container) moveRow(r,target.it,e.shift?r.qty:1);
+        if (target.kind==weapon && r.kind==ammo) reload(r.bag,target.it,r.it);
+    }
+}
+void itemKey(Event e) {
+    int k=e.code;
+    ui.dirty=true;
+    if (k==DIK_ESCAPE) {
+        if (bag.popup || bag.quantity || bag.bind) bag.resetModal();
+        else if (bag.edit>=0) bag.edit=-1;
+        else if(!bag.list[0].path.empty()) itemClick({Verb::Back},e,false);
+        else closeScreen();
+        return;
+    }
+    if (bag.quantity) {
+        if (k==DIK_RETURN) itemClick({Verb::Confirm},e,false);
+        else if (k==DIK_BACK) bag.quantity=std::max(1,bag.quantity/10);
+        else if (k>=2 && k<=11) {
+            bag.quantity=limit((bag.numberInput?bag.quantity*10:0)+(k-1)%10,1,bag.selected().qty);
+            bag.numberInput=true;
+        }
+        return;
+    }
+    if (bag.popup) return;
+    if (bag.bind) {if (k>=2 && k<=11) bindSlot(k-2);return;}
+    if (bag.edit>=0) {
+        auto& edit=bag.list[bag.edit];
+        if (k==DIK_TAB) ui.english=!ui.english;
+        else if (k==DIK_RETURN) bag.edit=-1;
+        else if (textKey(edit.query,k,ui.english)) edit.reset();
+        return;
+    }
+    auto& list=bag.list[bag.focus];
+    if(k==DIK_F && e.ctrl) {bag.edit=bag.focus;bag.fresh();}
+    else if(k>=2 && k<=8) {list.cat=k-2;list.reset();bag.fresh();}
+    else if(k==DIK_I) closeScreen();
+    else if(k==DIK_RETURN) useThing(bag.selected());
+    else if(k==DIK_UP || k==DIK_LBRACKET) {list.select(list.cursor-1);bag.fresh();}
+    else if(k==DIK_DOWN || k==DIK_RBRACKET) {list.select(list.cursor+1);bag.fresh();}
+    else if(k==DIK_NEXT || k==DIK_PRIOR) itemScroll({},k==DIK_NEXT?listRows:-listRows);
+}
+} // namespace refit

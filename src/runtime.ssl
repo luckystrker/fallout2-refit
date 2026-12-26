@@ -3,7 +3,7 @@ procedure resolve_mode(variable mode) begin
     if (mode bwand COUNTER) then return active;
     if (mode bwand TRADE) then return BARTERING;
     if (mode bwand LOOT) then return LOOTING;
-    if (mode bwand BAG) then return ITEMS;
+    if (mode bwand BAG) then return (0 if nativeUI else ITEMS);
     if (mode bwand MAPVIEW) then return LOCAL;
     if (mode bwand SKILLS) then return SKILLBOOK;
     if (mode bwand PIP) then return JOURNAL;
@@ -370,6 +370,7 @@ procedure start begin
         orders := string_split("-1|0|0|0|2|3|8|5|7|-1|1|6","|");
         fix_array(orders);
         unsafeOK := get_ini_setting("Refit.ini|Profile|Engine") == 1 and get_ini_setting("ddraw.ini|Debugging|AllowUnsafeScripting") > 0;
+        nativeUI := get_ini_setting("Refit.ini|Profile|Native") == 1;
         autoMode := get_ini_setting("Refit.ini|Profile|Auto") == 1;
         if (not(GET("run"))) then SET("run",max(1,get_uptime bwand 0x7FFFFFFF));
         set_sfall_global("RftRun02",GET("run"));
@@ -406,6 +407,11 @@ procedure start begin
             reviewBusy := 1;
             call_offset_v0(0x445CA0);
             reviewBusy := 0;
+        end
+        if (nativeUI and get_sfall_global_int("RftHotNo") > 0) then begin
+            SET(slot_key(get_sfall_global_int("RftHotNo")-1),get_sfall_global_int("RftHotID"));
+            set_sfall_global("RftHotNo",0);
+            hudDirty := 1;
         end
         call hover_update;
         if (active) then begin

@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([switch]$TestGame,[ValidateSet('game','integration')][string]$Profile='integration')
+param([switch]$TestGame,[ValidateSet('game','integration','native')][string]$Profile='integration')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $relative = 'mods/Refit.dat/scripts/gl_refit.int'

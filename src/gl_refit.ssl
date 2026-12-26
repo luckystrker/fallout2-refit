@@ -193,3 +193,5 @@ variable deferredTrade;
 variable atlas;
 variable atlasTime;
 variable marks;
+
+variable nativeUI;

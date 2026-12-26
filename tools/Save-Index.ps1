@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([ValidateSet('game','integration')][string]$Profile = 'integration', [switch]$Resume)
+param([ValidateSet('game','integration','native')][string]$Profile = 'integration', [switch]$Resume)
 $ErrorActionPreference='Stop'
 $base = Join-Path (Split-Path $PSScriptRoot) ".local/$Profile"
 $encoding = [Text.Encoding]::GetEncoding(1251)

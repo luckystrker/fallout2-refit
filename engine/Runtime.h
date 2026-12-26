@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace refit {
+bool enabled=false;
+bool inFrame=false;
+bool bypass=false;
+bool active() { return enabled && ui.kind!=Screen::None && !ui.lock; }
+bool captureMouse() {return active();}
+void enqueue(int type,int code) {
+    long x=0,y=0;
+    game::mouse_get_position(&x,&y);
+    auto& win=ui.surface;
+    if (ui.events.size()<80)
+        ui.events.push_back({type,code,win.localX(x),win.localY(y),ctrl(),shift(),alt()});
+}
+bool wheel(int delta) {
+    if (!active()) return false;
+    enqueue(3,delta>0?-1:1);
+    return true;
+}
+bool key(unsigned scanCode,bool down) {
+    static bool swallowed[256]={};
+    if (scanCode>=256) return false;
+    heldKeys[scanCode]=down;
+    // A native key-down can open one of our screens before the key-up arrives.
+    // Return each release to the same side that received its corresponding press.
+    if (!down) {
+        bool ours=swallowed[scanCode];
+        swallowed[scanCode]=false;
+        return ours;
+    }
+    swallowed[scanCode]=false;
+    if (!active()) return false;
+    if (scanCode==DIK_LCONTROL || scanCode==DIK_RCONTROL || scanCode==DIK_LSHIFT ||
+        scanCode==DIK_RSHIFT || scanCode==DIK_LMENU || scanCode==DIK_RMENU ||
+        (scanCode==DIK_F4 && alt())) return false;
+    swallowed[scanCode]=true;
+    if (scanCode==DIK_NUMPAD8) scanCode=DIK_UP;
+    if (scanCode==DIK_NUMPAD2) scanCode=DIK_DOWN;
+    if (scanCode==DIK_NUMPAD6) scanCode=DIK_RIGHT;
+    if (scanCode==DIK_NUMPAD4) scanCode=DIK_LEFT;
+    if (scanCode==DIK_NUMPADENTER) scanCode=DIK_RETURN;
+    enqueue(0,scanCode);
+    return true;
+}
+void mouse(unsigned button,bool down) {
+    if (active() && button<2) enqueue(down?1:2,button);
+}
+
+void detach(bool restore) {
+    if (ui.kind==Screen::None) return;
+    ui.lock=true;
+    ui.surface.destroy();
+    if (restore) ui.reveal();
+    trace("close "+num(int(ui.kind)));
+    ui=Panel{};
+    bag=Inventory{};
+    sprites.prune();
+}
+Screen mode() {
+    auto m=sfall::GetLoopFlags();
+    if ((m&sfall::INVENTORY) && !(m&(sfall::INTFACEUSE|sfall::INTFACELOOT|sfall::BARTER))) return Screen::Inventory;
+    return Screen::None;
+}
+void changeMode(DWORD state) {
+    if (!enabled) return;
+    auto k=mode();
+    if (k==Screen::None) bypass=false;
+    if (ui.kind!=Screen::None && k!=ui.kind) detach(false);
+}
+void startScreen(Screen k) {
+    if (k==Screen::None || !player() || screenW()<800 || screenH()<480) return;
+    if (!lookup(world::i_wid) || !world::inven_dude) return;
+    auto target=centerRect(invW,invH,0);
+    if (!ui.surface.create(invW,invH,target)) {bypass=true;return;}
+    ui.kind=k;
+    ui.hide(world::i_wid);
+    bag.init();
+    inventoryBackdrop(ui.background);
+    ui.dirty=true;
+    trace("open "+num(int(k))+" "+statsPair(target.w,target.h)+" src="+num(world::i_wid)+" view="+num(ui.surface.id));
+}
+void fallback() {
+    bypass=true;
+    detach(true);
+}
+void closeScreen() {
+    ui.lock=true;
+    sfall::TapKey(DIK_ESCAPE);
+}
+void paint() {
+    if (ui.kind==Screen::None || !ui.surface.ready()) return;
+    Font font;
+    ui.areas.clear();
+    canvas()=ui.background;
+    bag.rebuild();
+    drawInventory();
+    drawItemModal();
+    ui.tooltip();
+    ui.surface.show();
+    if (diagnostics) {
+        static Str last;
+        auto z=bag.selected();
+        auto marker="bag rows="+statsPair(int(bag.list[0].rows.size()),int(bag.list[1].rows.size()))+" index="+num(bag.focus)+" pid="+num(z.pid)+
+            " search="+num(bag.edit)+" hands="+statsPair(gear(bag.who(),1)?gear(bag.who(),1)->protoId:0,gear(bag.who(),2)?gear(bag.who(),2)->protoId:0)+
+            " kg="+num(burden(bag.who()))+" HP="+num(bag.who()->critter.health)+" modal="+statsPair(bag.popup,bag.quantity);
+        if (marker!=last) {trace(marker);last=marker;}
+    }
+    ui.lastDraw=nowMs();
+    ui.dirty=false;
+}
+void hover(int x,int y) {
+    if (ui.mx==x && ui.my==y) return;
+    ui.mx=x; ui.my=y;
+    if (ui.pressed.v!=Verb::None && std::abs(ui.downX-x)+std::abs(ui.downY-y)>5) ui.dragging=true;
+    auto hot=ui.hit(x,y);
+    if (hot.action!=ui.over || hot.hint!=ui.tip) {
+        ui.over=hot.action;
+        ui.tip=hot.hint;
+        ui.lastHover=nowMs();
+        ui.dirty=true;
+    }
+    if (ui.dragging) ui.dirty=true;
+}
+void process(Event e) {
+    if (!e.type) {
+        if (e.code==DIK_F8 && !bag.bind) {fallback();return;}
+        itemKey(e);
+        return;
+    }
+    // sfall reports buttons before the engine applies this frame's mouse delta.
+    // Use the engine coordinates once that move is visible.
+    long x=0,y=0; game::mouse_get_position(&x,&y);
+    e.x=ui.surface.localX(x); e.y=ui.surface.localY(y);
+    hover(e.x,e.y);
+    auto target=ui.hit(e.x,e.y);
+    if (e.type==3) {
+        itemScroll(target.action,e.code);
+    } else if (e.type==1) {
+        ui.downX=e.x;ui.downY=e.y;ui.pressed=target.action;ui.dragging=false;
+    } else {
+        Act a=target.action;
+        bool twice=ui.previous==a && nowMs()-ui.lastClick<370 && !e.code;
+        if (ui.dragging && !e.code) itemDrag(ui.pressed,a,e);
+        else if (a==ui.pressed && target.enabled) {
+            if (a.v==Verb::Close) closeScreen();
+            else itemClick(a,e,twice);
+        } else if (!target.enabled && !target.hint.empty()) ui.message(target.hint);
+        ui.lastClick=twice?0:nowMs();
+        ui.previous=a;
+        ui.pressed={};
+        ui.dragging=false;
+    }
+    ui.dirty=true;
+}
+void frame() {
+    if (!enabled || inFrame || bypass || ui.lock || !sfall::IsGameLoaded()) return;
+    if (sfall::GetLoopFlags() & (sfall::COUNTERWIN|sfall::SPECIAL)) return;
+    inFrame=true;
+    Screen desired=mode();
+    if (ui.kind!=desired) {
+        detach(false);
+        if (desired!=Screen::None) startScreen(desired);
+    }
+    if (active()) {
+        if (ui.dirty) paint();
+        while (!ui.events.empty() && active()) {
+            auto e=ui.events.front();
+            ui.events.pop_front();
+            process(e);
+            if (active() && ui.dirty && !ui.events.empty()) paint();
+        }
+        if (active()) {
+            long x=0,y=0;
+            game::mouse_get_position(&x,&y);
+            hover(ui.surface.localX(x),ui.surface.localY(y));
+            auto now=nowMs();
+            if (now>=bag.nextTurn) {
+                bag.rotation=(bag.rotation+1)%6;
+                bag.nextTurn=now+560;
+                ui.dirty=true;
+            }
+            if (ui.changed && now-ui.changed>3700) {ui.status.clear();ui.changed=0;ui.dirty=true;}
+            if (!ui.tip.empty() && now-ui.lastHover>=400 && ui.lastDraw-ui.lastHover<400) ui.dirty=true;
+            if (ui.dirty) paint();
+        }
+    }
+    inFrame=false;
+}
+// Mash's resizable renderer uses its own previous window placement on startup.
+// Apply a requested *client* size once while the main menu is being initialized.
+// Respect maximized, borderless and fullscreen profiles and allow manual resizing.
+void fitGameWindow() {
+    auto* path=".\\f2_res.ini";
+    if (GetPrivateProfileIntA("MAIN","WINDOWED",0,path)!=1 ||
+        GetPrivateProfileIntA("MAIN","WINDOWED_FULLSCREEN",0,path) ||
+        GetPrivateProfileIntA("MAIN","SCALE_2X",0,path) ||
+        !GetPrivateProfileIntA("Profile","FitWindow",1,".\\Refit.ini")) return;
+    HWND handle=(HWND)world::getInt(FO_VAR_GNW95_hwnd);
+    RECT window{},client{},work{};
+    if (!handle || IsZoomed(handle) || !(GetWindowLong(handle,GWL_STYLE)&WS_THICKFRAME) ||
+        !GetWindowRect(handle,&window) || !GetClientRect(handle,&client)) return;
+    MONITORINFO mi={sizeof(mi)};
+    if (!GetMonitorInfo(MonitorFromWindow(handle,MONITOR_DEFAULTTONEAREST),&mi)) return;
+    work=mi.rcWork;
+    int frameW=window.right-window.left-client.right,frameH=window.bottom-window.top-client.bottom;
+    int w=std::min<int>(work.right-work.left,GetPrivateProfileIntA("MAIN","SCR_WIDTH",0,path)+frameW);
+    int h=std::min<int>(work.bottom-work.top,GetPrivateProfileIntA("MAIN","SCR_HEIGHT",0,path)+frameH);
+    if (w-frameW<800 || h-frameH<480) return;
+    if (w!=window.right-window.left || h!=window.bottom-window.top)
+        SetWindowPos(handle,nullptr,work.left+(work.right-work.left-w)/2,work.top+(work.bottom-work.top-h)/2,
+                     w,h,SWP_NOACTIVATE|SWP_NOZORDER);
+    if (diagnostics) trace("requested "+statsPair(w-frameW,h-frameH)+" game "+statsPair(screenW(),screenH()));
+}
+void install() {
+    enabled=GetPrivateProfileIntA("Profile","Native",0,".\\Refit.ini")==1;
+    if (!enabled) return;
+    diagnostics=GetPrivateProfileIntA("Diagnostics","ScreenLog",0,".\\Refit.ini")!=0;
+    trace("Refit / native init");
+    sfall::LoadGameHook::OnAfterGameInit() += fitGameWindow;
+    sfall::LoadGameHook::OnGameModeChange() += changeMode;
+    sfall::LoadGameHook::OnGameReset() += []() {detach(false);bypass=false;sprites.clear();};
+    sfall::OnMouseClick() += mouse;
+    sfall::OnInputLoop() += frame;
+}
+} // namespace refit

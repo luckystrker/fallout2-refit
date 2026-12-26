@@ -11,3 +11,7 @@
 !/tests/*.ps1
 !/docs/
 !/docs/*.md
+!/engine/
+!/engine/*.cpp
+!/engine/*.h
+!/engine/*.inc

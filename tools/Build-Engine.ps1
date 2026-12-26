@@ -1,0 +1,87 @@
+#Requires -Version 7.0
+[CmdletBinding()]
+param([switch]$Install)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+$work = Join-Path $root '.local'
+$base = Join-Path $work 'native'
+$src = Join-Path $work 'sfall/sfall'
+$dest = Join-Path $work 'engine'
+$vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio/Installer/vswhere.exe'
+$vs = & $vswhere -latest -version '[17,18)' -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (!$vs) { throw 'Visual Studio 2022 with MSVC for Win32 is required' }
+if (!(Test-Path "$src/ddraw.sln") -or !(Test-Path "$work/DXSDK/DXSDK_Jun2010/Lib/x86/dinput.lib")) {
+    throw 'Run tools/Get-EngineSdk.ps1 first'
+}
+if ((git -C "$work/sfall" rev-parse HEAD) -ne '82f6b04e3b9f3bbaa177fc66b1231dd8f7c25377') { throw 'Expected sfall v4.5.2' }
+if (!(Test-Path "$dest/ddraw.sln")) {
+    $null = [IO.Directory]::CreateDirectory($dest)
+    robocopy $src $dest /E /XJ /XD Release Debug ReleaseXP DevXP .vs /XF *.obj *.exe *.pdb *.dll /R:0 /W:0 /NFL /NDL /NP /NJH /NJS
+    if ($LASTEXITCODE -ge 8) { throw 'Failed to copy sfall sources.' }
+}
+# Write only changed sources to preserve incremental builds. Keep the upstream checkout intact.
+function Write-RefitSource([string]$Path, [string]$Content, [Text.Encoding]$Encoding) {
+    if (!(Test-Path -LiteralPath $Path) -or [IO.File]::ReadAllText($Path,$Encoding) -cne $Content) {
+        [IO.File]::WriteAllText($Path,$Content,$Encoding)
+    }
+}
+function Edit-RefitSource([string]$Name,[array]$Changes) {
+    $enc = [Text.Encoding]::Latin1
+    $source = [IO.File]::ReadAllText("$src/$Name",$enc)
+    foreach ($change in $Changes) {
+        if (!$source.Contains($change[0])) { throw "Unrecognised $Name source near $($change[0])" }
+        $source = $source.Replace($change[0], ($change[1..($change.Count - 1)] -join ''))
+    }
+    Write-RefitSource "$dest/$Name" $source $enc
+}
+$nl = [Environment]::NewLine
+$entry = '<ClCompile Include="main.cpp" />'
+Edit-RefitSource ddraw.vcxproj @(, @($entry, $entry + $nl + '    <ClCompile Include="Refit.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader><AdditionalOptions>/source-charset:utf-8 /execution-charset:.1251 /std:c++17 %(AdditionalOptions)</AdditionalOptions></ClCompile>'))
+Edit-RefitSource main.cpp @(
+    @('#include "Modules\Worldmap.h"', '#include "Modules\Worldmap.h"' + $nl + '#include "Bridge.h"'),
+    @('manager.initAll();', 'manager.initAll();' + $nl + '    refit::install();')
+)
+Edit-RefitSource InputFuncs.cpp @(
+    @('#include "Modules\HookScripts\Common.h"', '#include "Modules\HookScripts\Common.h"' + $nl + '#include "Bridge.h"'),
+    @('if (useScrollWheel) {', 'if (MouseState.lZ && refit::wheel(MouseState.lZ)) MouseState.lZ = 0;' + $nl + '        if (useScrollWheel) {'),
+    @('std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));','if (refit::captureMouse()) MouseState.rgbButtons[0] = MouseState.rgbButtons[1] = 0;' + $nl + '        std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));'),
+    @('HookCommon::KeyPressHook(&dxKey,', 'if (refit::key(dxKey,state != 0)) { buf[i].dwOfs = 102; continue; }' + $nl + '                HookCommon::KeyPressHook(&dxKey,')
+)
+$macroFile = 'FalloutEngine/Functions_def.h'
+$wrappers = [IO.File]::ReadAllText("$src/$macroFile",[Text.Encoding]::Latin1)
+Write-RefitSource "$dest/$macroFile" ($wrappers + $nl + '#include "../EngineCalls.inc"' + $nl) ([Text.Encoding]::Latin1)
+foreach ($unit in Get-ChildItem "$root/engine" -File | Where-Object Extension -In '.cpp','.h','.inc') {
+    if ((Test-Path -LiteralPath "$src/$($unit.Name)")) { throw "Conflict with sfall file $($unit.Name)" }
+    Write-RefitSource "$dest/$($unit.Name)" ([IO.File]::ReadAllText($unit.FullName)) ([Text.UTF8Encoding]::new($false))
+}
+$log = "$work/build-native.log"
+$oldDir = $env:DXSDK_DIR
+$oldCL = $env:CL
+try {
+    $env:DXSDK_DIR = "$work\DXSDK\DXSDK_Jun2010\"
+    $env:CL = '/MP6 /Zc:strictStrings- /wd4005'
+    & "$vs/MSBuild/Current/Bin/MSBuild.exe" "$dest/ddraw.sln" /nologo /t:Build /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 /p:WindowsTargetPlatformVersion=10.0 /p:PostBuildEventUseInBuild=false /verbosity:minimal *> $log
+    if ($LASTEXITCODE) {
+        Get-Content $log | Select-String -Pattern 'error|ошибка' | Select-Object -First 6 | ForEach-Object Line
+        Get-Content $log -Tail 5
+        throw "Native build failed. See $log"
+    }
+} finally {
+    $env:DXSDK_DIR = $oldDir
+    $env:CL = $oldCL
+}
+$dll = "$dest/Release/ddraw.dll"
+if ($Install) {
+    if ((Get-FileHash "$base/fallout2.exe").Hash -ne '048684F802B05859E2B160FA358BE1B99075BF31B49A312A536645581AA16B5F') { throw 'Unsupported test game' }
+    if ((Get-Item "$base/ddraw.dll").VersionInfo.FileVersion -ne '4.5.2') { throw 'Tested with sfall 4.5.2 only' }
+    if (Get-Process -Name fallout2 -ErrorAction SilentlyContinue | Where-Object Path -eq "$base\fallout2.exe") { throw 'Close the test window first' }
+    if (!(Test-Path "$work/ddraw.before-refit")) { Copy-Item "$base/ddraw.dll" "$work/ddraw.before-refit" }
+    # The mod has its own filters and shortcuts. Do not load an extra column over them.
+    $order = "$base/mods/mods_order.txt"
+    $orders = [IO.File]::ReadAllText($order,[Text.Encoding]::Latin1)
+    $orders = $orders -replace '(?im)^[ \t]*InventoryFilter\.dat[ \t]*\r?\n?', ''
+    [IO.File]::WriteAllText($order,$orders,[Text.Encoding]::Latin1)
+    Copy-Item $dll "$base/ddraw.dll" -Force
+    if ((Get-FileHash $dll).Hash -ne (Get-FileHash "$base/ddraw.dll").Hash) { throw 'Engine verification failed' }
+}
+Get-Item $dll | Select-Object FullName,Length

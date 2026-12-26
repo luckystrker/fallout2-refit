@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([ValidateSet('game','integration')][string]$Profile = 'integration')
+param([ValidateSet('game','integration','native')][string]$Profile = 'integration')
 $ErrorActionPreference = 'Stop'
 $base = Join-Path (Split-Path $PSScriptRoot) ".local/$Profile"
 if (!(Test-Path -LiteralPath "$base/fallout2.exe")) { throw 'Missing test game' }
@@ -16,6 +16,6 @@ foreach ($pair in @(@('CombatControl','Mode',2),@('Highlighting','Corpses',1),@(
     $ini = $ini -replace $pat,('$'+'{1}'+$pair[2])
 }
 [IO.File]::WriteAllText($file,$ini,[Text.Encoding]::Latin1)
-@('[Profile]',"Engine=$([int]$engine)",'Auto=0') | Set-Content "$base/Refit.ini" -Encoding ascii
+@('[Profile]',"Engine=$([int]$engine)",'Auto=0',"Native=$([int]($Profile -eq 'native'))") | Set-Content "$base/Refit.ini" -Encoding ascii
 & "$PSScriptRoot/Save-Index.ps1" -Profile $Profile
 Write-Host "Native engine integration: $engine"

@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace refit {
+enum class Screen { None, Inventory, Loot, Trade, Journal, Area, Map, Settings, Saves, Skills, Record, Talk };
+enum class Verb {
+    None, Close, Basic, Select, Back, Forward, Page, Prev, Next, Source, Group, Other,
+    Find, Clear, Language, Filter, Sort, Direction, Show, Hand, Gear, Transfer, ItemUse, Drop, Unload,
+    Pin, Mark, MarkType, Shortcut, Cancel, Quantity, Minimum, Maximum, Minus, Plus, Confirm,
+    More, TakeAll, SellAll, Balance, Deal, Table, Cash, Toggle, Button, Inspect, Scroll, Display
+};
+struct Act {
+    Verb v=Verb::None;
+    int n=0, pane=0;
+    bool operator==(Act other) const {return v==other.v && n==other.n && pane==other.pane;}
+    bool operator!=(Act other) const {return !(*this==other);}
+};
+struct Hotspot {
+    Rect box;
+    Act action;
+    Str hint;
+    bool enabled;
+};
+struct Event {
+    int type; // 0 scan code, 1 mouse down, 2 mouse up, 3 wheel
+    int code;
+    int x=0,y=0;
+    bool ctrl=false,shift=false,alt=false;
+};
+// Track modifiers at the same point DirectInput reports each key. Polling the
+// Windows state afterwards loses short chords between consecutive engine frames.
+bool heldKeys[256]={};
+bool ctrl() {return heldKeys[DIK_LCONTROL] || heldKeys[DIK_RCONTROL];}
+bool shift() {return heldKeys[DIK_LSHIFT] || heldKeys[DIK_RSHIFT];}
+bool alt() {return heldKeys[DIK_LMENU] || heldKeys[DIK_RMENU];}
+bool diagnostics=false;
+DWORD nowMs() {return GetTickCount();}
+void trace(const Str& line) {
+    FILE* fp=nullptr;
+    if (!fopen_s(&fp,"Refit.log","a") && fp) {
+        std::fprintf(fp,"%lu  %s\n",nowMs(),line.c_str());
+        std::fclose(fp);
+    }
+}
+// Eight-byte, case-sensitive sfall variables are carried by the current save.
+Str prefKey(char group,int id) {
+    char key[10];
+    std::snprintf(key,sizeof key,"Rf%c%05X",group,unsigned(id)&0xfffff);
+    return key;
+}
+int pref(char group,int id) {return sfall::GetGlobalVar(prefKey(group,id).c_str());}
+void setPref(char group,int id,int v) {sfall::SetGlobalVar(prefKey(group,id).c_str(),v);}
+bool flip(char group,int id) {bool v=!pref(group,id);setPref(group,id,v);return v;}
+void clickSound(bool heavy=false) {game::gsound_play_sfx_file(heavy?"ib1p1xx1":"ib2p1xx1");}
+fo::Window* lookup(int wid) {
+    if (wid<0 || wid>=50 || unsigned(world::window_index[wid])>=unsigned(world::num_windows)) return nullptr;
+    auto* it=util::GetWindow(wid);
+    return it && it->wID==wid?it:nullptr;
+}
+struct Surface {
+    int id=-1;
+    Rect rect;
+    Canvas raster;
+    fo::Window* owner=nullptr;
+    bool ready() const {return id>0 && owner && lookup(id)==owner;}
+    bool create(int w,int h,Rect target,int flags=fo::WinFlags::Exclusive|fo::WinFlags::MoveOnTop) {
+        if (target.w<=0 || target.h<=0 || target.right()>screenW() || target.bottom()>screenH()) return false;
+        id=game::win_add(target.x,target.y,target.w,target.h,(flags&fo::WinFlags::Transparent)?0:black,flags|fo::WinFlags::Hidden);
+        owner=lookup(id);
+        if (!ready()) {id=-1; return false;}
+        rect=target;
+        raster.reset(w,h);
+        return true;
+    }
+    void destroy() {
+        if (ready()) game::win_delete(id);
+        id=-1; owner=nullptr;
+    }
+    void show() {
+        if (!ready() || !owner->surface) return;
+        raster.scaleTo(owner->surface,owner->width,owner->height);
+        if (owner->flags&fo::WinFlags::Hidden) game::win_show(id);
+        else game::win_draw(id);
+    }
+    int localX(int x) const {return rect.w?(x-rect.x)*raster.w/rect.w:0;}
+    int localY(int y) const {return rect.h?(y-rect.y)*raster.h/rect.h:0;}
+};
+Rect centerRect(int w,int h,int scale) {
+    int maxScale=std::min((screenW()-6)*1000/w,(screenH()-6)*1000/h);
+    int k=scale?scale:((maxScale>=2000)?2000:1000);
+    k=std::min(k,maxScale);
+    int aw=w*k/1000,ah=h*k/1000;
+    return {(screenW()-aw)/2,(screenH()-ah)/2,aw,ah};
+}
+
+struct Panel {
+    Screen kind=Screen::None;
+    Surface surface;
+    Canvas background;
+    std::vector<Hotspot> areas;
+    std::deque<Event> events;
+    std::vector<std::pair<int,fo::Window*>> hidden;
+    int mx=-1,my=-1,downX=0,downY=0;
+    Act over,pressed,previous;
+    bool dirty=false,dragging=false,lock=false,english=false;
+    DWORD lastHover=0,lastClick=0,changed=0,lastDraw=0;
+    Str status,tip;
+    void message(Str s) {status=s;changed=nowMs();dirty=true;}
+    void hide(int id) {
+        auto* win=lookup(id);
+        if (!win || id<=0 || id==surface.id || (win->flags&fo::WinFlags::Hidden)) return;
+        game::win_hide(id);
+        hidden.push_back({id,win});
+    }
+    void reveal() {
+        for (auto pair:hidden) if (lookup(pair.first)==pair.second) game::win_show(pair.first);
+        hidden.clear();
+    }
+    Hotspot hit(int x,int y) const {
+        for(auto it=areas.rbegin();it!=areas.rend();++it) if (it->box.inside(x,y)) return *it;
+        return {};
+    }
+    void add(Rect r,Act a,Str hint={},bool on=true) {areas.push_back({r,a,std::move(hint),on});}
+    void keycap(Rect r,Act cmd,Str caption,Str hint={},bool active=false,bool enabled=true) {
+        auto &c=surface.raster;
+        bool down=(cmd==pressed || active) && enabled;
+        bool hot=(cmd==over) && enabled;
+        c.panel(down?222:221,{0,0,137,34},r,9,7);
+        Rect title=r; title.y+=down?1:0;
+        if (active && r.w>45) {
+            c.decal(83,r.x+6,r.cy()-2);
+            title.x+=5; title.w-=5;
+        }
+        c.text(title.inner(2),caption,enabled?(hot?cream:(active?green:brass)):209,1,true);
+        add(r,cmd,hint,enabled);
+    }
+    void push(Rect r,Act cmd,Str caption,Str hint={},bool enabled=true) {
+        auto& c=surface.raster;
+        c.plate(r);
+        c.decal((cmd==pressed || !enabled)?9:8,r.x+10,r.cy()-8);
+        c.text({r.x+27,r.y,r.w-33,r.h},caption,enabled?(cmd==over?cream:brass):210,1,true);
+        add(r,cmd,hint,enabled);
+    }
+    void header(Rect r,Str title) {
+        auto& c=surface.raster; c.plate(r);
+        Font large(103);
+        c.text(r.inner(4),upper(title),brass,1,true);
+    }
+    void tooltip() {
+        if (dragging || over.v==Verb::Find || tip.empty() || nowMs()-lastHover<400) return;
+        auto& c=surface.raster;
+        int w=std::min(widthOf(tip)+24,325);
+        auto h=int(wrap(tip,w-18).size())*(fontHeight()+2)+16;
+        int x=limit(mx+12,3,c.w-w-3), y=limit(my+24,3,c.h-h-3);
+        if (my>=y && my<y+h) y=std::max(3,my-h-8);
+        c.fill({x,y,w,h},100); c.rim({x,y,w,h},223,black);
+        c.paragraph({x+9,y+8,w-18,h-14},tip,cream);
+    }
+    void search(Rect r,int pane,Str query,bool edit,const Str& caption="Поиск") {
+        auto& c=surface.raster;
+        c.slit({r.x,r.y,r.w-74,r.h});
+        c.text({r.x+10,r.y,r.w-93,r.h},query.empty()&&!edit?caption+"  [Ctrl+F]":query+(edit?"_":""),edit?green:query.empty()?olive:soft);
+        add({r.x,r.y,r.w-74,r.h},{Verb::Find,0,pane},"Найти по названию в этом списке");
+        keycap({r.right()-72,r.y,40,r.h},{Verb::Language,0,pane},english?"EN":"РУ","Tab меняет раскладку");
+        keycap({r.right()-30,r.y,30,r.h},{Verb::Clear,0,pane},"X","Очистить строку");
+    }
+};
+Panel ui;
+void closeScreen();
+void fallback();
+Canvas& canvas() {return ui.surface.raster;}
+bool textKey(Str& dest,int key,bool english) {
+    if (key==DIK_BACK) {if(!dest.empty()) dest.pop_back(); return true;}
+    if (dest.size()>=30) return false;
+    char ch=0;
+    const char* map=english?"qwertyuiop[]asdfghjkl;'zxcvbnm,.":"йцукенгшщзхъфывапролджэячсмитьбю";
+    if (key>=2 && key<=11) ch="1234567890"[key-2];
+    if (key>=16 && key<=27) ch=map[key-16];
+    if (key>=30 && key<=40) ch=map[key-18];
+    if (key>=44 && key<=52) ch=map[key-21];
+    if (key==DIK_GRAVE && !english) ch=char(184);
+    if (key==DIK_SPACE) ch=' ';
+    if (key==DIK_MINUS) ch='-';
+    if (ch) dest+=ch;
+    return ch!=0;
+}
+} // namespace refit
