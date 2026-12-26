@@ -22,6 +22,22 @@ void squad(){
     preview::stats[another][7]=78;preview::stats[another][12]=240;
     auto plan=growth.plan(friend1);
     check(plan.valid() && growth.plan(another).minLevel==12,"Sulik and Marcus from local party.txt");
+    for(int pid:{16777313,16777377,16777376}){
+        auto& f=sprites.get(faceArt(pid));
+        check(f.width>90 && f.height>90,"Installed neutral portrait");
+        for(Rect r:{Rect{0,0,31,41},Rect{0,0,58,79},Rect{0,0,25,27}}){
+            auto roi=headCrop(faceArt(pid)&4095,f,r.w,r.h);
+            check(roi.x>=0 && roi.right()<=f.width && roi.bottom()<=f.height,"Head inside frame");
+            auto thumbnail=reduceFace(f,roi,r.w,r.h);
+            int lit=0;
+            for(Byte i:thumbnail.data){
+                if(i>228)throw std::runtime_error("Portrait uses animated colors");
+                if(i)++lit;
+            }
+            check(lit>r.w*r.h/3,"Visible face in all portrait sizes");
+        }
+    }
+    check(faceArt(hero->protoId)==-1 && faceArt(16999999)==-1,"No substitute face for other characters");
     int idx=int(friend1->protoId);
     loadPartyTemplate(idx);loadPartyTemplate(int(another->protoId));
     friend1->artFid=preview::proto[idx].fid;another->artFid=preview::proto[another->protoId].fid;

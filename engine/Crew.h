@@ -30,16 +30,80 @@ Str companionHint(Obj* who){
     if(field.targetSlot>=0)return info+tr("    Применить ","    Use ")+shortcut(player(),field.targetSlot).title;
     return info+tr("    ЛКМ    Инвентарь    ПКМ    Карточка","    Click for inventory    Right-click for character sheet");
 }
-// Portraits use the top of each party member's own standing FRM. This also
-// works for modded companions with no corresponding conversation head.
+// Read a still from the game's neutral fidget, never from the live dialogue
+// surface. The same party prototype survives changes to the armor and weapon.
+// Keep the neutral head centered on the eyes, including the offset Sulik FRM.
+int faceArt(int pid){
+    int id=pid==16777313?8:pid==16777377?1:pid==16777376?2:0;
+    return id?(8<<24)|(4<<16)|(1<<12)|id:-1;
+}
+Rect headCrop(int id,const Frame& f,int w,int h){
+    if(w<=0 || h<=0 || !f.width || !f.height)return {};
+    int pct=id==8?55:id==1?52:50;
+    int center=f.width*pct/100;
+    int height=f.height*(id==1?100:91)/100;
+    int span=std::min(f.width,(height*w+h/2)/h);
+    return {limit(center-span/2,0,f.width-span),0,span,height};
+}
+// Downsampling a large close-up to a 27 px initiative icon can drop entire
+// eyes at nearest-neighbor scale. Average the coverage in RGB once per size.
+// Avoid the cycling palette entries when selecting the nearest opaque color.
+Frame reduceFace(const Frame& source,Rect crop,int w,int h){
+    Frame out;out.width=w;out.height=h;out.data.resize(w*h);
+    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+        int top=crop.y+y*crop.h/h,left=crop.x+x*crop.w/w;
+        int bottom=crop.y+(y+1)*crop.h/h,right=crop.x+(x+1)*crop.w/w;
+        int r=0,g=0,b=0,n=0;
+        for(int v=top;v<bottom;++v)for(int u=left;u<right;++u){
+            Byte idx=source.data[v*source.width+u];
+            if(!idx)continue;
+            auto rgb=world::cmap[idx];r+=rgb.R;g+=rgb.G;b+=rgb.B;++n;
+        }
+        if(!n || 2*n<(bottom-top)*(right-left))continue;
+        r=(r+n/2)/n;g=(g+n/2)/n;b=(b+n/2)/n;
+        int best=INT_MAX;
+        for(int i=1;i<=228;++i){
+            auto rgb=world::cmap[i];int dr=r-rgb.R,dg=g-rgb.G,db=b-rgb.B;
+            int d=3*dr*dr+5*dg*dg+2*db*db;
+            if(d<best){best=d;out.data[y*w+x]=Byte(i);}
+        }
+    }
+    return out;
+}
+bool dialoguePortrait(Canvas& c,int pid,Rect dst){
+    auto fid=faceArt(pid);
+    if(fid<0 || dst.w<=0 || dst.h<=0 || dst.w>120 || dst.h>150)return false;
+    using Key=unsigned long long;
+    static std::map<Key,Frame> cache;
+    Key key=unsigned(fid)|(Key(dst.w)<<32)|(Key(dst.h)<<48);
+    auto found=cache.find(key);
+    if(found==cache.end()){
+        auto& src=sprites.get(fid);
+        if(src.width<48 || src.height<48 || src.height>1024 || src.width>2048)return false;
+        auto crop=headCrop(fid&4095,src,dst.w,dst.h);
+        if(crop.w<dst.w || crop.h<dst.h)return false;
+        if(cache.size()>=36)cache.clear();
+        found=cache.emplace(key,reduceFace(src,crop,dst.w,dst.h)).first;
+    }
+    c.patch(found->second,{0,0,dst.w,dst.h},dst,true);
+    return true;
+}
 void portrait(Canvas& c,Obj* who,Rect r,bool active,bool hot){
     c.socket(r);
-    int fid=bodyArt(who);
-    auto& f=sprites.get(fid,3);
-    if(f.width>0 && f.height>0){
-        int top=std::min(f.height,std::max(20,f.height*2/3));
-        int span=std::min(f.width,top*(r.w-10)/(r.h-10));
-        if(span>0)c.patch(f,{(f.width-span)/2,0,span,top},r.inner(5),true);
+    Rect face=r.inner(6);
+    c.fill(face,100);
+    if(who && !dialoguePortrait(c,who->protoId,face)){
+        // Companions without a talking head and modded critters keep their
+        // own sprite. Leave space above the silhouette and preserve its aspect.
+        auto& f=sprites.get(bodyArt(who),3);
+        if(f.width && f.height && face.w>1 && face.h>2){
+            bool wide=f.width*5>f.height*4;
+            int top=wide?f.height:std::min(f.height,std::max(22,f.height/2));
+            int span=wide?f.width:std::min(f.width,std::max(1,top*face.w/face.h));
+            double scale=std::min(double(face.w)/span,double(face.h-2)/top);
+            int width=std::max(1,int(span*scale)),height=std::max(1,int(top*scale));
+            c.patch(f,{(f.width-span)/2,0,span,top},{face.cx()-width/2,face.bottom()-height,width,height},true);
+        }
     }
     if(active || hot)c.rim(r.inner(2),hot?cream:amber,active?brass:olive);
 }
