@@ -90,7 +90,7 @@ void slimExchange() {
     ui.keycap({26,480,148,27},{Verb::Compact},bag.drawer?tr("К спискам","To lists"):trading()?tr("Сделка","Offer"):tr("Осмотр","Inspect"),tr("Пробел","Space"),bag.drawer);
     if(bag.drawer)ui.keycap({177,480,145,27},{Verb::Inspect},tr("Описание","Description"),tr("Открыть полное описание предмета","Read the full item description"),false,bag.selected().it);
     else if (trading())ui.push({177,480,145,27},{Verb::Deal},tr("Обменять","Trade"),tr("Заключить сделку","Complete the trade"),!offer.empty());
-    else ui.push({177,480,145,27},{Verb::TakeAll},tr("Забрать всё","Take all"));
+    else ui.push({177,480,145,27},{Verb::TakeAll},tr("Забрать всё","Take all"),tr("Взять всё независимо от фильтров","Take all regardless of filters"),lootAvailable());
     c.slit({326,479,307,29});
     Str desc=trading()?tr("Мы $","Us $")+num(offer.leftValue())+tr("   Они $","   Them $")+num(offer.rightValue())+"   "+signedNum(offer.delta()):
         nameOf(bag.who())+tr("    Свободно ","    Free ")+num(spare(bag.who()));

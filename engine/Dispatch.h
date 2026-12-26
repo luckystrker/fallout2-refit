@@ -11,7 +11,8 @@ bool canPass(Obj* dst,const Row& item){
 }
 bool hasDestination(const Row& item){
     if(!item.it || item.locked)return false;
-    for(auto* actor:party())if(canPass(actor,item))return true;
+    // Taking an item into the current pack is already the primary action.
+    for(auto* actor:party())if(actor!=bag.who() && canPass(actor,item))return true;
     return false;
 }
 // At a body or a container, the selected item can also be handed directly

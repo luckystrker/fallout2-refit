@@ -19,6 +19,20 @@ void distribution(){
     world::target_stack[0]=chest;
     item(friend1,40,29,drug,"Стимулятор",0,175,5);
     beginView(Screen::Loot);show("loot-initial");
+    auto actionAvailable=[](Verb id){
+        for(auto& area:ui.areas)if(area.action.v==id && area.enabled)return true;
+        return false;
+    };
+    auto stockOf=[](int kind){
+        auto& rows=bag.list[1].rows;
+        for(int i=0;i<int(rows.size());++i)if(rows[i].kind==kind)return i;
+        return -1;
+    };
+    world::partyMemberCount=1;
+    choose({Verb::Select,stockOf(misc),1},false,true);show("loot-single");
+    check(!actionAvailable(Verb::Hand) && !actionAvailable(Verb::PassTo) && actionAvailable(Verb::Quantity),
+        "One actor, a stack of cash: no alternate recipient or weapon comparison");
+    press(DIK_ESCAPE);world::partyMemberCount=3;show("loot-team");
     choose({Verb::Source,1});show("loot-sulik");
     choose({Verb::Select,3,0});show("loot-pass");
     choose({Verb::PassTo});show("loot-send");
@@ -33,11 +47,14 @@ void distribution(){
     world::partyMemberCount=2;press(DIK_RETURN);world::partyMemberCount=3;
     check(quantityOf(friend1,40)==2 && quantityOf(vic,40)==3 && quantityOf(hero,40)==4,"Missing receiver never falls back to player");
     preview::stats[friend1][12]=burden(friend1);
-    bag.list[1].query="zzz";show("loot-filtered");choose({Verb::TakeAll});show("loot-full");
+    bag.list[1].query="zzz";show("loot-filtered");
+    check(actionAvailable(Verb::TakeAll),"Filters do not disable taking all eligible items");
+    choose({Verb::TakeAll});show("loot-full");
     check(offer.capacity && offer.allWeight==4 && chest->invenSize==3,"No partial haul into full bag");
     choose({Verb::TransferTo,2});show("loot-retrieved");
     check(!chest->invenSize && quantityOf(vic,4)==1 && quantityOf(vic,29)==3 &&
         !quantityOf(friend1,29) && bag.owner==2,"Filtered take all only from this body to one recipient");
+    check(!actionAvailable(Verb::TakeAll),"No Take all on an empty container");
     bagView.leave();world::target_stack[0]=trader;
     beginView(Screen::Trade);show("trade-open");
     choose({Verb::Select,0,1});choose({Verb::Compare});show("trade-pin");
@@ -53,6 +70,15 @@ void distribution(){
     bagView.leave();beginView(Screen::Trade,800,480);show("shop-compact");
     choose({Verb::Select,0,1},false,true);show("shop-actions");choose({Verb::Compare});show("shop-comparison");
     check(bag.drawer && bag.tradeCard,"Compact screen opens the same inspector");
+    press(DIK_ESCAPE);press(DIK_ESCAPE);show("shop-both-lists");
+    hand=bag.hand;
+    choose({Verb::Select,stockOf(weapon),1},false,true);show("shop-right-click");
+    choose({Verb::Hand});show("shop-other-hand");
+    check(bag.drawer && bag.tradeCard && bag.hand!=hand,"Context action shows the alternate hand immediately");
+    press(DIK_ESCAPE);press(DIK_ESCAPE);show("shop-no-pin");
+    choose({Verb::Select,stockOf(ammo),1},false,true);show("shop-ammobox");
+    check(!actionAvailable(Verb::Hand) && !actionAvailable(Verb::Compare) && actionAvailable(Verb::Inspect),
+        "No equipment comparison for merchandise that cannot be equipped");
     bagView.leave();world::partyMemberList=previous;world::partyMemberCount=2;
     ui=Panel{};current=nullptr;
 }

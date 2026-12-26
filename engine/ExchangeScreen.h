@@ -51,11 +51,22 @@ void drawOfferTray(int side) {
     c.text({564,y+109,142,16},n>offerRows?statsPair(list.start+1,n):tr("База за стопку","Stack value"),olive,2);
     ui.add({404,y+109,300,17},{Verb::Payment,side},tr("Указать сумму вручную","Enter an amount"));
 }
+void exchangeComparison(Rect box,const Row& current,Obj* receiver,bool shortName){
+    if(current.it && current.kind==weapon){
+        Str side=bag.hand==1?(shortName?tr("Правая","Right"):tr("Правая рука","Right hand")):
+            (shortName?tr("Левая","Left"):tr("Левая рука","Left hand"));
+        ui.keycap(box,{Verb::Hand},side,tr("Выбрать руку для сравнения","Select a hand for comparison"));
+        return;
+    }
+    auto& c=canvas();
+    c.slit(box);
+    c.text(box.inner(4),current.it && current.kind==armor?tr("Броня","Armor"):nameOf(receiver),sand,1,true);
+}
 void drawTerms() {
     auto& c=canvas();
     if(bag.tradeCard) {
         ui.keycap({387,25,104,26},{Verb::Compare},tr("К сделке","Offer"),tr("Показать обе стороны сделки","Show both sides of the trade"));
-        ui.keycap({493,25,120,26},{Verb::Hand},bag.hand==1?tr("Правая","Right"):tr("Левая","Left"),tr("С чем сравнивать","Choose comparison"));
+        exchangeComparison({493,25,120,26},bag.selected(),bag.receiver(),true);
         ui.keycap({615,25,113,26},{Verb::Transfer},bag.focus>=2?tr("Убрать","Remove"):tr("Отложить","Offer"),tr("Перенести выбранную вещь. Ctrl: часть, Shift: всё","Move selected item. Ctrl for quantity, Shift for all"),false,bag.selected().it);
     } else {
         ui.header({387,25,141,26},tr("Торговля","Barter"));
@@ -91,10 +102,10 @@ void drawLootInfo() {
     auto& c=canvas();
     auto selected=bag.selected();
     ui.header({387,25,181,26},ui.kind==Screen::Loot?tr("Обыск","Loot"):tr("Обмен","Exchange"));
-    ui.keycap({572,25,155,26},{Verb::Hand},bag.hand==1?tr("Правая рука","Right hand"):tr("Левая рука","Left hand"),tr("С чем сравнить","Compare with"));
     Row current=selected;
     if (!ui.dragging && !bag.quantity && ui.over.v==Verb::Select && ui.over.pane<2 &&
         unsigned(ui.over.n)<bag.list[ui.over.pane].rows.size()) current=bag.list[ui.over.pane].rows[ui.over.n];
+    exchangeComparison({572,25,155,26},current,bag.who(),false);
     inspect(current,bag.who(),inspectOffset);
     Str caption=bag.focus?tr("<  Забрать","<  Take"):tr("Положить  >","Give  >");
     ui.keycap({386,352,169,29},{Verb::Transfer},caption,tr("Один предмет. Shift: всё. Ctrl: часть.","One item. Shift for all, Ctrl for quantity."),false,selected.it);
@@ -102,7 +113,7 @@ void drawLootInfo() {
     ui.keycap({386,385,169,29},{Verb::Mark},tr("На продажу","For sale"),tr("Пометить стопку","Mark stack"),selected.junk,selected.it && !selected.protectedItem);
     ui.keycap({558,385,171,29},{Verb::Pin},selected.fav?tr("В избранном","Favorite"):tr("Избранное","Favorites"),tr("Запомнить тип предмета","Keep this item type in favorites"),selected.fav,selected.it);
     ui.keycap({386,418,169,30},{Verb::PassTo},tr("Передать...","Give to..."),tr("Напрямую другому участнику отряда","Give directly to another party member"),false,hasDestination(selected));
-    ui.push({558,418,171,30},{Verb::TakeAll},tr("Забрать всё","Take all"),tr("Взять все вещи только отсюда, независимо от фильтра","Take everything here, ignoring filters"));
+    ui.push({558,418,171,30},{Verb::TakeAll},tr("Забрать всё","Take all"),tr("Взять все вещи только отсюда, независимо от фильтра","Take everything here, ignoring filters"),lootAvailable());
 }
 void drawExchangeModal() {
     auto& c=canvas();
@@ -111,24 +122,28 @@ void drawExchangeModal() {
     ui.areas.clear();ui.add({0,0,c.w,c.h},{Verb::Cancel});
     if (bag.popup) {
         auto r=bag.selected();
-        int x=limit(bag.popupX,6,c.w-278),y=limit(bag.popupY,5,c.h-308);
-        c.body({x,y,273,303});
-        auto option=[&](int n,Verb v,Str t,int icon,bool enabled=true,Str why="") {
-            ui.action({x+20,y+17+n*30,232,29},{v},t,icon,why,enabled);
+        bool hand=r.kind==weapon,open=!trading() && r.kind==container;
+        bool compare=trading() && (hand || r.kind==armor) && !bag.tradeCard;
+        bool pass=!trading() && hasDestination(r);
+        int rows=5+(r.qty>1)+(open||hand)+(!r.protectedItem)+(compare||pass);
+        int height=33+rows*30;
+        int x=limit(bag.popupX,6,c.w-278),y=limit(bag.popupY,5,c.h-height-5),i=0;
+        c.body({x,y,273,height});
+        auto option=[&](Verb v,Str t,int icon,bool enabled=true,Str why="") {
+            ui.action({x+20,y+17+(i++)*30,232,29},{v},t,icon,why,enabled);
         };
-        option(0,Verb::Transfer,trading()?(bag.focus<2?tr("В предложение","Offer"):tr("Убрать","Remove")):(bag.focus?tr("Забрать","Take"):tr("Положить","Give")),265);
-        option(1,Verb::Quantity,tr("Количество","Quantity"),257,r.qty>1,tr("Выбрать количество в стопке","Choose a quantity from the stack"));
-        option(2,Verb::Pin,r.fav?tr("Убрать из избранного","Remove from favorites"):tr("В избранное","Add to favorites"),83);
-        option(3,Verb::Mark,r.junk?tr("Снять отметку","Unmark"):tr("Отметить на продажу","Mark for sale"),84,!r.protectedItem,
+        option(Verb::Transfer,trading()?(bag.focus<2?tr("В предложение","Offer"):tr("Убрать","Remove")):(bag.focus?tr("Забрать","Take"):tr("Положить","Give")),265);
+        if(r.qty>1)option(Verb::Quantity,tr("Количество","Quantity"),257,true,tr("Выбрать количество в стопке","Choose a quantity from the stack"));
+        if(pass)option(Verb::PassTo,tr("Передать...","Give to..."),304,true,tr("Выбрать получателя в отряде","Choose a recipient in the party"));
+        if(open)option(Verb::SubBag,tr("Открыть","Open"),257);
+        if(compare)option(Verb::Compare,tr("Сравнить с экипировкой","Compare with equipment"),304);
+        if(hand)option(Verb::Hand,bag.hand==1?tr("Сравнить с левой","Compare with left"):tr("Сравнить с правой","Compare with right"),261);
+        option(Verb::Inspect,tr("Описание","Description"),259);
+        option(Verb::Pin,r.fav?tr("Убрать из избранного","Remove from favorites"):tr("В избранное","Add to favorites"),83);
+        option(Verb::Mark,r.junk?tr("Снять отметку","Unmark"):tr("Отметить на продажу","Mark for sale"),84,!r.protectedItem,
             r.protectedItem?tr("Эту вещь нельзя добавить в массовую продажу","Cannot add this item to Sell Junk"):tr("Одна стопка","One stack"));
-        if (!trading() && r.kind==container) option(4,Verb::SubBag,tr("Открыть","Open"),257);
-        else option(4,Verb::Hand,bag.hand==1?tr("Сравнить с левой","Compare with left"):tr("Сравнить с правой","Compare with right"),261);
-        option(5,Verb::Inspect,tr("Описание","Description"),259);
-        option(6,Verb::MarkType,pref('J',r.pid)?tr("Снять со всего типа","Unmark this type"):tr("Отметить весь тип","Mark this type"),261,!r.protectedItem,
-            r.protectedItem?tr("Защищено от массовой продажи","Excluded from Sell Junk"):tr("Для всех вещей этого типа","All items of this type"));
-        if(trading())option(7,Verb::Compare,tr("Сравнить с экипировкой","Compare with equipment"),304);
-        else option(7,Verb::PassTo,tr("Передать...","Give to..."),304,hasDestination(r),tr("Выбрать получателя в отряде","Choose a recipient in the party"));
-        option(8,Verb::Cancel,tr("Назад","Back"),253);
+        if(!r.protectedItem)option(Verb::MarkType,pref('J',r.pid)?tr("Снять со всего типа","Unmark this type"):tr("Отметить весь тип","Mark this type"),261,true,tr("Для всех вещей этого типа","All items of this type"));
+        option(Verb::Cancel,tr("Назад","Back"),253);
         return;
     }
     if (offer.capacity) {destinationPanel();return;}
@@ -226,6 +241,13 @@ void exchangeClick(Act a,Event e,bool twice) {
     if (a.v!=Verb::Find && a.v!=Verb::Language) bag.edit=-1;
     switch (a.v) {
     case Verb::Compact:bag.drawer=!bag.drawer;return;
+    case Verb::Hand:
+        if(bag.selected().kind==weapon){
+            bag.hand=3-bag.hand;
+            if(bag.compact())bag.drawer=true;
+            if(trading())bag.tradeCard=true;
+        }
+        return;
     case Verb::Compare:
         if(trading()) {
             bag.tradeCard=!bag.tradeCard;

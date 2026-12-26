@@ -241,6 +241,20 @@ void completeDeal(bool accepted) {
 }
 
 Obj* lootSource() {return bag.list[1].resolve(contact());}
+bool lootAvailable(){
+    if(trading() || !exchangeAllowed(ui.kind))return false;
+    auto* from=lootSource();
+    auto* receiver=bag.who();
+    if(!from || !receiver || receiver==from || receiver==contact())return false;
+    if(!bag.list[1].rows.empty())return true;
+    // An empty filtered list can still contain things for Take all.
+    for(int i=0;i<from->invenSize;++i){
+        auto cell=from->invenTable[i];
+        auto* it=cell.object;
+        if(it && !(it->flags&(1|wornMask)) && cell.count>0 && it->Type()==fo::OBJ_TYPE_ITEM)return true;
+    }
+    return false;
+}
 void collectAll() {
     if (trading() || !exchangeAllowed(ui.kind)) return;
     auto* from=lootSource();
@@ -248,6 +262,7 @@ void collectAll() {
     if (!from || !receiver || receiver==from || receiver==contact()) return;
     BagList all;
     all.add(from);
+    if(all.rows.empty())return;
     int64_t weight=0;
     for(const auto& row:all.rows) weight+=int64_t(row.weight)*row.qty;
     if(weight>spare(receiver)) {

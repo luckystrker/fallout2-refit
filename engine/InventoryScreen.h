@@ -243,7 +243,7 @@ void inspect(const Row& a,Obj* who,int dx=0) {
 Str defaultVerb(const Row& a) {
     if (bag.equip>=0) return tr("Снять","Unequip");
     if(a.kind==container) return tr("Открыть","Open");
-    if(a.kind==drug) return tr("Принять","Take");
+    if(a.kind==drug) return tr("Применить","Use");
     if(a.kind==weapon) return tr("Взять в руку","Equip");
     if(a.kind==armor) return tr("Надеть","Wear");
     if(a.kind==ammo) return tr("Зарядить","Reload");
