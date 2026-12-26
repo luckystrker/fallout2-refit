@@ -18,7 +18,30 @@ void records(){
     old.comment=tr("Первая стоянка","First camp");
     old.name=tr("Странник","Wanderer");
     old.location=tr("Кламат","Klamath");
+    auto& v=saveView;
     int run=66;
+    catalogue.slots.clear();catalogue.activeLegacy=catalogue.activeRun=0;
+    v.prepare(false,0);beginView(Screen::Saves);show("load-empty");
+    press(DIK_TAB);press(DIK_DOWN);press(DIK_RETURN);
+    check(v.items.empty() && v.runs.empty() && v.tab==AllKinds && !v.finished && !v.number(),
+          "An empty install has no phantom campaign, legacy filter or keyboard load");
+    v.prepare(false,run);beginView(Screen::Saves,800,600);show("load-first");
+    check(v.runs.empty() && v.items.empty() && v.tab==AllKinds,"An unsaved game is not a save group");
+    for(int i=1;i<=9;++i){auto slot=old;slot.number=i;catalogue.slots.push_back(slot);}
+    catalogue.activeRun=77;catalogue.activeLegacy=9;
+    v.prepare(false,77);beginView(Screen::Saves);show("load-old");
+    check(v.tab==Legacy && v.number()==9 && v.first==2 && v.runs.empty(),"F5 points to the opened legacy save, even past page one");
+    press(DIK_TAB);press(DIK_LEFT);
+    check(v.tab==Legacy && v.number()==9,"Do not tab into a missing playthrough");
+    catalogue.slots.push_back(dummyRecord(501,run,Quick,old.stamp+1,old));
+    v.prepare(false,77);
+    check(v.tab==Legacy && v.number()==9 && v.runs.size()==1,"Opening an old save keeps the legacy selection with other campaigns present");
+    v.cycle(1);
+    check(v.number()==501 && v.tab==AllKinds,"Switch to an existing playthrough from the legacy list");
+    v.tab=Manual;v.collect();beginView(Screen::Saves);show("load-filter-empty");
+    press(DIK_RETURN);
+    check(!v.finished && v.items.empty(),"An empty category never loads a different save");
+    catalogue.activeLegacy=0;
     check(old.kind==Legacy && !old.canReplace(run,Manual),"Older slots are read-only");
     auto t=old.stamp;
     catalogue.slots={old};catalogue.occupied.fill(false);catalogue.occupied[1]=true;
@@ -37,7 +60,6 @@ void records(){
     check(catalogue.next(run,Quick,5)==505 && catalogue.next(run,Automatic,5)==515,"Oldest in class");
     check(catalogue.next(run,Automatic,6)==506,"First free managed slot");
     check(catalogue.next(78,Quick,1)==506,"Never overwrite other playthroughs");
-    auto& v=saveView;
     v.prepare(false,run);beginView(Screen::Saves);show("load");
     choose({Verb::Group,Legacy});show("legacy");
     check(v.number()==1 && v.items.size()==1,"Legacy category");

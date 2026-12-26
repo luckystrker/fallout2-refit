@@ -16,18 +16,29 @@ struct SaveView final:View {
     void prepare(bool save,int currentRun) {
         *this=SaveView{};
         writing=save;run=currentRun;picking=true;
-        if(run>0)runs.push_back(run);
-        if(!writing)for(auto& s:catalogue.slots)if(s.run>0 && std::find(runs.begin(),runs.end(),s.run)==runs.end())runs.push_back(s.run);
-        if(runs.empty() && !writing)tab=Legacy;
-        if(writing)tab=Manual;
-        if(!writing && !runs.empty()) {
-            auto* last=catalogue.resume();
-            if(run==0 && last){
-                if(last->kind==Legacy)tab=Legacy;
-                else group=int(std::find(runs.begin(),runs.end(),last->run)-runs.begin());
-            }
+        if(writing){
+            if(run>0)runs.push_back(run);
+            tab=Manual;
+            collect();
+            return;
+        }
+        // A new character or a loaded pre-Refit slot gets a run number in
+        // memory before its first save. Never show that as an empty campaign.
+        if(catalogue.latest(run))runs.push_back(run);
+        for(auto& s:catalogue.slots)
+            if(s.run>0 && std::find(runs.begin(),runs.end(),s.run)==runs.end())runs.push_back(s.run);
+        auto* last=catalogue.latest(run)?nullptr:catalogue.resume();
+        if(last){
+            if(last->kind==Legacy)tab=Legacy;
+            else group=int(std::find(runs.begin(),runs.end(),last->run)-runs.begin());
         }
         collect();
+        // Return to the old slot the player just loaded, including when it
+        // is on a later page of the legacy list.
+        if(last && tab==Legacy){
+            auto it=std::find(items.begin(),items.end(),last->number);
+            if(it!=items.end())change(int(it-items.begin()));
+        }
     }
     void collect() {
         items.clear();first=selected=stage=0;description.clear();
@@ -41,12 +52,13 @@ struct SaveView final:View {
         }
     }
     void cycle(int n){
-        if(runs.empty() || writing)return;
+        if(runs.empty() || writing || (runs.size()==1 && tab!=Legacy))return;
         group=(group+n+int(runs.size()))%int(runs.size());
         if(tab==Legacy)tab=0;
         collect();
     }
     void change(int n) {
+        if(items.empty())return;
         selected=limit(selected+n,0,int(items.size())-1);
         first=limit(first,selected-rows+1,selected);
         first=limit(first,0,int(items.size())-rows);
@@ -96,7 +108,7 @@ struct SaveView final:View {
         if(k==DIK_PGUP || k==DIK_PGDN)change(k==DIK_PGUP?-rows:rows);
         if(k==DIK_HOME || k==DIK_END)change(k==DIK_HOME?-1000:1000);
         if(k==DIK_LEFT || k==DIK_RIGHT)cycle(k==DIK_LEFT?-1:1);
-        if(k==DIK_TAB && !writing){tab=(tab+(e.shift?4:1))%5;collect();}
+        if(k==DIK_TAB && !writing && !runs.empty()){tab=(tab+(e.shift?4:1))%5;collect();}
     }
     void scroll(Act,int n)override{if(!stage)change(n);}
     void click(Act a,Event e,bool twice)override{
@@ -106,7 +118,7 @@ struct SaveView final:View {
         if(stage==1 && a.v==Verb::Language)ui.english=!ui.english;
         if(stage==1 && a.v==Verb::Find)ui.editor.point(description,0,e.x,true,e.shift);
         if(stage)return;
-        if(a.v==Verb::Group && !writing){tab=a.n;collect();}
+        if(a.v==Verb::Group && !writing && !runs.empty()){tab=a.n;collect();}
         if(a.v==Verb::Select){selected=a.n;if(twice)accept();}
         if(a.v==Verb::Source)cycle(a.n);
         if(a.v==Verb::Prev || a.v==Verb::Next)change(a.v==Verb::Prev?-rows:rows);
@@ -117,25 +129,26 @@ void SaveView::draw(){
     auto& c=canvas();
     int x=list.x,y=list.y,w=list.w;
     c.text({x,24,w,26},writing?tr("СОХРАНЕНИЕ","SAVE GAME"):tr("ЗАГРУЗКА","LOAD GAME"),cream,1,true);
-    Str title=tab==Legacy?tr("Старые сохранения","Old saves"):tr("Текущее прохождение","Current game");
+    bool noSaves=!writing && catalogue.slots.empty();
+    Str title=noSaves?"":tab==Legacy?tr("Старые сохранения","Old saves"):tr("Текущее прохождение","Current game");
     if(tab!=Legacy && !writing && group<int(runs.size())){
         auto* mostRecent=catalogue.latest(runs[group]);
         title=(mostRecent?mostRecent->name:tr("Прохождение","Playthrough"))+"    "+num(group+1)+" / "+num(int(runs.size()));
     }
-    if(!writing){
-        bool can=runs.size()>1 || (tab==Legacy && !runs.empty());
+    if(!writing && !runs.empty()){
+        bool can=runs.size()>1 || tab==Legacy;
         tubeKey({x,59,31,24},{Verb::Source,-1},"<",false,tr("Предыдущее прохождение","Previous playthrough"),can);
         tubeKey({x+w-31,59,31,24},{Verb::Source,1},">",false,tr("Следующее прохождение","Next playthrough"),can);
     }
     c.text({x+32,59,w-64,24},title,soft,1);
-    if(!writing){
+    if(!writing && !runs.empty()){
         int sizes[]={12,22,24,15,27},pivot=x,left=100;
         for(int i=0;i<5;++i) {
             int width=(x+w-pivot)*sizes[i]/left;
             tubeKey({pivot,88,width-2,25},{Verb::Group,i},i==Legacy?tr("Старые","Old"):saveKinds[i],tab==i,saveKinds[i]);
             pivot+=width;left-=sizes[i];
         }
-    }else c.text({x,87,w,26},tr("Ручные сохранения","Manual saves"),olive,1);
+    }else if(writing)c.text({x,87,w,26},tr("Ручные сохранения","Manual saves"),olive,1);
     for(int i=0;i<rows && first+i<int(items.size());++i){
         int idx=first+i;
         Rect r{x,y+49*i,w,46};
@@ -153,9 +166,12 @@ void SaveView::draw(){
         c.text({x+w-149,r.y+23,139,19},savedAt(s->stamp),olive,2);
         ui.add(r,a,s->title()+"   "+s->location);
     }
-    if(items.empty())c.text({x,y+100,w,74},tr("Здесь нет сохранений","No saved games here"),olive,1);
-    pageDirections({x,y+353,w,27},first,rows,int(items.size()));
-    c.text({x,y+385,w,24},ui.status.empty()?tr("Enter  Выбрать       Esc  Назад","Enter  Select       Esc  Back"):ui.status,olive,1);
+    if(items.empty()){
+        c.text({x,y+102,w,42},noSaves?tr("Сохранений пока нет","No saved games yet"):
+              tr("В этой категории пусто","No saves in this category"),olive,1);
+    }else pageDirections({x,y+353,w,27},first,rows,int(items.size()));
+    Str hint=items.empty()?tr("Esc  Назад","Esc  Back"):tr("Enter  Выбрать       Esc  Назад","Enter  Select       Esc  Back");
+    c.text({x,y+385,w,24},ui.status.empty()?hint:ui.status,olive,1,true);
     auto* selectedSave=catalogue.get(number());
     Rect photo=card.inner(6);
     c.fill(photo,ink);
@@ -180,11 +196,19 @@ void SaveView::draw(){
         if(s)c.text({x0,427,w0,22},tr("Записано    ","Saved    ")+savedAt(s->stamp),soft,1);
         if(s && s->seconds>=0)c.text({x0,451,w0,22}, tr("Время в игре    ","Play time    ")+playTime(s->seconds),olive,1);
         else if(s && s->kind==Legacy)c.text({x0,451,w0,22},tr("Старое сохранение","Old save"),olive,1);
+    }else{
+        Str where=!noSaves?tr("Фильтр записей","Save filter"):
+                  run>0?tr("В игровом мире","In the game world"):tr("В главном меню","At the main menu");
+        Str action=!noSaves?tr("Сменить категорию   [Tab]","Change category   [Tab]"):
+                   run>0?tr("Сохранить игру","Save Game")+keys.hint(Save):
+                         tr("Новая игра","New Game")+Str("   [N]");
+        c.text({card.x+14,378,card.w-28,28},where,olive,1,true);
+        c.text({card.x+14,411,card.w-28,28},action,soft,1,true);
     }
     int right=card.x+card.w;
     ui.keycap({card.x-6,516,card.w/3+2,39},{Verb::Cancel},tr("Отмена","Cancel"),tr("Назад   [Esc]","Back   [Esc]"));
     ui.push({card.x+card.w/3+4,516,right-card.x-card.w/3,39},{Verb::Confirm},writing?tr("Сохранить","Save"):tr("Загрузить","Load"),
-        tr("Выбрать запись   [Enter]","Select save   [Enter]"),!items.empty());
+        items.empty()?tr("Нет записей для загрузки","No saves to load"):tr("Выбрать запись   [Enter]","Select save   [Enter]"),!items.empty());
     if(!stage)return;
     ui.areas.clear();
     c.dim({0,0,c.w,c.h});
