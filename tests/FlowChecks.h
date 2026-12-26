@@ -44,6 +44,13 @@ void flows(){
     check(pointer.absolute(),"Require aligned windowed cursors for same-frame button presses");
     pointer.observe(400,200,99,99);
     check(!pointer.absolute(),"Fall back when the game uses relative mouse motion");
+    pointer.reset();
+    pointer.observe(90,100,90,100,10);
+    pointer.observe(90,100,90,100,11);
+    for(int i=0;i<7;++i)pointer.observe(90,100,520,304,15+i);
+    check(!pointer.absolute() && pointer.reliable(90,100,22),"Same poll jump to HUD uses client near last stable sample");
+    check(!pointer.reliable(145,120,23) && !pointer.reliable(90,100,123),"A diverging or stale pointer falls back to GNW");
+    pointer.reset();check(!pointer.reliable(90,100,32),"No previous window pointer after focus loss");
     check(refit::key(DIK_W,true) && refit::key(DIK_M,true) && quickMap.held,"Held camera and quick map");
     check(refit::key(DIK_I,true) && !field.queue.empty(),"Pending shortcut");
     camera.captureMiddle(4,3,true);

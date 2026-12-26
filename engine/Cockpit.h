@@ -66,7 +66,12 @@ struct Cockpit {
         if(off || !live || !owner.matches())return false;
         if(scan==DIK_ESCAPE)trail.abort();
         if(scan==DIK_ESCAPE && closePopup())return true;
-        return field.press(scan);
+        if(scan==DIK_NUMPAD7 && !ctrl() && !shift() && !alt() &&
+           keys.find(DIK_NUMPAD7)==NoCommand && keys.get(Center)==DIK_HOME)scan=DIK_HOME;
+        if(!field.press(scan))return false;
+        auto id=keys.find(chord(scan,ctrl(),shift(),alt()));
+        if(id>=North && id<=East)camera.tap(id);
+        return true;
     }
     bool useMouse(){
         return live && !hidden && worldInputAllowed() && !blockedByGame() && owner.matches();
@@ -88,9 +93,6 @@ struct Cockpit {
             return;
         }
         long x=0,y=0;fieldPointer.read(x,y);auto hit=pane.point(x,y);
-        if(diagnostics && (pane.hover!=Dock::None || pane.capture!=Dock::None))
-            trace("dock "+statsPair(int(pane.hover),int(pane.capture))+" button="+statsPair(button,down)+
-                  " hit="+statsPair(int(hit.action.v),hit.action.n)+" absolute="+num(fieldPointer.absolute()));
         if(down){
             trail.abort();
             if(pane.capture!=Dock::None){own=true;return;}
@@ -288,7 +290,7 @@ struct Cockpit {
         if(!live || !owner.matches()){
             if(live){
                 pending.clear();field.queue.clear();pane.cancelPress();
-                camera.held=camera.released=false;camera.dx=camera.dy=0;
+                camera.resetPan();
                 quickMap.held=false;inventoryMember=-1;
             }
             makeRoom();live=true;owner=FieldOwner::now();

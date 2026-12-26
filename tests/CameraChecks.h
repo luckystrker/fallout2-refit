@@ -45,14 +45,27 @@ void optics(){
     preview::scrolledX=preview::scrolledY=0;camera.scrolled=0;
     check(key(DIK_W,true),"WASD press captured");deck.update(true);key(DIK_W,false);
     check(preview::scrolledY==-1 && preview::scrolledX==0,"WASD direction");
+    camera.scrolled=0;
+    check(key(DIK_D,true) && key(DIK_D,false),"Short camera stroke");
+    deck.update(true);
+    check(preview::scrolledX==1 && !camera.tapX,"Pan even if the key was released between renders");
+    preview::scrolledX=0;camera.scrolled=0;deck.update(true);
+    check(!preview::scrolledX,"Do not repeat an already consumed tap");
     camera.scrolled=0;fieldMotion(90,0,true);deck.update(true);fieldMotion(0,0,false);
     check(preview::scrolledX<0 && field.queue.empty(),"Drag middle to pan");
     fieldMotion(0,0,true);fieldMotion(0,0,false);
     check(fieldInput(-1)=='b',"Short middle click switches weapon");
     preview::focused=-1;
     check(!camera.focus(hero) && preview::focused==-1,"Leave a visible actor alone");
+    check(key(DIK_NUMPAD7,true) && key(DIK_NUMPAD7,false),"Numeric Home alias");
+    fieldInput(-1);check(preview::focused==hero->tile,"Focus hero on keypad Home");
     camera.manual=0;friend1->tile=202;
     check(camera.focus(friend1) && preview::focused==202,"Follow offscreen actor");
+    preview::redrawTile=friend1->tile;preview::focused=-1;preview::centerCalls=0;
+    lens.dirty=false;
+    check(camera.focus(friend1,true) && preview::focused==friend1->tile && preview::centerCalls==1 && lens.dirty,
+        "An HRP redraw returning -1 must not apply a second shift");
+    preview::redrawTile=-1;preview::projectionX=preview::projectionY=0;
     friend1->tile=20101;camera.level=0;preview::focused=-1;
     leaveField();check(!lens.live,"Unbind zoom on mode change");
 }

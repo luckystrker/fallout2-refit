@@ -7,7 +7,21 @@ struct FieldCamera {
     int level=0,applied=-1,lastTile=-1,lastTurn=-1;
     int dx=0,dy=0,travel=0,lastZoom=100;
     int width=0,height=0;
-    bool held=false,released=false;
+    bool held=false,released=false,entering=true;
+    int tapX=0,tapY=0;
+    DWORD tapped=0;
+    void tap(Command id){
+        if(id<North || id>East)return;
+        if(nowMs()-tapped>=145)tapX=tapY=0;
+        if(id==West || id==East)tapX=id==West?-1:1;
+        if(id==North || id==South)tapY=id==North?-1:1;
+        tapped=nowMs();
+    }
+    void resetPan(){
+        held=released=false;
+        dx=dy=travel=tapX=tapY=0;
+        tapped=0;
+    }
     DWORD started=0,scrolled=0,manual=0,redraw=0;
     bool captureMiddle(long x,long y,bool down){
         if(!lens.live || !worldInputAllowed()){
@@ -26,7 +40,7 @@ struct FieldCamera {
         return true;
     }
     void cancel(){
-        held=released=false;dx=dy=0;lastTile=lastTurn=-1;
+        resetPan();lastTile=lastTurn=-1;
         lens.release();
     }
     bool wheel(int delta){
@@ -41,18 +55,32 @@ struct FieldCamera {
         Point q=mapCell(p->tile);
         return q.x>=margin && q.y>=margin+26 && q.x+margin<width && q.y+margin<height;
     }
-    bool focus(Obj* who,bool force=false){
-        if(!who || !shown(who) || !lens.live || (!force && onMap(who)))return false;
-        if(force)manual=nowMs();
-        else if(held || (manual && nowMs()-manual<1200))return false;
-        if(game::tile_set_center(who->tile,1)<0)return false;
+    bool place(Obj* who){
+        if(!shown(who) || !lens.live)return false;
+        // Mash HRP may clamp or redraw the viewport and still return -1.
+        // Never retry against a projection that the first call just changed.
+        auto before=hexPos(who->tile);
+        int result=game::tile_set_center(who->tile,1);
+        auto after=hexPos(who->tile);
+        if(result<0 && before.x==after.x && before.y==after.y)return false;
         lens.dirty=true;return true;
+    }
+    bool focus(Obj* who,bool force=false){
+        if(force)manual=nowMs();
+        else if(onMap(who) || held || (manual && nowMs()-manual<1200))return false;
+        return place(who);
     }
     void pan(FieldWindows& pane,int bottom){
         if(!lens.live || !worldInputAllowed() || !game::gmouse_scrolling_is_enabled())return;
         int x=int(keys.held(East))-int(keys.held(West));
         int y=int(keys.held(South))-int(keys.held(North));
         bool drag=held || released;
+        // Both edges of a short key press may arrive before the next map
+        // frame. Give each such press one step, never an extra step on hold.
+        if(!drag && nowMs()-tapped<145){
+            if(!x)x=tapX;
+            if(!y)y=tapY;
+        }else tapX=tapY=0;
         if(!drag && edgeControl && option(EdgeScroll) && pane.hover==Dock::None && !pane.left && !pane.right){
             if(!x)x=pane.x<=0?-1:pane.x>=screenW()-1?1:0;
             if(!y)y=pane.y<=0?-1:pane.y>=screenH()-1?1:0;
@@ -70,7 +98,9 @@ struct FieldCamera {
         if(!x && !y)return;
         manual=nowMs();
         if(nowMs()-scrolled<DWORD(drag?33:34+(10-option(ScrollRate))*8))return;
-        if(game::map_scroll(x,y)==-2)return;
+        tapX=tapY=0;
+        int result=game::map_scroll(x,y);
+        if(result==-2)return;
         if(drag){dx-=x*ux;dy-=y*uy;if(!held){dx=dy=0;released=false;}}
         scrolled=nowMs();lens.dirty=true;
     }
@@ -83,6 +113,10 @@ struct FieldCamera {
         if(lastZoom!=z){lastZoom=z;lens.dirty=true;}
         pan(pane,bottom);
         auto* actor=player();
+        if(entering && shown(actor)){
+            entering=false;
+            if(!inFight() && !onMap(actor,44))focus(actor,true);
+        }
         if(inFight() && option(SmartCamera)){
             auto* next=world::combat_turn_obj;
             if(!next && (sfall::GetLoopFlags()&sfall::PCOMBAT))next=actor;
@@ -92,8 +126,9 @@ struct FieldCamera {
             }
         }else if(!inFight()){
             lastTurn=-1;
-            if(option(Follow) && lastTile>=0 && lastTile!=actor->tile && !held && (!manual || nowMs()-manual>1100))
-                if(game::tile_set_center(actor->tile,1)>=0)lens.dirty=true;
+            if(option(Follow) && lastTile>=0 && lastTile!=actor->tile && !held && (!manual || nowMs()-manual>1100)){
+                place(actor);
+            }
         }
         lastTile=actor->tile;
         // Partial updates in GNW are expressed in original map coordinates.

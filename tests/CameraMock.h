@@ -2,9 +2,15 @@
 #pragma once
 namespace preview {
 long scrolledX=0,scrolledY=0,focused=-1;
+long redrawTile=-1,centerCalls=0;
 namespace func {
 long map_scroll(long x,long y){scrolledX+=x;scrolledY+=y;return 0;}
-long tile_set_center(long tile,long){focused=tile;return 0;}
+long tile_set_center(long tile,long){
+    ++centerCalls;focused=tile;
+    if(tile!=redrawTile)return 0;
+    projectionX+=24;projectionY-=12;
+    return -1;
+}
 long gmouse_scrolling_is_enabled(){return 1;}
 long tile_num(long x,long y,long){
     int best=-1;long distance=100000;

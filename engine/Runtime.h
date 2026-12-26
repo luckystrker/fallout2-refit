@@ -45,7 +45,7 @@ void cancelGesture(){
 void resetInput(){
     // Pure state reset: never destroy an engine window inside the window proc.
     // Changing applications must not commit a pending drag, shot or key binding.
-    fieldPointer.matches=0;
+    fieldPointer.reset();
     std::fill_n(heldKeys,256,false);
     std::fill_n(swallowed,256,false);
     heldMouse[0]=heldMouse[1]=false;
@@ -56,7 +56,7 @@ void resetInput(){
     p.left=p.right=p.moved=deck.swallow=false;p.changed=true;
     for(auto& window:p.windows)window.pressed={};
     deck.pending.clear();field.queue.clear();field.targetSlot=-1;
-    camera.held=camera.released=false;camera.dx=camera.dy=camera.travel=0;
+    camera.resetPan();
     objectsMenu.labels.outline.suspend();
     quickMap.held=false;trail.abort();
     nextScreenKey=0;
@@ -289,6 +289,7 @@ void process(Event e) {
             bool numbers=current->editing() || (current==&bagView && (bag.quantity || offer.amount));
             if(e.code==DIK_NUMPADENTER)e.code=DIK_RETURN;
             else if(numbers)e.code=keypadDigit(e.code);
+            else if(e.code==DIK_NUMPAD7 && keys.find(DIK_NUMPAD7)==NoCommand)e.code=DIK_HOME;
             else if(e.code==DIK_NUMPAD8)e.code=DIK_UP;
             else if(e.code==DIK_NUMPAD2)e.code=DIK_DOWN;
             else if(e.code==DIK_NUMPAD6)e.code=DIK_RIGHT;
@@ -500,11 +501,11 @@ void install() {
     sfall::LoadGameHook::OnGameModeChange() += changeMode;
     sfall::LoadGameHook::OnAfterNewGame() += [](){session.begin(0);};
     sfall::LoadGameHook::OnCombatEnd() += [](){session.time.request(EndCombat,nowMs());field.pendingRefill=option(AutoReload)!=0;};
-    sfall::LoadGameHook::OnBeforeMapLoad() += []() {deck.leave();backdrop.clear();quickMap.held=false;quickMap.hide();survey=Survey{};};
+    sfall::LoadGameHook::OnBeforeMapLoad() += []() {deck.leave();camera.entering=true;backdrop.clear();quickMap.held=false;quickMap.hide();survey=Survey{};};
     sfall::LoadGameHook::OnGameReset() += []() {
         quickMap.held=false;quickMap.hide();survey=Survey{};
         resetInput();detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};
-        deck.reset();field.reset();aimView=AimView{};clearConversation();recordView=RecordView{};useOn=UseOn{};session.reset();saveView=SaveView{};
+        deck.reset();camera.entering=true;field.reset();aimView=AimView{};clearConversation();recordView=RecordView{};useOn=UseOn{};session.reset();saveView=SaveView{};
         requestedRest=false;nextScreenKey=0;
     };
     sfall::OnMouseClick() += mouse;

@@ -13,30 +13,45 @@ int turnMargin(int scale){return inFight() && option(Initiative)?77*scale/1000:0
 // Only use client coordinates for hits after checking that both cursors agree.
 // Relative input and full-screen modes keep the engine's coordinate system.
 struct FieldPointer {
-    int matches=0;
+    int matches=0,lastX=-1,lastY=-1;
+    DWORD agreed=0;
+    void reset(){matches=0;lastX=lastY=-1;agreed=0;}
     bool windowed=false;
     static bool convert(int& x,int& y,int w,int h){
         if(w<=0 || h<=0 || x<0 || y<0 || x>=w || y>=h)return false;
         x=int(int64_t(x)*screenW()/w);y=int(int64_t(y)*screenH()/h);
         return true;
     }
-    void observe(int x,int y,int clientX,int clientY){
-        if(std::abs(x-clientX)<=2 && std::abs(y-clientY)<=2)matches=std::min(4,matches+1);
-        else matches=std::max(0,matches-1);
-    }
     bool absolute()const{return windowed && matches>=2;}
+    bool aligned(int x,int y,int cx,int cy)const{
+        return std::abs(x-cx)<=3 && std::abs(y-cy)<=3;
+    }
+    bool reliable(int x,int y,DWORD now)const{
+        // GNW can poll the keyboard several times between two mouse updates.
+        // During a single jump, the game cursor stays at the last confirmed
+        // point while the OS cursor is already pressing a new button.
+        return absolute() || (windowed && lastX>=0 && now-agreed<=105 && aligned(x,y,lastX,lastY));
+    }
+    void observe(int x,int y,int clientX,int clientY,DWORD now=nowMs()){
+        if(aligned(x,y,clientX,clientY)){
+            matches=std::min(4,matches+1);
+            if(absolute()){lastX=x;lastY=y;agreed=now;}
+        }else matches=std::max(0,matches-1);
+    }
     void read(long& x,long& y,bool sample=false){
         game::mouse_get_position(&x,&y);
 #ifndef REFIT_PREVIEW
-        if(!windowed || (!sample && !absolute()))return;
+        if(!windowed)return;
         HWND handle=(HWND)world::getInt(FO_VAR_GNW95_hwnd);
         RECT r{};POINT point{};
         if(!handle || GetForegroundWindow()!=handle || !GetClientRect(handle,&r) ||
-           !GetCursorPos(&point) || !ScreenToClient(handle,&point)){matches=0;return;}
+           !GetCursorPos(&point) || !ScreenToClient(handle,&point)){reset();return;}
         int cx=point.x,cy=point.y;
         if(!convert(cx,cy,r.right,r.bottom))return;
-        if(sample)observe(x,y,cx,cy);
-        if(absolute()){x=cx;y=cy;}
+        auto now=nowMs();
+        if(sample)observe(x,y,cx,cy,now);
+        bool direct=reliable(x,y,now);
+        if(direct){x=cx;y=cy;}
 #endif
     }
 };
@@ -122,7 +137,9 @@ struct FieldWindows {
         return true;
     }
     void hint(){
-        if(tip.empty() || moved || capture!=Dock::None || nowMs()-hoverAt<DWORD(tooltipDelay)){
+        bool overPopup=hover==Dock::Bar && (exists(Dock::Tools) || exists(Dock::Modes) ||
+            exists(Dock::Ammo) || exists(Dock::Log));
+        if(overPopup || tip.empty() || moved || capture!=Dock::None || nowMs()-hoverAt<DWORD(tooltipDelay)){
             tooltip.destroy();return;
         }
         if(tooltip.ready())return;

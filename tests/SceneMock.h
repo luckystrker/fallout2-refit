@@ -2,6 +2,7 @@
 #pragma once
 namespace preview {
 std::deque<fo::ObjectTable> grid;
+int projectionX=0,projectionY=0;
 int blockAt=-1;
 Obj* stopper=nullptr;
 void locate(Obj* p,int tile,int elevation=0){
@@ -17,6 +18,7 @@ long tile_coord(long t,long* x,long* y){
     int ex=t%200-100,ey=t/200-100;
     *x=624-24*ex+16*ey-(ex&1)*8;
     *y=352+6*ex+12*ey-(ex&1)*6;
+    *x+=projectionX;*y+=projectionY;
     return 0;
 }
 long square_coord(long idx,long* x,long* y) {
