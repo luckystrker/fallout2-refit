@@ -75,9 +75,8 @@ long __stdcall dialogInput(){
         resumeDialogue();return pass;
     }
     auto action=t.pending;
-    if(action==Conversation::Trade || action==Conversation::Orders){
+    if(action==Conversation::Trade){
         resumeDialogue();
-        if(action==Conversation::Orders){game::gdControlPressed(-1,-1);return -1;}
         return 'b';
     }
     if(t.confirm(world::getInt(0x5186D8))){

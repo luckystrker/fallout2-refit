@@ -18,7 +18,7 @@ long action_use_an_item_on_object(Obj*,Obj*,Obj* key){usedKey=key;return actionR
 long obj_examine(Obj*,Obj*){return 0;}
 long obj_look_at(Obj*,Obj*){return 0;}
 void use_inventory_on(Obj*){}
-long ai_get_distance_pref_value(Obj*){return camp?4:0;}
+long ai_get_distance_pref_value(Obj*){return camp?4:tactics[3];}
 }
 }
 namespace preview::func {

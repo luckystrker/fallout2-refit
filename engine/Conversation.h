@@ -49,7 +49,8 @@ struct Transcript {
 };
 
 struct Conversation final:View {
-    enum {Trade=-2,Orders=-3,Waiting=-1};
+    enum {Trade=-2,Waiting=-1};
+    CompanionTactics tactics;
     struct ExchangeLine {Str who,said,answer;};
     std::vector<ExchangeLine> memory;
     std::vector<DialogueLine> answers;
@@ -71,7 +72,7 @@ struct Conversation final:View {
             lookup(controls) && lookup(reply) && lookup(choices) && !answers.empty();
     }
     bool restoreOnExit()const override{return true;}
-    bool modal()const override{return record;}
+    bool modal()const override{return record || tactics.active;}
     int textScale()const{
         return option(SpeechScale)?fontSizes[option(SpeechScale)]:(screenW()>=1000?125:110);
     }
@@ -90,7 +91,7 @@ struct Conversation final:View {
             Byte tone=empathy && entry.reaction==49?soft:empathy && entry.reaction==51?red:green;
             answers.push_back({text,tone});
         }
-        speech={};review={};record=false;choice=first=0;pending=Waiting;
+        speech={};review={};tactics={};record=false;choice=first=0;pending=Waiting;
         ui.dirty=true;
     }
     void arrange(){
@@ -142,6 +143,11 @@ struct Conversation final:View {
     void tick(DWORD now)override{
         if(now-refreshed>=60)capture();
     }
+    void changeTactics(){
+        if(record || pending!=Waiting || !ally)return;
+        if(tactics.active){tactics={};ui.status.clear();return;}
+        if(!tactics.open(actor))ui.message(tr("Спутник недоступен","Companion unavailable"));
+    }
     void history(){
         ui.status.clear();record=!record;
         if(!record){arrange();return;}
@@ -167,7 +173,7 @@ struct Conversation final:View {
         first=limit(std::min(first,start),0,shown);
     }
     void respond(int n){
-        if(pending!=Waiting || record || n<0 || n>=int(answers.size()))return;
+        if(pending!=Waiting || modal() || n<0 || n>=int(answers.size()))return;
         choice=n;pending=n;
         clickSound();
     }
@@ -177,6 +183,7 @@ struct Conversation final:View {
         return true;
     }
     void scroll(Act a,int n)override{
+        if(tactics.active){tactics.key(actor,n>0?DIK_DOWN:DIK_UP);return;}
         if(a.pane==1){speech.move(n*2);return;}
         if(record){review.move(n*2);return;}
         first=limit(first+n*2,0,shown);
@@ -190,6 +197,12 @@ struct Conversation final:View {
         else ui.message(ally?tr("Нельзя передать вещи этому спутнику.","Cannot give items to this companion."):tr("Собеседник не торгует.","This character will not trade."));
     }
     void key(Event e)override{
+        if(e.code==DIK_T && ally && !record){changeTactics();return;}
+        if(tactics.active){
+            if(e.code==DIK_B)talkTrade();
+            else tactics.key(actor,e.code);
+            return;
+        }
         if(e.code==DIK_R || (record && e.code==DIK_ESCAPE)){history();return;}
         bool up=e.code==DIK_UP || e.code==DIK_PRIOR;
         if(e.code==DIK_PRIOR || e.code==DIK_NEXT || e.code==DIK_SPACE){
@@ -207,10 +220,16 @@ struct Conversation final:View {
         if(e.code==DIK_ESCAPE)ui.message(tr("Для выхода выберите ответ собеседнику.","Choose a reply to leave the conversation."));
     }
     void click(Act a,Event e,bool)override{
+        if(e.code==1 && tactics.active){tactics.back();return;}
         if(e.code!=0)return;
+        if(a.v==Verb::Order){changeTactics();return;}
+        if(a.v==Verb::Deal){talkTrade();return;}
+        if(tactics.active){
+            if(a.v==Verb::Back)tactics.back();
+            else tactics.apply(actor,a);
+            return;
+        }
         if(a.v==Verb::History)history();
-        if(a.v==Verb::Deal)talkTrade();
-        if(a.v==Verb::Order && ally && !record && pending==Waiting)pending=Orders;
         if(a.v==Verb::Select)respond(a.n);
         if(a.v==Verb::Prev || a.v==Verb::Next)scroll(a,a.v==Verb::Prev?-1:1);
     }
@@ -242,6 +261,15 @@ struct Conversation final:View {
         c.patch(live,{514,0,edge<44?edge:126,224},{10+edge+388,12,edge,224});
         c.rim({9,11,x-8,226},black,ash);
         ui.header({x+6,14,w+4,32},speaker);
+        if(tactics.active){
+            if(auto* who=CompanionTactics::member(actor)){
+                tactics.draw(who,wordsBox());
+                int unit=(c.w-172)/4;
+                ui.push({50+unit*3,246,unit-3,28},{Verb::Deal},tr("Обмен  [B]","Trade  [B]"),{},barter);
+                return;
+            }
+            tactics={};ui.message(tr("Спутник недоступен","Companion unavailable"));
+        }
         {
             TextSize scale(textScale());
             speech.display(wordsBox(),leading(),1);
@@ -258,7 +286,7 @@ struct Conversation final:View {
                 c.text({col+43,215,w-98,21},statsPair(speech.top+speech.rows,int(speech.lines.size())),brass,1);
             }
             ui.keycap({50,246,164,28},{Verb::History},record?tr("К ответам","Replies"):tr("История  [R]","History  [R]"),{},record);
-            if(ally && !record)ui.keycap({219,246,142,28},{Verb::Order},tr("Тактика","Tactics"));
+            if(ally && !record)ui.keycap({219,246,142,28},{Verb::Order},tr("Тактика  [T]","Tactics  [T]"));
             if(!record)ui.push({right-231,245,202,30},{Verb::Deal},ally?tr("Обмен  [B]","Trade  [B]"):tr("Торговля  [B]","Barter  [B]"),barter?"":tr("Недоступно у собеседника","Unavailable for this character"),barter);
             int offset=record?review.top:first,max=record?review.end():shown;
             ui.keycap({c.w-58,255,39,34},{Verb::Prev},"^",tr("Прокрутить вверх","Scroll up"),false,offset>0);

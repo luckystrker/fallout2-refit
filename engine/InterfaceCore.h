@@ -11,7 +11,7 @@ enum class Verb {
     Trigger, Attack, Reload, Magazine, Rounds, Indicator, History, LogSize, HotSlot, ClearSlot, Top, Bottom,
     Portrait, Order, TeamOrder, TeamMenu, Details, Disposition, SquadPage, Growth, Turn, TurnPage,
     WorldLabel, WorldTarget, WorldAction, WorldSkill, WorldRoot, WorldPage, WorldOpen, WorldBack, WorldExit, AimPart, PassTo, Compare, ScrollTrack, RetryLoot,
-    ShowModes, ShowTools, BeltLatch, Rail
+    ShowModes, ShowTools, BeltLatch, Rail, Tactic, TacticValue, AutoEquip
 };
 struct Act {
     Verb v=Verb::None;

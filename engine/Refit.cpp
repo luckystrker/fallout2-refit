@@ -93,6 +93,7 @@
 #include "Backdrop.h"
 #include "Cockpit.h"
 #include "AimView.h"
+#include "Tactics.h"
 #include "Conversation.h"
 #include "DialogBridge.h"
 #include "PlayerFile.h"

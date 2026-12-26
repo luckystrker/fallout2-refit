@@ -22,6 +22,8 @@ behavior|Поведение в бою|Combat behavior
 orders|Приказы отряду|Party orders
 talk|Диалог|Dialogue
 talk-history|История беседы|Review dialogue
+talk-tactics|Тактика спутника|Companion tactics
+talk-rule-2|Оружие спутника|Weapon preferences
 +|Пип-Бой и карты|Pip-Boy and maps
 quests|Журнал заданий|Quest log
 alarm|Отдых|Rest
@@ -42,3 +44,4 @@ field-small-party|Бой в 800 × 480|Combat at 800 × 480
 small-inventory|Инвентарь|Inventory
 small-trade|Торговля|Barter
 small-talk|Диалог|Dialogue
+talk-tactics-small|Тактика|Tactics

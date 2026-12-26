@@ -3,7 +3,30 @@
 namespace preview {
 int disposition=2,orderTile=-1;
 std::map<int,Obj*> obstacles;
+int tactics[]={2,2,1,0,4,1};
+int lockedSetting=-1,lockedValue=-1;
+Obj* preferredWeapon=nullptr,*preferredArmor=nullptr;
 namespace func {
+long ai_get_burst_value(Obj*){return tactics[0];}
+long ai_set_burst_value(Obj*,long n){tactics[0]=n;return 0;}
+long partyMemberHasAIBurstValue(Obj*,long n){return 0!=lockedSetting || n!=lockedValue;}
+long ai_get_run_away_value(Obj*){return tactics[1];}
+long ai_set_run_away_value(Obj*,long n){tactics[1]=n;return 0;}
+long partyMemberHasAIRunAwayValue(Obj*,long n){return 1!=lockedSetting || n!=lockedValue;}
+long ai_get_weapon_pref_value(Obj*){return tactics[2];}
+long ai_set_weapon_pref_value(Obj*,long n){tactics[2]=n;return 0;}
+long partyMemberHasAIWeaponPrefValue(Obj*,long n){return 2!=lockedSetting || n!=lockedValue;}
+long ai_set_distance_pref_value(Obj*,long n){tactics[3]=n;return 0;}
+long partyMemberHasAIDistancePrefValue(Obj*,long n){return 3!=lockedSetting || n!=lockedValue;}
+long ai_get_attack_who_value(Obj*){return tactics[4];}
+long ai_set_attack_who_value(Obj*,long n){tactics[4]=n;return 0;}
+long partyMemberHasAIAttackWhoValue(Obj*,long n){return 4!=lockedSetting || n!=lockedValue;}
+long ai_get_chem_use_value(Obj*){return tactics[5];}
+long ai_set_chem_use_value(Obj*,long n){tactics[5]=n;return 0;}
+long partyMemberHasAIChemUseValue(Obj*,long n){return 5!=lockedSetting || n!=lockedValue;}
+long partyMemberSkill(Obj*){return 4;}
+Obj* ai_search_inven_armor(Obj*){return preferredArmor;}
+Obj* ai_search_inven_weap(Obj*,long,Obj*){return preferredWeapon;}
 long partyMemberHasAIDisposition(Obj*,long i){return i>=0 && i<4;}
 long ai_get_disposition(Obj*){return disposition;}
 long ai_set_disposition(Obj*,long i){disposition=i;return 0;}

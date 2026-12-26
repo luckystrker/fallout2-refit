@@ -34,6 +34,60 @@ void sampleTalk(DialogChoice* options){
     t.stage(tr("До ближайшего караванного двора полдня пути. Если собираешься выходить на закате, возьми фонарь. В камнях легко пропустить поворот.",
         "It's half a day to the nearest caravan stop. Take a lantern if you leave at sundown. It's easy to miss the turn among those rocks."),options,4,false);
 }
+void conversationTactics(DialogChoice* options){
+    auto& t=conversation;
+    auto* old=world::partyMemberList;int members=world::partyMemberCount;
+    auto* actor=personAt(817,12,tr("Сулик","Sulik"),85);
+    preview::stats[actor][7]=85;
+    fo::ObjectListData team[2]{};
+    team[0].object=hero;team[1].object=actor;
+    world::partyMemberList=team;world::partyMemberCount=2;
+    world::dialog_target=actor;world::dialog_target_is_party=1;
+    t.actor=actor->id;t.ally=true;t.barter=true;t.speaker=nameOf(actor);
+    preview::preferredWeapon=item(actor,922,5,weapon,tr("Кувалда","Sledgehammer"),12,120);
+    preview::preferredArmor=item(actor,923,1,armor,tr("Кожаная куртка","Leather Jacket"),5,250);
+    preview::disposition=3;
+    t.stage(tr("В путь?","Ready?"),options,2,false);
+    beginView(Screen::Talk);show("talk-ally");
+    choose({Verb::Order});press(DIK_1);
+    check(t.modal() && t.tactics.active && t.pending<0 && preview::disposition==3,
+          "Tactics is an in-dialogue page, not a scripted choice");
+    t.tactics.apply(t.actor,{Verb::Disposition,4});
+    t.tactics.apply(t.actor,{Verb::Tactic,5});
+    check(t.tactics.setting<0 && preview::disposition==3,"Unsupported preset disabled and presets are read only");
+    press(DIK_W);press(DIK_A);
+    check(gear(actor,1)==preview::preferredWeapon && gear(actor,0)==preview::preferredArmor,
+        "Equip the speaker, not the player");
+    ui.status.clear();show("talk-tactics");
+    choose({Verb::Disposition,0});show("talk-custom");
+    check(preview::disposition==0,"Opt into the companion's own custom packet");
+    preview::lockedSetting=2;preview::lockedValue=0;
+    for(int n=0;n<CompanionTactics::count;++n){
+        int selected=rules[n].count-1;
+        auto before=rules[n].value(actor);
+        t.tactics.apply(t.actor,{Verb::Tactic,n});show("talk-rule-"+num(n));
+        t.tactics.apply(t.actor,{Verb::TacticValue,rules[n].count,n});
+        t.tactics.apply(t.actor,{Verb::TacticValue,0,(n+1)%CompanionTactics::count});
+        if(n==2)t.tactics.apply(t.actor,{Verb::TacticValue,0,n});
+        check(rules[n].value(actor)==before && t.tactics.setting==n,"Reject unavailable or stale preference");
+        choose({Verb::TacticValue,selected,n});
+        check(t.tactics.setting==-1 && rules[n].value(actor)==selected,"Set this rule by its native index");
+        preview::tactics[n]=before;
+    }
+    preview::lockedSetting=preview::lockedValue=-1;
+    press(DIK_ESCAPE);check(!t.tactics.active && t.choice==0 && t.pending<0,"Exit without advancing dialogue");
+    press(DIK_T);press(DIK_TAB);press(DIK_RETURN);
+    check(t.tactics.setting==0,"Keyboard navigation for tactics");
+    press(DIK_ESCAPE);check(t.tactics.active && t.tactics.setting==-1,"Back one level");
+    beginView(Screen::Talk,800,480);show("talk-tactics-small");
+    press(DIK_B);check(t.pending==Conversation::Trade,"Exchange stays available in tactics");
+    t.pending=Conversation::Waiting;
+    world::dialog_target=hero;t.tactics.apply(t.actor,{Verb::Disposition,1});
+    check(preview::disposition==0,"Reject a speaker change in the middle of the command");
+    t.tactics={};world::dialog_target=nullptr;world::dialog_target_is_party=0;
+    world::partyMemberList=old;world::partyMemberCount=members;
+    preview::preferredArmor=preview::preferredWeapon=nullptr;preview::disposition=2;
+}
 void dialogue(){
     settings.defaults();settings.apply();
     enabled=true;preview::flags=sfall::DIALOG;
@@ -71,6 +125,7 @@ void dialogue(){
     t.stage(tr("Уже уходишь?","Leaving already?"),options,1,false);
     t.arrange();press(DIK_B);check(t.pending==Conversation::Trade && t.memory.size()==2,"Trade is not an answer");
     t.pending=-1;t.barter=false;press(DIK_B);check(t.pending==-1,"Respect barter flag");
+    conversationTactics(options);
     int ids[]={t.choices,t.reply,t.controls,t.backdrop};
     ui.reveal();
     for(int id:ids)game::win_delete(id);
