@@ -134,7 +134,7 @@ void exchangeLists() {
         offer.quote();
         for (int i=0;i<2;++i) {
             auto& v=bag.list[i].rows;
-            for (Row& r:v) r.qty-=offer.reserved(i,r);
+            for (Row& r:v) r.reserve(offer.reserved(i,r));
             v.erase(std::remove_if(v.begin(),v.end(),[](const Row& a) {
                 return a.qty<=0 || a.pid==moneyPid;
             }),v.end());

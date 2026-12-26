@@ -223,7 +223,7 @@ bool useQuick(int n,bool offhand=false,Obj* target=nullptr){
         if(which>=0)return activateHand(which);
         if(h.kind==armor && gear(actor,0)==h.item)return false;
         int right=offhand?!activeHand():activeHand();
-        if(game::inven_wield(actor,h.item,right)!=0)return false;
+        if(!wieldSingle(actor,h.item,right!=0))return false;
     }else if(h.kind==ammo){
         return explicitLoad(activeHand(),h.pid);
     }else if(h.kind==drug || target){

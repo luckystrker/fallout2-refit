@@ -21,6 +21,7 @@
 #include "RecordChecks.h"
 #include "TargetChecks.h"
 #include "FlowChecks.h"
+#include "StackChecks.h"
 
 int main(int argc,char** argv) {
     try {
@@ -61,6 +62,7 @@ int main(int argc,char** argv) {
         scene::record();
         scene::onTarget();
         scene::flows();
+        scene::stacks();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {

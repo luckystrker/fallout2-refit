@@ -127,7 +127,7 @@ void drawGear(int slot,Rect window,Obj* owner) {
         if(unsigned(ui.pressed.n)<rows.size())selected=rows[ui.pressed.n];
     }
     bool fits=selected.it && selected.bag==owner && (!inFight() || owner==player()) &&
-        (slot==0?selected.kind==armor:(selected.kind==ammo?row.kind==weapon && game::item_w_can_reload(row.it,selected.it):
+        (slot==0?selected.kind==armor:(selected.kind==ammo?row.kind==weapon && (game::item_w_can_reload(row.it,selected.it)&1):
         (owner==player() || selected.kind!=weapon || game::ai_can_use_weapon(owner,selected.it,slot==1?2:0))));
     if (bag.equip==slot || ui.over==a || (ui.dragging && fits)) c.rim(window.inner(3),fits?57:amber,fits?brass:amber);
     if (row.it) {
@@ -230,7 +230,7 @@ void inspect(const Row& a,Obj* who,int dx=0) {
             attribute(dx,y,types[i],statsPair(stats.armor.damageThreshold[n],stats.armor.damageResistance[n])+"%",same?stats.armor.damageResistance[n]-b->item.armor.damageResistance[n]:0);
         }
     } else if(a.kind==ammo) {
-        attribute(dx,y,"Кол-во патронов",num((a.qty-1)*stats.ammo.packSize+a.it->item.charges));
+        attribute(dx,y,"Кол-во патронов",num(a.rounds()));
         attribute(dx,y,"Множитель",statsPair(stats.ammo.damageMult,stats.ammo.damageDiv));
         attribute(dx,y,"КБ цели",signedNum(stats.ammo.acAdjust));
         attribute(dx,y,"Сопротивление",signedNum(stats.ammo.drAdjust)+"%");
@@ -243,7 +243,7 @@ void inspect(const Row& a,Obj* who,int dx=0) {
     }
     c.line(dx+793,285,dx+1066,285,88,true);
     c.text({dx+792,287,275,17},"Вес "+num(a.weight)+" x "+num(a.qty)+"   Всего "+num(a.weight*a.qty),soft);
-    c.text({dx+792,304,275,17},"Цена $"+num(a.price)+(a.qty>1?"   Стопка $"+num(a.price*a.qty):""),green);
+    c.text({dx+792,304,275,17},"Цена $"+num(a.price)+(a.qty>1?"   Стопка $"+num(a.stackCost()):""),green);
     ui.add({dx+778,70,303,263},{Verb::Inspect},protoName(a.pid,1));
 }
 Str defaultVerb(const Row& a) {

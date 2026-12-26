@@ -147,6 +147,18 @@ struct Row {
     Obj* it=nullptr;
     int id=0,pid=0,fid=0,kind=-1,qty=0,weight=0,price=0,cat=All;
     bool locked=false,fav=false,junk=false,protectedItem=false;
+    // Only the representative ammunition pack can be partly empty. The
+    // remaining packs are full, even when we reserve that first pack for sale.
+    int firstRounds=0,packSize=0,packCost=0;
+    int rounds() const {return firstRounds+std::max(qty-1,0)*packSize;}
+    int stackCost() const {
+        int64_t total=qty>0?int64_t(price)+int64_t(qty-1)*(kind==ammo?packCost:price):0;
+        return int(std::clamp<int64_t>(total,0,INT_MAX));
+    }
+    void reserve(int n){
+        qty-=n;
+        if(n>0 && kind==ammo && qty>0){firstRounds=packSize;price=packCost;}
+    }
     Str title;
     bool valid() const {return it && contains(bag,it) && it->id==id && it->protoId==pid;}
 };
@@ -160,11 +172,16 @@ Row describe(Obj* bag,Obj* it,int count=1) {
     row.cat=groupOf(row.pid,row.kind);
     row.fid=proto->item.inventoryFid;
     row.qty=count; row.weight=game::item_weight(it); row.price=game::item_cost(it);
+    if (row.kind==ammo) {
+        row.firstRounds=it->item.charges;
+        row.packSize=proto->item.ammo.packSize;
+        row.packCost=proto->item.cost;
+    }
     row.title=nameOf(it);
     row.locked=(it->flags&wornMask)!=0;
     row.fav=pref('F',row.pid)!=0;
     row.protectedItem=row.cat==Quest || row.fav || row.locked || row.pid==moneyPid || row.kind==container;
-    row.junk=!row.protectedItem && (pref('J',row.pid) || pref('j',row.id)==row.pid);
+    row.junk=!row.protectedItem && (pref('J',row.pid) || (row.id!=0 && pref('i',row.id)==row.id && pref('j',row.id)==row.pid));
     return row;
 }
 
@@ -217,7 +234,7 @@ struct BagList {
         if (order) std::stable_sort(rows.begin(),rows.end(),[this](const Row& a,const Row& b){
             switch (order) {
             case 1: return normalized(a.title)<normalized(b.title);
-            case 2: return a.weight*a.qty<b.weight*b.qty;
+            case 2: return int64_t(a.weight)*a.qty<int64_t(b.weight)*b.qty;
             case 3: return a.price<b.price;
             case 4: return a.price*int64_t(std::max(b.weight,1))<b.price*int64_t(std::max(a.weight,1));
             default: return a.qty<b.qty;

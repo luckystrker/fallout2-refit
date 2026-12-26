@@ -15,6 +15,24 @@ void refreshBody() {
     if(hand) game::inven_update_lighting(hand);
     ui.dirty=true;
 }
+// Wearing a stack would mark all identical objects as equipped. Split one
+// off before asking the engine to apply visuals, armour and hand changes.
+// A temporary equipment flag prevents immediate coalescing on reinsertion.
+bool wieldSingle(Obj* who,Obj* item,bool right) {
+    if(!contains(who,item) || heldBy(who,item))return false;
+    bool split=contains(who,item,2);
+    if(split){
+        if(game::item_remove_mult(who,item,1))return false;
+        int original=item->flags;
+        item->flags|=fo::ObjectFlag::Worn;
+        int result=game::item_add_force(who,item,1);
+        item->flags=original;
+        if(result){game::item_add_force(who,item,1);return false;}
+    }
+    if(game::inven_wield(who,item,right?1:0)==0)return true;
+    if(split && !heldBy(who,item) && !game::item_remove_mult(who,item,1))game::item_add_force(who,item,1);
+    return false;
+}
 bool wear(const Row& r,int index) {
     if (!r.valid() || !isMember(r.bag) || (inFight() && r.bag!=player()) || index<0 || index>2) return false;
     if (index==0 && r.kind!=armor) return false;
@@ -22,7 +40,7 @@ bool wear(const Row& r,int index) {
         if (r.kind==weapon && !game::ai_can_use_weapon(r.bag,r.it,index==1?2:0)) {
             ui.message("Спутник не может использовать оружие");return false;
         }
-        return game::inven_wield(r.bag,r.it,index==1?1:0)==0;
+        return wieldSingle(r.bag,r.it,index==1);
     }
     auto& slot=wornSlot(index);
     if (index==0) {
@@ -80,15 +98,20 @@ bool moveRow(const Row& r,Obj* to,int count) {
 
 bool reload(Obj* who,Obj* gun,Obj* pack) {
     if (!gun || !pack || game::item_get_type(gun)!=weapon || game::item_get_type(pack)!=ammo ||
-        !contains(who,pack) || !game::item_w_can_reload(gun,pack)) return false;
+        !contains(who,pack) || !(game::item_w_can_reload(gun,pack)&1)) return false;
     int pid=pack->protoId;
     if(gun->item.charges>=game::item_w_max_ammo(gun))return false;
+    bool stored=contains(who,gun) && !heldBy(who,gun);
+    if(stored && game::item_remove_mult(who,gun,1))return false;
     int before=gun->item.charges;
     int left=game::item_w_reload(gun,pack);
-    if (left<0 || gun->item.charges<=before) return false;
-    if (!left && game::item_remove_mult(who,pack,1)==0)game::obj_destroy(pack);
-    rememberAmmo(gun,pid);
-    return true;
+    bool loaded=left>=0 && gun->item.charges>before;
+    if(loaded) {
+        if(!left && !game::item_remove_mult(who,pack,1))game::obj_destroy(pack);
+        rememberAmmo(gun,pid);
+    }
+    if(stored)game::item_add_force(who,gun,1);
+    return loaded;
 }
 void unload(const Row& r) {
     if (!r.it || (inFight() && r.bag!=player()) || r.kind!=weapon || !game::item_w_can_unload(r.it)) return;
@@ -164,7 +187,9 @@ void mark(const Row& r,Verb cmd) {
     if (r.protectedItem) {ui.message("Вещь защищена от массовой продажи");return;}
     if(cmd==Verb::MarkType) flip('J',r.pid);
     else if (pref('J',r.pid)) ui.message("Снимите пометку со всего типа");
-    else setPref('j',r.id,r.junk?0:r.pid);
+    else if(r.id) {
+        setPref('i',r.id,r.junk?0:r.id);setPref('j',r.id,r.junk?0:r.pid);
+    }else ui.message("У предмета нет отдельного номера. Доступна отметка типа");
 }
 void drawItemModal() {
     Row r=bag.selected();

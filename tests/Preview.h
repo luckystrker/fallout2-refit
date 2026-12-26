@@ -136,7 +136,10 @@ const char* proto_get_msg_info(long id,long n){return (n?desc:title)[id].c_str()
 const char* critter_name(Obj* p){return names[p].c_str();}
 long item_get_type(Obj* it){return proto[it->protoId].item.type;}
 long item_weight(Obj* it){return proto[it->protoId].item.weight;}
-long item_cost(Obj* it){return proto[it->protoId].item.cost;}
+long item_cost(Obj* it){
+    auto& def=proto[it->protoId].item;
+    return def.type==4 && def.ammo.packSize>0?def.cost*it->item.charges/def.ammo.packSize:def.cost;
+}
 long item_w_max_ammo(Obj* it){return proto[it->protoId].item.weapon.maxAmmo;}
 long stat_level(Obj* who,long n){return stats[who][n];}
 int whichHand=1;
@@ -149,7 +152,10 @@ long item_total_weight(Obj* p) {
 }
 long item_total_cost(Obj* p){
     long v=0;
-    for(int i=0;i<p->invenSize;++i) v+=item_cost(p->invenTable[i].object)*p->invenTable[i].count;
+    for(int i=0;i<p->invenSize;++i) {
+        auto& s=p->invenTable[i];
+        v+=item_cost(s.object)+(s.count-1)*proto[s.object->protoId].item.cost;
+    }
     return v;
 }
 long item_caps_total(Obj* p) {

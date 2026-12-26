@@ -41,7 +41,7 @@ void drawOfferTray(int side) {
         itemIcon(r,{405,row.y,32,18});
         c.text({440,row.y,173,18},r.title,selected?green:soft);
         c.text({613,row.y,38,18},"x"+num(r.qty),cream,2);
-        c.text({653,row.y,56,18},"$"+num(r.price*r.qty),sand,2);
+        c.text({653,row.y,56,18},"$"+num(r.stackCost()),sand,2);
         ui.add(row,a,nameOf(r.bag)+"   "+r.title+"   ПКМ: убрать");
     }
     int n=int(list.rows.size());

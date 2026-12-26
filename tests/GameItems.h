@@ -6,7 +6,7 @@ namespace preview {
 int refusedAt=-1,moved=0,failTransaction=0;
 long mx=0,my=0;
 int tapped=0;
-bool loaded=true;
+bool loaded=true,rejectWield=false;
 void sync(Obj* p) {
     auto& b=bags[p];
     p->invenTable=b.empty()?nullptr:b.data();
@@ -20,13 +20,26 @@ Obj* split(Obj* item) {
 namespace func {
 bool ai_can_use_weapon(Obj*,Obj*,unsigned long) {return true;}
 long inven_wield(Obj* p,Obj* a,long right) {
-    worn[p][item_get_type(a)==0?0:right?1:2]=a;return 0;
+    if(rejectWield)return -1;
+    auto& old=worn[p][item_get_type(a)==0?0:right?1:2];
+    if(old)old->flags&=~0x07000000;
+    old=a;
+    a->flags|=item_get_type(a)==0?0x04000000:right?0x02000000:0x01000000;
+    return 0;
 }
 long inven_unwield(Obj* p,long right){worn[p][right?1:2]=nullptr;return 0;}
 long item_add_force(Obj* p,Obj* a,long n) {
     if (!p || !a || n<=0) return -1;
-    auto& v=bags[p];
-    for(auto& s:v) if (s.object->protoId==a->protoId && s.object->flags==a->flags) {
+    auto& v=bags[p];a->owner=p;
+    for(auto& s:v) if (s.object->protoId==a->protoId && s.object->flags==a->flags &&
+            !(a->flags&0x07002000) && item_get_type(a)!=1) {
+        if(item_get_type(a)==3 && (s.object->item.charges!=a->item.charges || s.object->item.ammoPid!=a->item.ammoPid))continue;
+        if(item_get_type(a)==4) {
+            int size=proto[a->protoId].item.ammo.packSize;
+            a->item.charges+=s.object->item.charges;
+            if(a->item.charges>size)a->item.charges-=size;
+            else --n;
+        }
         s.object=a;s.count+=n;sync(p);return 0;
     }
     v.push_back({a,n});sync(p);return 0;
@@ -36,7 +49,11 @@ long item_remove_mult(Obj* p,Obj* a,long n) {
     auto& v=bags[p];
     for(auto it=v.begin();it!=v.end();++it) if (it->object==a && n>0 && it->count>=n) {
         if (it->count==n) v.erase(it);
-        else {it->object=split(a);it->count-=n;}
+        else {
+            it->object=split(a);it->count-=n;
+            if(item_get_type(a)==4)it->object->item.charges=proto[a->protoId].item.ammo.packSize;
+        }
+        a->owner=nullptr;
         sync(p);return 0;
     }
     return -1;
