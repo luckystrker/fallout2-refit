@@ -2,11 +2,12 @@
 #pragma once
 namespace preview {
 long scrolledX=0,scrolledY=0,focused=-1;
-long redrawTile=-1,centerCalls=0;
+long redrawTile=-1,centerCalls=0,blockedCenter=-1;
 namespace func {
 long map_scroll(long x,long y){scrolledX+=x;scrolledY+=y;return 0;}
 long tile_set_center(long tile,long){
     ++centerCalls;focused=tile;
+    if(tile==blockedCenter)return -1;
     if(tile!=redrawTile)return 0;
     projectionX+=24;projectionY-=12;
     return -1;

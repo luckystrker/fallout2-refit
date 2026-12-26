@@ -9,16 +9,26 @@ int scaleLevel(int value,int automatic){
 // enters this transform. All UI windows remain in native screen coordinates.
 struct Projection {
     Rect bounds;
-    int zoom=100,anchorX=0,anchorY=0;
+    int zoom=100,cropX=0,cropY=0;
+    static int floorRatio(int a,int b){return a>=0?a/b:-((-a+b-1)/b);}
+    int scaled(int length)const{return -floorRatio(-length*zoom,100);}
+    // cropX/Y are the top left corner in the enlarged image. Clamp to
+    // the actual image, including its final partially covered pixel.
+    bool pan(int dx,int dy){
+        int x=limit(cropX+dx,0,scaled(bounds.w)-bounds.w);
+        int y=limit(cropY+dy,0,scaled(bounds.h)-bounds.h);
+        if(x==cropX && y==cropY)return false;
+        cropX=x;cropY=y;return true;
+    }
     void set(Rect area,int percent){
         bounds=area;zoom=limit(percent,100,200);
-        anchorX=area.cx();anchorY=area.cy();
+        cropX=scaled(area.w/2)-area.w/2;
+        cropY=scaled(area.h/2)-area.h/2;
     }
-    static int floorRatio(int a,int b){return a>=0?a/b:-((-a+b-1)/b);}
-    int fromX(int x)const{return anchorX+floorRatio((x-anchorX)*100,zoom);}
-    int fromY(int y)const{return anchorY+floorRatio((y-anchorY)*100,zoom);}
-    int toX(int x)const{return anchorX-floorRatio((anchorX-x)*zoom,100);}
-    int toY(int y)const{return anchorY-floorRatio((anchorY-y)*zoom,100);}
+    int fromX(int x)const{return bounds.x+floorRatio((x-bounds.x+cropX)*100,zoom);}
+    int fromY(int y)const{return bounds.y+floorRatio((y-bounds.y+cropY)*100,zoom);}
+    int toX(int x)const{return bounds.x+scaled(x-bounds.x)-cropX;}
+    int toY(int y)const{return bounds.y+scaled(y-bounds.y)-cropY;}
     Point world(Point p)const{return {fromX(p.x),fromY(p.y)};}
     Point screen(Point p)const{return {toX(p.x),toY(p.y)};}
     Rect project(Rect r)const{
@@ -52,6 +62,20 @@ struct WorldPaint {
         int id=windowId;windowId=-1;
         if(repaint && id>0 && id==sceneId() && lookup(id))game::win_draw(id);
     }
+    void columns(){
+        auto& area=transform.bounds;
+        sourceColumns.resize(area.w);
+        for(int x=0;x<area.w;++x)sourceColumns[x]=transform.fromX(x+area.x)-area.x;
+    }
+    bool pan(int dx,int dy){
+        if(!live || !transform.pan(dx,dy))return false;
+        if(dx)columns();
+        clear();dirty=true;
+        return true;
+    }
+    bool pin(Point source,Point screen){
+        return pan(transform.toX(source.x)-screen.x,transform.toY(source.y)-screen.y);
+    }
     bool attach(int zoom){
         auto* w=lookup(sceneId());
         if(!w || w->wID<=0 || !w->surface || w->width<64 || w->height<64 ||
@@ -64,8 +88,7 @@ struct WorldPaint {
         windowId=w->wID;live=dirty=true;
         transform.set({w->wRect.left,w->wRect.top,w->width,w->height},zoom);
         marks.reset(screenW(),screenH(),0);painted=false;
-        sourceColumns.resize(w->width);
-        for(int x=0;x<w->width;++x)sourceColumns[x]=transform.fromX(x+w->wRect.left)-w->wRect.left;
+        columns();
         return true;
     }
     // Only the requested GNW rectangle is composed, including when the engine

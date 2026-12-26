@@ -26,6 +26,8 @@ $bridges=@{
     'main.cpp'=@('refit::install()')
     'WinProc.cpp'=@('refit::windowActivation','refit::titleInput','RefitMenuHook()')
     'Modules/BugFixes.cpp'=@('refit::barterInput')
+    'Modules/Interface.cpp'=@('refit::screenCursor','call RefitWindowAtMouse;')
+    'HRP/ViewMap/EdgeClipping.cpp'=@('refit::mapClip')
     'InputFuncs.cpp'=@('refit::wheel','refit::key','refit::captureMouse')
     'Modules/HeroAppearance.cpp'=@('refit::editorInput()')
     'Modules/Perks.cpp'=@('RefitPerkInfo','RefitAwards')
@@ -115,6 +117,11 @@ foreach ($file in Get-ChildItem "$root/engine" -Filter '*.h') {
             $checks[[Convert]::ToInt32($number.Groups[1].Value,16)]=$fn
         }
     }
+}
+# World zoom must also cover the two independent reads used to act on a
+# click. A matching hover hex alone does not prove movement or object use.
+foreach ($site in 0x418014,0x44B6C5,0x44CEE1) {
+    if ($checks[$site] -ne 'mouse_get_position_') { throw ('Missing world mouse conversion at 0x{0:X}' -f $site) }
 }
 if ($checks.Count -lt 20) { throw "Incomplete game address coverage: $($checks.Count)" }
 foreach ($id in $checks.Keys) {

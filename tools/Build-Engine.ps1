@@ -60,6 +60,28 @@ Edit-RefitSource Modules/BugFixes.cpp @(
     @('call fo::funcoffs::get_input_;', 'push ecx;' + $nl + '        push edx;' + $nl +
       '        call refit::barterInput;' + $nl + '        pop edx;' + $nl + '        pop ecx;')
 )
+# The map cursor and the GNW window manager use different coordinates
+# when zoomed. Keep the native handling of hidden and transparent windows.
+$windowAtMouse=@"
+static fo::Window* __fastcall RefitWindowAtMouse(long x, long y, bool bypassTrans) {
+    refit::screenCursor(x, y);
+    return fo::util::GetTopWindowAtPos(x, y, bypassTrans);
+}
+"@
+Edit-RefitSource Modules/Interface.cpp @(
+    @('#include "Interface.h"', '#include "Interface.h"'+$nl+'#include "../Bridge.h"'),
+    @('static __declspec(naked) void gmouse_bk_process_hook() {',$windowAtMouse+$nl+'static __declspec(naked) void gmouse_bk_process_hook() {'),
+    @('call fo::util::GetTopWindowAtPos;', 'call RefitWindowAtMouse;')
+)
+$mapClip=@"
+RECT visible = mapVisibleArea;
+    refit::mapClip(visible.left, visible.top, visible.right, visible.bottom);
+    return fo::func::mouse_click_in(visible.left, visible.top, visible.right, visible.bottom);
+"@
+Edit-RefitSource HRP/ViewMap/EdgeClipping.cpp @(
+    @('#include "EdgeClipping.h"', '#include "EdgeClipping.h"'+$nl+'#include "../../Bridge.h"'),
+    @('return fo::func::mouse_click_in(mapVisibleArea.left, mapVisibleArea.top, mapVisibleArea.right, mapVisibleArea.bottom);', $mapClip)
+)
 Edit-RefitSource InputFuncs.cpp @(
     @('if (middleMouseKey && MouseState.rgbButtons[2]) {', 'if (!refit::fieldMotion(MouseState.lX, MouseState.lY, (MouseState.rgbButtons[2] & 0x80) != 0) && middleMouseKey && MouseState.rgbButtons[2]) {'),
     @('#include "Modules\HookScripts\Common.h"', '#include "Modules\HookScripts\Common.h"' + $nl + '#include "Bridge.h"'),

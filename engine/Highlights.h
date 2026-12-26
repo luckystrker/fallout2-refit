@@ -52,7 +52,7 @@ struct GroundLabels {
     std::vector<ObjectEntry> seen;
     std::vector<Rect> occupied;
     DWORD scanned=0;
-    int anchor=-1,floor=-1,place=-1,zoom=0;
+    int anchor=-1,floor=-1,place=-1,zoom=0,cropX=0,cropY=0;
     bool labels=false,lit=false;
     void reset(){
         outline.suspend();seen.clear();occupied.clear();scanned=0;
@@ -101,6 +101,7 @@ struct GroundLabels {
             return game::tile_dist(player()->tile,a.ref.tile)<game::tile_dist(player()->tile,b.ref.tile);
         });
         anchor=world::getInt(FO_VAR_tile_center_tile);place=mapNo();floor=floorNo();zoom=lens.transform.zoom;
+        cropX=lens.transform.cropX;cropY=lens.transform.cropY;
         scanned=nowMs();
     }
     std::vector<ObjectRef> hits(int x,int y){
@@ -139,7 +140,8 @@ struct GroundLabels {
         labels=nowLabels;lit=nowLit;
         if(!lens.live || (!lit && !labels) || !worldInputAllowed())return;
         if(!scanned || nowMs()-scanned>=210 || anchor!=world::getInt(FO_VAR_tile_center_tile) ||
-            zoom!=lens.transform.zoom || place!=mapNo() || floor!=floorNo())scan();
+            zoom!=lens.transform.zoom || cropX!=lens.transform.cropX || cropY!=lens.transform.cropY ||
+            place!=mapNo() || floor!=floorNo())scan();
         bool any=false;
         TextSize scaled(limit(textPercent*fieldZoom()/1000,100,175));
         for(int i=1;i<docks;++i)if(i!=int(Dock::Labels) && pane.exists(Dock(i)))occupied.push_back(pane.box(Dock(i)));

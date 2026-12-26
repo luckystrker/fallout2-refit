@@ -20,6 +20,8 @@ namespace refit {
 void install();
 void windowActivation(bool focused);
 bool showFieldGuide();
+void screenCursor(long& x,long& y);
+void mapClip(long& left,long& top,long& right,long& bottom);
 bool fieldMotion(long dx,long dy,bool middle);
 unsigned char* fieldPixels(long id,unsigned char* surface,long& pitch,long x,long y,long w,long h);
 long __stdcall worldInput(long native=-1);
