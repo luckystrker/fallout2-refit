@@ -204,12 +204,15 @@ void mark(const Row& r,Verb cmd) {
 void drawItemModal() {
     Row r=bag.selected();
     auto& c=canvas();
-    if (ui.dragging && !bag.popup && !bag.quantity && !bag.bind) {
+    if (ui.dragging && !bag.modal()) {
+        Row source;
         if(ui.pressed.v==Verb::Select) {
-            auto& src=bag.list[ui.pressed.pane];
-            if (unsigned(ui.pressed.n)<src.rows.size()) itemIcon(src.rows[ui.pressed.n],{ui.mx-36,ui.my-23,72,46});
-        } else if(ui.pressed.v==Verb::Gear) {
-            itemIcon(describe(bag.who(),gear(bag.who(),ui.pressed.n)),{ui.mx-36,ui.my-23,72,46});
+            auto& rows=bag.list[ui.pressed.pane].rows;
+            if (unsigned(ui.pressed.n)<rows.size())source=rows[ui.pressed.n];
+        } else if(ui.pressed.v==Verb::Gear)source=describe(bag.who(),gear(bag.who(),ui.pressed.n));
+        if(source.it){
+            if(ui.kind==Screen::Inventory)SlotPicker{}.draw(source,true);
+            itemIcon(source,{ui.mx-36,ui.my-23,72,46});
         }
     }
     if (!bag.modal()) return;
@@ -228,6 +231,7 @@ void drawItemModal() {
         ui.push({x+99,top+ht-49,182,28},{Verb::Cancel},"Назад");return;
     }
     if (!r.it) {bag.resetModal();ui.dirty=true;return;}
+    if(bag.bind){SlotPicker{}.draw(r,false);return;}
     if (bag.details) {
         int x=c.w/2-237,y=c.h/2-163;
         c.body({x,y,474,326});ui.header({x+24,y+18,426,29},r.title);
@@ -269,10 +273,7 @@ void drawItemModal() {
         c.body(m);
         c.glass({x+16,y+16,382,75});
         c.text({x+38,y+31,338,18},r.title,green,1);
-        if (bag.bind) {
-            c.text({x+38,y+51,336,20},"Выберите быстрый слот",soft,1);
-            for (int i=0;i<10;i++) ui.keycap({x+23+37*i,y+97,36,30},{Verb::Shortcut,i+1},num((i+1)%10));
-        } else {
+        {
             Obj* target=ui.kind==Screen::Inventory?bag.outgoing():(bag.focus==1?bag.who():nullptr);
             if(bag.pending.v==Verb::TransferTo)target=person(bag.pending.n);
             int mass=r.weight*bag.quantity;
@@ -289,14 +290,6 @@ void drawItemModal() {
         }
         ui.push({x+216,y+136,173,28},{Verb::Cancel},"Отмена");
     }
-}
-void bindSlot(int slot) {
-    auto r=bag.selected();
-    if (slot<0 || slot>9 || !r.it) return;
-    if(!isMember(r.bag)) {bag.resetModal();return;}
-    setPref('H',int(r.bag->protoId&65535)*16+slot,r.pid);
-    ui.message("Назначено: "+num((slot+1)%10)+"   "+r.title);
-    bag.resetModal();
 }
 void submitMove(Act command,int count) {
     Row r=bag.selected();
@@ -396,7 +389,7 @@ void itemClick(Act a,Event e,bool twice) {
     case Verb::Unload:unload(bag.selected());break;
     case Verb::ItemUse:useThing(bag.selected());break;
     case Verb::Mark:case Verb::MarkType:case Verb::Pin:mark(bag.selected(),a.v);break;
-    case Verb::Shortcut:if(n) bindSlot(n-1);else bag.bind=true;break;
+    case Verb::Shortcut:if(n)bindSlot(n-1,e.code!=0);else bag.bind=true;break;
     case Verb::More:bag.popup=true;bag.popupX=e.x-180;bag.popupY=e.y-248;break;
     case Verb::Inspect:bag.details=bag.selected().it!=nullptr;bag.detailOffset=0;break;
     case Verb::Prev:case Verb::Next:bag.detailOffset=std::max(0,bag.detailOffset+(a.v==Verb::Next?1:-1));break;
@@ -410,6 +403,17 @@ void itemClick(Act a,Event e,bool twice) {
     }
 }
 void itemDrag(Act src,Act dst,Event e) {
+    if(ui.kind==Screen::Inventory && (src.v==Verb::Select || src.v==Verb::Gear)){
+        // A single fast gesture can reach the strip before the next repaint.
+        int slot=dst.v==Verb::Shortcut?dst.n-1:SlotPicker{}.at(e.x,e.y,true);
+        if(slot>=0 && slot<10){
+            if(src.v==Verb::Select){
+                if(unsigned(src.n)>=bag.list[src.pane].rows.size())return;
+                bag.fresh();bag.focus=src.pane;bag.list[bag.focus].select(src.n);
+            }else{bag.fresh();bag.equip=src.n;}
+            bindSlot(slot);return;
+        }
+    }
     if(src.v==Verb::Gear && dst.v==Verb::Gear && src.n>0 && dst.n>0 && src.n!=dst.n &&
         bag.who()==world::inven_dude && gear(bag.who(),src.n)) {
         auto &from=wornSlot(src.n),&to=wornSlot(dst.n);
@@ -459,7 +463,12 @@ void itemKey(Event e) {
     }
     if (bag.details && (k==DIK_UP || k==DIK_DOWN)) itemScroll({},k==DIK_UP?-1:1);
     if (bag.popup || bag.picker || bag.details) return;
-    if (bag.bind) {if (k>=2 && k<=11) bindSlot(k-2);return;}
+    if (bag.bind) {
+        auto cmd=keys.find(chord(k,e.ctrl,e.shift,e.alt));
+        if(cmd>=Slot1 && cmd<=Slot10)bindSlot(cmd-Slot1);
+        else if(k>=DIK_1 && k<=DIK_0 && !e.ctrl && !e.shift && !e.alt)bindSlot(k-DIK_1);
+        return;
+    }
     if (bag.edit>=0) {
         auto& edit=bag.list[bag.edit];
         if (k==DIK_TAB) ui.english=!ui.english;

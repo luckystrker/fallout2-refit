@@ -104,6 +104,7 @@ struct Sample {
         bag.twoBags=true;checkPanel("bags");
         bag.twoBags=false;bag.drawer=true;checkPanel("inspector");
         bag.drawer=false;bag.picker=true;checkPanel("recipient");
+        bag.picker=false;bag.bind=true;checkPanel("slot-picker");
         start(Screen::Loot);checkPanel("loot");
         world::target_stack[0]=trader;
         start(Screen::Trade);checkPanel("trade",true);

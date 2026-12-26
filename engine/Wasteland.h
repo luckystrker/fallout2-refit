@@ -157,14 +157,14 @@ struct WorldView final:View {
         if(filterKey(e,query,typing)){first=0;return;}
         int k=e.code;
         if(k==DIK_ESCAPE){query.clear();clearPlan();return;}
-        if(k==DIK_HOME || k==DIK_SPACE){center();return;}
+        if(keys.pressed(e,Center) || k==DIK_SPACE){center();return;}
         if(k==DIK_RETURN){start();return;}
         if(k==DIK_T && !moving()){goal={-1,-1};selected=-1;start();return;}
         if(k==DIK_EQUALS || k==DIK_ADD){zoomBy(1);return;}
         if(k==DIK_MINUS || k==DIK_SUBTRACT){zoomBy(-1);return;}
         if(k==DIK_PGUP || k==DIK_PGDN){first+=k==DIK_PGUP?-lines:lines;return;}
-        int dx=(k==DIK_RIGHT || k==DIK_D)-(k==DIK_LEFT || k==DIK_A);
-        int dy=(k==DIK_DOWN || k==DIK_S)-(k==DIK_UP || k==DIK_W);
+        int dx=(k==DIK_RIGHT || keys.pressed(e,East))-(k==DIK_LEFT || keys.pressed(e,West));
+        int dy=(k==DIK_DOWN || keys.pressed(e,South))-(k==DIK_UP || keys.pressed(e,North));
         if(dx || dy){
             following=false;focus.x+=dx*70;focus.y+=dy*70;clamp();
         }

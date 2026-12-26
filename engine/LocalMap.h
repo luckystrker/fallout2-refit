@@ -6,7 +6,7 @@ namespace refit {
 constexpr DWORD automapFlagsWord=0x5108C4;
 struct LocalView final:View {
     MapScene scene;
-    Rect viewport,keys;
+    Rect viewport,legend;
     bool full=false;
     int listStart=0,rows=0,pressedX=0,pressedY=0;
     int source()const override{return sfall::LoadGameHook::interfaceWID;}
@@ -46,7 +46,7 @@ struct LocalView final:View {
         auto& c=canvas();int x=42,w=c.w-80;
         int left=x+10;
         int side=full?0:limit(w*24/100,206,335);
-        keys={x+w-side,88,side,c.h-194};
+        legend={x+w-side,88,side,c.h-194};
         viewport={x,87,w-side-(side?14:0),c.h-190};
         auto title=msg(8,200+mapNo()*3+floorNo());
         if (title.empty())title=areaName(currentArea());
@@ -58,26 +58,26 @@ struct LocalView final:View {
         scene.draw(c,viewport);
         ui.add(viewport,{Verb::Inspect},"Колесо меняет масштаб, ЛКМ сдвигает карту, Home возвращает к герою");
         if(side) {
-            int sy=keys.y;
-            c.text({keys.x,sy,side,20},"ОРИЕНТИРЫ",green);
-            c.line(keys.x,sy+26,keys.right(),sy+26,88,true);
-            rows=std::max(1,(keys.h-102)/27);
+            int sy=legend.y;
+            c.text({legend.x,sy,side,20},"ОРИЕНТИРЫ",green);
+            c.line(legend.x,sy+26,legend.right(),sy+26,88,true);
+            rows=std::max(1,(legend.h-102)/27);
             listStart=limit(listStart,0,int(scene.labels.size())-rows);
-            ui.add(keys,{Verb::Scroll});
+            ui.add(legend,{Verb::Scroll});
             for(int j=0;j<rows && j+listStart<int(scene.labels.size());++j) {
                 int i=j+listStart;auto& tag=scene.labels[i];
-                Rect row{keys.x,sy+32+j*27,side-9,25};
+                Rect row{legend.x,sy+32+j*27,side-9,25};
                 Act a{Verb::Select,i};
                 currentRow(row,i==scene.marker,ui.over==a);
                 c.text({row.x+4,row.y,24,25},markSigns[tag.kind],green,1);
                 c.text({row.x+31,row.y,row.w-34,25},tag.name,soft);
                 ui.add(row,a,"Показать на карте");
             }
-            if(scene.labels.empty())c.paragraph({keys.x,sy+34,side-6,79},"Пока ничего не отмечено",olive);
-            rail({keys.right()-4,sy+32,3,rows*27},listStart,rows,int(scene.labels.size()));
-            c.line(keys.x,keys.bottom()-64,keys.right(),keys.bottom()-64,88,true);
-            c.text({keys.x,keys.bottom()-59,side,20},"^  Вы и отряд  [ ]",soft);
-            c.text({keys.x,keys.bottom()-36,side,21},scene.sensor?"Детектор включён":"Детектор выключен",scene.sensor?green:olive);
+            if(scene.labels.empty())c.paragraph({legend.x,sy+34,side-6,79},"Пока ничего не отмечено",olive);
+            rail({legend.right()-4,sy+32,3,rows*27},listStart,rows,int(scene.labels.size()));
+            c.line(legend.x,legend.bottom()-64,legend.right(),legend.bottom()-64,88,true);
+            c.text({legend.x,legend.bottom()-59,side,20},"^  Вы и отряд  [ ]",soft);
+            c.text({legend.x,legend.bottom()-36,side,21},scene.sensor?"Детектор включён":"Детектор выключен",scene.sensor?green:olive);
         }
         int y=c.h-86;
         int x2=x;
@@ -89,12 +89,12 @@ struct LocalView final:View {
         };
         button(43,{Verb::Minus},"-","Уменьшить",false,scene.zoom>0);
         button(43,{Verb::Plus},"+","Увеличить",false,scene.zoom<7);
-        button(87,{Verb::Back},"К герою","Центрировать   [Home]");
+        button(87,{Verb::Back},"К герою","Центрировать"+keys.hint(Center));
         button(w>870?174:126,{Verb::Display},full?"Легенда":"Во весь экран","Пробел",full);
         button(w>870?142:117,{Verb::Toggle},"Детали","Показать текстуры и декорации",scene.details);
         auto* device=detector();
         button(133,{Verb::Button},"Детектор"+(device?" "+num(device->item.charges):""),"Детектор движения в одной из рук   [S]",scene.sensor,!scene.sensor);
-        button(x+w+5-x2-(startX-x),{Verb::Close},"Закрыть","Закрыть карту   [Tab / Esc]");
+        button(x+w+5-x2-(startX-x),{Verb::Close},"Закрыть","Закрыть карту"+keys.closeHint(AreaMap));
         c.text({left,y+32,w-20,17},ui.status.empty()?"Перетаскивание сдвигает карту. Колесо меняет масштаб.":ui.status,ui.status.empty()?olive:green,1);
     }
     void scroll(Act a,int n)override{
@@ -115,10 +115,11 @@ struct LocalView final:View {
         }
     }
     void key(Event e)override {
+        if(keys.pressed(e,Center)){scene.center();return;}
         switch(e.code){
-        case DIK_ESCAPE:case DIK_TAB:closeScreen();break;
+        case DIK_ESCAPE:closeScreen();break;
         case DIK_SPACE:click({Verb::Display},e,false);break;
-        case DIK_HOME:scene.center();break;
+
         case DIK_EQUALS:case DIK_ADD:click({Verb::Plus},e,false);break;
         case DIK_MINUS:case DIK_SUBTRACT:click({Verb::Minus},e,false);break;
         case DIK_S:click({Verb::Button},e,false);break;

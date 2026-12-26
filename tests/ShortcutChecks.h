@@ -39,6 +39,42 @@ void hotkeys(){
     check(key(DIK_I,true) && key(DIK_I,false) && fieldInput(-1)==-1,"Former binding no longer fires");
     key(DIK_LCONTROL,true);key(DIK_Y,true);key(DIK_Y,false);key(DIK_LCONTROL,false);
     check(fieldInput(-1)=='i',"Custom chord to native event");
+    check(keys.assign(Slot1+2,Ctrl+Alt+DIK_Q)==0,"Assign a chord to a slot");
+    check(keys.assign(Wait,DIK_U)==0 && keys.assign(AreaMap,DIK_T)==0,"Move map and rest");
+    world::inven_dude=hero;
+    beginView(Screen::Inventory);show("assigned-keys");
+    auto& areas=ui.areas;
+    check(std::any_of(areas.begin(),areas.end(),[](auto& h){
+        return h.action.v==Verb::Close && h.hint.find("Ctrl+Y")!=Str::npos;
+    }),"Inventory close hint follows reassignment");
+    auto first=bag.list[0].chosen();
+    choose({Verb::Shortcut});show("slots-preview");
+    check(bag.bind && SlotPicker{}.at(canvas().w/2,0,false)==-1,"Open real tray");
+    choose({Verb::Shortcut,2},false,true);show("slots-clear");
+    check(!assignment(hero,1) && bag.bind,"Clear a single assignment without closing");
+    press(DIK_Q,true,false,true);
+    check(assignment(hero,2)==first.pid && !bag.bind,"Press the remapped slot");
+    auto cell=SlotPicker{}.cell(0,true);
+    ui.mx=cell.cx();ui.my=cell.cy();ui.dragging=true;ui.pressed={Verb::Select,1};
+    show("slots-drag");
+    check(ui.hit(ui.mx,ui.my).action==Act{Verb::Shortcut,1},"Dragged row exposes the drop target");
+    itemDrag(ui.pressed,ui.hit(ui.mx,ui.my).action,{});
+    ui.dragging=false;ui.pressed={};
+    check(assignment(hero,0)==bag.list[0].rows[1].pid && !bag.bind,"Drag directly from item list");
+    itemDrag({Verb::Gear,1},{Verb::Shortcut,9},{});
+    check(assignment(hero,8)==gear(hero,1)->protoId,"Equipped item to hotbar");
+    press(DIK_I);check(!ui.lock,"Old inventory letter no longer closes it");
+    press(DIK_Y,true);check(ui.lock && !nextScreenKey,"Custom chord closes inventory");
+    ui=Panel{};current=nullptr;
+    beginView(Screen::Journal);
+    press(DIK_Z);check(pipView.tab==0,"Old rest binding ignored");
+    press(DIK_U);check(pipView.tab==3,"New rest binding inside Pip-Boy");
+    press(DIK_U);check(ui.lock,"Repeat rest key closes");
+    ui=Panel{};current=nullptr;
+    beginView(Screen::Area);
+    press(DIK_TAB);check(!ui.lock,"Former map key no longer closes it");
+    press(DIK_T);check(ui.lock,"New map key closes it");
+    ui=Panel{};current=nullptr;
     enabled=false;settings.apply();field.reset();
 }
 }

@@ -142,7 +142,23 @@ struct Bindings {
         int b=get(action),k=b&255;
         return k && heldKeys[k] && (modifier(k) || b==chord(k,ctrl(),shift(),alt()));
     }
+    bool pressed(Event e,int action)const{return get(action)==chord(e.code,e.ctrl,e.shift,e.alt);}
     Str name(int i)const{return chordName(get(i));}
+    Str badge(int i,int width)const{
+        auto full=name(i);
+        if(widthOf(full)<=width)return full;
+        int code=get(i);
+        Str key=scanName(code&255);
+        if(key=="Пробел")key="ПР";
+        else if(key=="Влево")key="<";
+        else if(key=="Вправо")key=">";
+        else if(key=="Вверх")key="^";
+        else if(key=="Вниз")key="v";
+        Str prefix=Str(code&Ctrl?"C":"")+(code&Shift?"S":"")+(code&Alt?"A":"");
+        if(prefix.empty())return ellipsis(key,width);
+        return ellipsis(prefix+"+"+key,width);
+    }
+    Str closeHint(int i)const{return get(i)?"   ["+name(i)+" / Esc]":"   [Esc]";}
     Str hint(int i)const{return get(i)?"   ["+name(i)+"]":"";}
     int assign(int i,int key){
         if(i<=0 || i>=CommandCount || key<0 || key>=2048 || key==(Alt+DIK_F4) ||

@@ -140,6 +140,7 @@ struct Dashboard {
             if(h.pid)hint+=h.count?"   x"+num(h.count):"   Нет в запасе";
             if(h.kind==weapon)hint+="    ПКМ   Во вторую руку";
             if(h.kind==drug)hint+="    ПКМ   Выбрать цель";
+            hint+=keys.hint(Slot1+i);
             if(h.pid || h.skill>=0)hint+="    Ctrl + ПКМ    Убрать";
             int cost=quickCost(h);
             if(!affordable(cost))p.surface.raster.dim(slot.inner(4));

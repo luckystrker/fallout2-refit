@@ -41,7 +41,7 @@ struct PipView final:View {
         c.part(129,{0,15*(limit(t.month,1,12)-1),29,14},{46,18,29,14});
         counter(c,155,17,(t.minutes/60)*100+t.minutes%60,4);
         c.decal(ui.pressed.v==Verb::Page && ui.pressed.n==3?131:132,124,12);
-        ui.add({119,6,80,35},{Verb::Page,3},"Будильник и ожидание   [Z]");
+        ui.add({119,6,80,35},{Verb::Page,3},"Будильник и ожидание"+keys.hint(Wait));
         static const char* names[]={"ЖУРНАЛ","КАРТЫ","АРХИВ","ОЖИДАНИЕ","ВЫХОД"};
         for(int i=0;i<5;i++) {
             int y=331+i*43;
@@ -51,7 +51,7 @@ struct PipView final:View {
             c.decal(ui.pressed==act?9:8,49,y+9);
             c.text({68,y,97,35},names[i],lit?green:act==ui.over?cream:brass,1,true);
             if (i==0 && quests.unread)c.decal(84,49,y+3);
-            ui.add({41,y,131,36},act,i==4?"Закрыть   [Esc]":names[i]);
+            ui.add({41,y,131,36},act,i==4?"Закрыть"+keys.closeHint(Pip):names[i]+keys.hint(i==3?Wait:NoCommand));
         }
     }
     bool canWait()const{return game::critter_can_obj_dude_rest()!=0 && !inFight();}
@@ -135,11 +135,12 @@ struct PipView final:View {
         }
         if(tab==3 && a.v==Verb::Button)rest(a.n);
     }
+    void toggleRest(){if(tab==3)closeScreen();else switchTo(3);}
     void key(Event e)override {
         if(tab==0 && journal.key(e))return;
         int k=e.code;
-        if (k==DIK_ESCAPE || k==DIK_P || (k==DIK_Z && tab==3))closeScreen();
-        else if(k==DIK_Z)switchTo(3);
+        if(k==DIK_ESCAPE)closeScreen();
+        else if(keys.pressed(e,Wait))toggleRest();
         else if(k==DIK_TAB || k==DIK_RIGHT || k==DIK_LEFT)switchTo((tab+(k==DIK_LEFT || e.shift?3:1))%4);
         else if(k==DIK_UP || k==DIK_DOWN) {
             if(tab==1)maps.choose(maps.active+(k==DIK_DOWN?1:-1));

@@ -61,7 +61,7 @@ void slimInventory() {
     ui.keycap({173,480,143,27},{Verb::Other,1},"Кому: "+nameOf(bag.outgoing()),"Список получателей",false,party().size()>1);
     c.slit({320,479,314,29});
     c.text({332,479,291,29},ui.status.empty()?"Вес "+statsPair(burden(bag.who()),stat(bag.who(),12))+"     Отряд $"+num(partyMoney()):ui.status,soft,1);
-    ui.push({638,478,122,30},{Verb::Close},"Готово");
+    ui.push({638,478,122,30},{Verb::Close},"Готово","Закрыть инвентарь"+keys.closeHint(Bag));
 }
 void slimExchange() {
     exchangeLists();

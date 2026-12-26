@@ -258,7 +258,7 @@ void drawInspector() {
     ui.keycap({929,352,159,29},{Verb::Transfer},"Передать",give?"Передать получателю. Ctrl: часть, Shift: всё":inFight()?"В бою обмен недоступен":"Нет второго получателя",false,give);
     ui.keycap({771,385,153,29},{Verb::Pin},a.fav?"В избранном":"Избранное","Запомнить тип предмета",a.fav);
     ui.keycap({929,385,159,29},{Verb::Mark},"На продажу",a.protectedItem?"Защищён от массовой продажи":"Пометить одну стопку",a.junk,!a.protectedItem && bag.equip<0);
-    ui.keycap({771,418,153,29},{Verb::Shortcut},"Быстрый слот","Назначить на клавишу 1-0",false,own || bag.equip>=0);
+    ui.keycap({771,418,153,29},{Verb::Shortcut},"Быстрый слот","Выберите слот или перетащите предмет на панель",false,own || bag.equip>=0);
     ui.keycap({929,418,159,29},{Verb::More},"Действия","Меню предмета");
 }
 void drawInventory() {
@@ -283,6 +283,6 @@ void drawInventory() {
     Str msg=ui.status.empty()?"Деньги отряда  $"+num(partyMoney())+"    Свободно: "+num(spare(who)):ui.status;
     if(inFight() && ui.status.empty())msg="Рюкзак открыт    /    Действия внутри   0 ОД";
     c.text({529,478,395,29},msg,ui.status.empty()?soft:sand);
-    ui.push({943,478,139,29},{Verb::Close},"ГОТОВО","Закрыть инвентарь   [I / Esc]");
+    ui.push({943,478,139,29},{Verb::Close},"ГОТОВО","Закрыть инвентарь"+keys.closeHint(Bag));
 }
 } // namespace refit

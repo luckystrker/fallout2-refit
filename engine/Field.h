@@ -27,7 +27,7 @@ bool screenCommand(Event e){
     if(!active || (e.code>=DIK_1 && e.code<=DIK_0 && !e.ctrl))return false;
     auto id=keys.find(chord(e.code,e.ctrl,e.shift,e.alt));
     if(id==active){closeScreen();return true;}
-    if(id==Wait && active==Pip){pipView.key({0,DIK_Z});return true;}
+    if(id==Wait && active==Pip){pipView.toggleRest();return true;}
     if(id==Bag || id==Pip || id==AreaMap || id==Skills || id==Wait || id==Character){
         fieldAfterClose(commands[id].original);return true;
     }
