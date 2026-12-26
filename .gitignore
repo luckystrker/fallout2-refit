@@ -1,0 +1,13 @@
+# Private working files. Keep game assets, builds, third-party tools and saves local.
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/src/
+!/src/*.ssl
+!/tools/
+!/tools/*.ps1
+!/tests/
+!/tests/*.ps1
+!/docs/
+!/docs/*.md
