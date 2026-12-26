@@ -54,7 +54,8 @@ struct Offer {
     std::vector<Row> goods[2]; // from party and from merchant
     int cash=0, pc=0,npc=0;
     bool automatic=true,warning=false,capacity=false,changed=true,amount=false,typing=false;
-    int amountSide=0,digits=0;
+    int amountSide=0,digits=0,allWeight=-1;
+    bool giving=false;
     int maxPayment(int side) const {return side==0?funds():spendable(contact());}
     int leftValue() const {return pc+std::max(cash,0);}
     int rightValue() const {return npc-std::min(cash,0);}
@@ -249,7 +250,9 @@ void collectAll() {
     all.add(from);
     int64_t weight=0;
     for(const auto& row:all.rows) weight+=int64_t(row.weight)*row.qty;
-    if(weight>spare(receiver)) {offer.capacity=true;return;}
+    if(weight>spare(receiver)) {
+        offer.allWeight=int(std::min<int64_t>(INT_MAX,weight));offer.capacity=true;return;
+    }
     int n=0,total=0;
     for (const auto& row:all.rows) {
         total+=row.qty;

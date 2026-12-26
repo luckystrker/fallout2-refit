@@ -209,7 +209,10 @@ void hover(int x,int y) {
         ui.lastHover=nowMs();
         ui.dirty=true;
     }
-    if (ui.dragging) ui.dirty=true;
+    if (ui.dragging) {
+        if(ui.pressed.v==Verb::ScrollTrack)scrubStock(y);
+        ui.dirty=true;
+    }
 }
 void process(Event e) {
     if(!current)return;
@@ -231,12 +234,17 @@ void process(Event e) {
         if(ui.downButton>=0 && ui.downButton!=e.code)return;
         ui.downButton=e.code;ui.downX=e.x;ui.downY=e.y;
         ui.pressed=target.enabled?target.action:Act{};ui.dragging=false;
+        if(ui.pressed.v==Verb::ScrollTrack){
+            scrubStock(e.y,true);
+            if(current==&useOn)useOn.info=0;
+        }
     } else {
         if(ui.downButton!=e.code)return;
         ui.downButton=-1;
         Act a=target.action;
         bool twice=ui.previous==a && nowMs()-ui.lastClick<370 && !e.code;
-        if (ui.dragging && !e.code) {
+        if(ui.pressed.v==Verb::ScrollTrack)scrubStock(e.y);
+        else if (ui.dragging && !e.code) {
             current->drag(ui.pressed,a,e);
         }
         else if (a==ui.pressed && target.enabled) {

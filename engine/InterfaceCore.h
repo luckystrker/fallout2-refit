@@ -10,7 +10,7 @@ enum class Verb {
     Compact, Recipient, TransferTo, AddOffer, Revise, Abort, AcceptLoss, CashLess, CashMore, CashAuto, CashMax, Payment, SubBag, Owner, EmptyTray,
     Trigger, Attack, Reload, Magazine, Rounds, Indicator, History, LogSize, HotSlot, ClearSlot, Top, Bottom,
     Portrait, Order, TeamOrder, TeamMenu, Details, Disposition, SquadPage, Growth, Turn, TurnPage,
-    WorldLabel, WorldTarget, WorldAction, WorldSkill, WorldRoot, WorldPage, WorldOpen, WorldBack, WorldExit, AimPart
+    WorldLabel, WorldTarget, WorldAction, WorldSkill, WorldRoot, WorldPage, WorldOpen, WorldBack, WorldExit, AimPart, PassTo, Compare, ScrollTrack, RetryLoot
 };
 struct Act {
     Verb v=Verb::None;
@@ -104,7 +104,7 @@ struct Panel {
     std::vector<Hotspot> areas;
     std::deque<Event> events;
     std::vector<std::pair<int,fo::Window*>> hidden;
-    int mx=-1,my=-1,downX=0,downY=0,downButton=-1;
+    int mx=-1,my=-1,downX=0,downY=0,downButton=-1,grabY=0;
     Act over,pressed,previous;
     bool dirty=false,dragging=false,lock=false,english=false;
     DWORD lastHover=0,lastClick=0,changed=0,lastDraw=0;

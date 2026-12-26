@@ -58,7 +58,7 @@ void slimInventory() {
     listControls({372,56,392,80},0);
     listRowsView({370,139,396,317},0,listRows,bag.group);
     ui.keycap({26,480,144,27},{Verb::Compact},bag.drawer?"Экипировка":"Осмотр","Пробел",bag.drawer);
-    ui.keycap({173,480,143,27},{Verb::Other,1},"Кому: "+nameOf(bag.receiver()),"Список получателей",false,party().size()>1);
+    ui.keycap({173,480,143,27},{Verb::Other,1},"Кому: "+nameOf(bag.outgoing()),"Список получателей",false,party().size()>1);
     c.slit({320,479,314,29});
     c.text({332,479,291,29},ui.status.empty()?"Вес "+statsPair(burden(bag.who()),stat(bag.who(),12))+"     Отряд $"+num(partyMoney()):ui.status,soft,1);
     ui.push({638,478,122,30},{Verb::Close},"Готово");
@@ -88,7 +88,7 @@ void slimExchange() {
     });
     pane(1,422);
     ui.keycap({26,480,148,27},{Verb::Compact},bag.drawer?"К спискам":trading()?"Сделка":"Осмотр","Пробел",bag.drawer);
-    if (bag.drawer)ui.keycap({177,480,145,27},{Verb::Hand},bag.hand==1?"Правая рука":"Левая рука","Сравнить со второй рукой");
+    if(bag.drawer)ui.keycap({177,480,145,27},{Verb::Inspect},"Описание","Открыть полное описание предмета",false,bag.selected().it);
     else if (trading())ui.push({177,480,145,27},{Verb::Deal},"Обменять","Заключить сделку",!offer.empty());
     else ui.push({177,480,145,27},{Verb::TakeAll},"Забрать всё");
     c.slit({326,479,307,29});

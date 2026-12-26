@@ -51,7 +51,8 @@ void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
     auto& c=canvas();
     auto& list=bag.list[pane];
     bool slim=r.w<300;
-    int x=r.x+16,w=r.w-32;
+    bool scrolling=int(list.rows.size())>rows;
+    int x=r.x+16,w=r.w-32-(scrolling?9:0);
     int iconWidth=slim?34:52;
     int y=r.y+15;
     int margin=slim?68:89;
@@ -60,6 +61,7 @@ void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
     int right=x+w;
     ui.add(r,{Verb::Scroll,0,pane},"Колесо прокручивает список");
     Str count=num(int(list.rows.size()));
+    if(scrolling && !slim)count=num(list.start+1)+"-"+num(list.start+rows)+" / "+count;
     c.text({x+4,y,w-margin-8,15},"ПРЕДМЕТЫ  "+count,sand);
     c.text({right-margin-1,y,margin/2,15},"ШТ.",sand,2);
     c.text({right-margin/2,y,margin/2-3,15},"ВЕС",sand,2);
@@ -88,25 +90,12 @@ void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
         Str name=a.title;
         if (showOwner) name+="   / "+nameOf(a.bag);
         int freeWidth=right-margin-left-extra-3;
-        int tw=widthOf(name);
-        if (!slim && tw>freeWidth && rr.h>=28) {
-            auto words=wrap(name,freeWidth);
-            if (words.size()>=2) {
-                c.text({left+extra,rr.y+1,freeWidth,13},words[0],active?green:soft);
-                c.text({left+extra,rr.y+14,freeWidth,13},name.substr(words[0].size()+1),active?green:soft);
-            } else c.text({left+extra,rr.y,freeWidth,rr.h},name,soft);
-        } else c.text({left+extra,rr.y,freeWidth,rr.h},name,active?green:soft);
+        stockName({left+extra,rr.y,freeWidth,rr.h},name,active?green:soft);
         c.text({right-margin,rr.y,margin/2-1,rr.h},num(a.qty),active?green:cream,2);
         c.text({right-margin/2,rr.y,margin/2-3,rr.h},num(a.weight*a.qty),active?green:olive,2);
         ui.add(rr,act,name+"   "+num(a.weight)+" за шт.   $"+num(a.price));
     }
-    int total=int(list.rows.size());
-    if(total>rows) {
-        int ht=rows*each;
-        int pos=ht*list.start/total;
-        c.fill({right+3,y+1,3,ht},ink);
-        c.fill({right+3,y+1+pos,3,ht*rows/total},olive);
-    }
+    if(scrolling)stockRail({right,y+2,11,each*rows-1},pane,rows);
 }
 void gauge(Rect r,int amount,int maxValue,Byte col=green) {
     auto& c=canvas();
@@ -264,7 +253,7 @@ void drawInspector() {
     if(!a.it) return;
     bool own=bag.equip<0 && isMember(a.bag);
     bool canUse=(!inFight() || a.bag==player()) && (own || bag.equip>=0 || a.kind==container);
-    bool give=!inFight() && bag.equip<0 && (a.bag!=bag.receiver() || bag.focus==1 || party().size()>1);
+    bool give=!inFight() && bag.equip<0 && (bag.outgoing()!=a.bag);
     ui.keycap({771,352,153,29},{Verb::ItemUse},defaultVerb(a),canUse?"Действие с предметом":"В бою доступен только активный персонаж",false,canUse);
     ui.keycap({929,352,159,29},{Verb::Transfer},"Передать",give?"Передать получателю. Ctrl: часть, Shift: всё":inFight()?"В бою обмен недоступен":"Нет второго получателя",false,give);
     ui.keycap({771,385,153,29},{Verb::Pin},a.fav?"В избранном":"Избранное","Запомнить тип предмета",a.fav);
@@ -288,10 +277,11 @@ void drawInventory() {
     c.text({34,474,96,19},"ВЕС",brass,0,true);
     c.text({100,474,169,19},statsPair(kg,limitKg),kg>limitKg?red:cream,2,true);
     gauge({33,494,238,15},kg,limitKg,kg>limitKg?red:green);
-    ui.keycap({300,478,210,29},{Verb::Other,1},party().size()>1?"Кому: "+nameOf(bag.receiver()):"Без спутников",
+    ui.keycap({300,478,210,29},{Verb::Other,1},party().size()>1?"Кому: "+nameOf(bag.outgoing()):"Без спутников",
         "ЛКМ открывает список получателей, ПКМ переключает по кругу",false,party().size()>1);
     c.slit({519,478,414,29});
     Str msg=ui.status.empty()?"Деньги отряда  $"+num(partyMoney())+"    Свободно: "+num(spare(who)):ui.status;
+    if(inFight() && ui.status.empty())msg="Рюкзак открыт    /    Действия внутри   0 ОД";
     c.text({529,478,395,29},msg,ui.status.empty()?soft:sand);
     ui.push({943,478,139,29},{Verb::Close},"ГОТОВО","Закрыть инвентарь   [I / Esc]");
 }

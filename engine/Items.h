@@ -26,7 +26,8 @@ bool storyItem(int pid,int kind) {
         458,459,460,461,462,463,464,465,466,468,472,476,477,478,479,484,485,
         487,488,490,491,492,493,495,499,503,504,505,506,516,523,529,532,537,
         538,539,540,541,543,544,545,555,557,559,560,561,563,564,565,566,568,
-        573,580,592,596
+        573,580,592,596,
+        278,420,467,494,508,509,572
     };
     return kind==keyItem || ids.count(pid)!=0;
 }
@@ -180,7 +181,7 @@ Row describe(Obj* bag,Obj* it,int count=1) {
     row.title=nameOf(it);
     row.locked=(it->flags&wornMask)!=0;
     row.fav=pref('F',row.pid)!=0;
-    row.protectedItem=row.cat==Quest || row.fav || row.locked || row.pid==moneyPid || row.kind==container;
+    row.protectedItem=(it->flags&fo::ObjectFlag::Used)!=0 || row.cat==Quest || row.fav || row.locked || row.pid==moneyPid || row.kind==container;
     row.junk=!row.protectedItem && (pref('J',row.pid) || (row.id!=0 && pref('i',row.id)==row.id && pref('j',row.id)==row.pid));
     return row;
 }
@@ -248,7 +249,7 @@ struct BagList {
 struct Inventory {
     BagList list[4];
     int owner=0,recipient=0,hand=1,focus=0,edit=-1,equip=-1;
-    bool group=false,twoBags=false,drawer=false;
+    bool group=false,twoBags=false,drawer=false,tradeCard=false;
     bool compact() const {return canvas().w<1100;}
     bool modal() const {return popup || bind || quantity || details || picker;}
     int popupX=0,popupY=0,quantity=0,detailOffset=0;
@@ -260,6 +261,16 @@ struct Inventory {
     void fresh() {equip=-1;detailOffset=0;resetModal();}
     Obj* who() const {return person(owner);}
     Obj* receiver() const {return person(recipient);}
+    Obj* sourceMember()const {
+        auto* member=list[0].chosen().bag;
+        return group && isMember(member)?member:who();
+    }
+    Obj* outgoing()const {
+        if(focus==1)return who();
+        if(!list[0].path.empty())return who();
+        if(group && receiver()==sourceMember() && who()!=sourceMember())return who();
+        return receiver();
+    }
     Obj* comparison() const {
         if (ui.kind==Screen::Inventory && focus==1) return receiver();
         if (group && ui.kind==Screen::Inventory && isMember(list[0].chosen().bag)) return list[0].chosen().bag;

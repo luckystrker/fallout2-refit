@@ -44,6 +44,12 @@ void flows(){
     pollMode(sfall::INVENTORY);
     check(refit::key(DIK_I,false) && current==&bagView && !deck.live && active() &&
         hiddenWindow(world::i_wid) && !hiddenWindow(ui.surface.id),"Single visible inventory, release owned by field");
+    pointAt({Verb::ScrollTrack,listRows,0});mouse(0,true);frame();
+    int start=bag.list[0].start;preview::my=ui.surface.rect.bottom()-5;frame();
+    check(bag.list[0].start==3 && bag.list[0].start>start && ui.dragging,"Grab and scrub to the last page");
+    mouse(0,false);frame();check(!ui.dragging && bag.list[0].start==3,"Release thumb over footer without activating it");
+    pointAt({Verb::ScrollTrack,listRows,0});check(wheel(120),"Scroll rail accepts the wheel");frame();
+    check(bag.list[0].start==2,"Wheel stays in the correct list");
     check(!refit::key(DIK_LCONTROL,true) && button(DIK_F) && !refit::key(DIK_LCONTROL,false),"Chord inside screen");
     button(DIK_C);button(DIK_N);button(DIK_B);frame();
     check(bag.edit==0 && bag.list[0].rows.size()==1 && bag.selected().it==med && !ui.lock,"Type, filter and intercept screen shortcuts in a single poll");

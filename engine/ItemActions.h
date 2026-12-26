@@ -83,12 +83,15 @@ bool takeOff(int index) {
 bool moveRow(const Row& r,Obj* to,int count) {
     if (!r.valid() || r.locked || !to || r.bag==to || r.it==to || !contains(r.bag,r.it,count)) return false;
     if (inFight()) {ui.message("В бою обмен недоступен");return false;}
-    if (isMember(to) && int64_t(r.weight)*count>spare(to)) {
+    Obj* holder=r.bag;
+    for(int i=0;i<12 && holder && holder->owner;++i)holder=holder->owner;
+    if (isMember(to) && holder!=to && int64_t(r.weight)*count>spare(to)) {
         ui.message("Перегруз. Свободно: "+num(spare(to)));
         return false;
     }
     // Reject a bag inside itself even when the target is nested.
-    for (Obj* p=to;p;p=p->owner) if (p==r.it) return false;
+    Obj* node=to;
+    for(int i=0;node;++i,node=node->owner)if(i>12 || node==r.it)return false;
     if (game::item_move(r.bag,to,r.it,count)!=0) {
         ui.message("Игра запретила перенос");return false;
     }
@@ -173,7 +176,10 @@ void chooseMember(bool to,int dir) {
     int count=int(party().size());
     if (count<2) {ui.message("Нет спутников рядом");return;}
     auto& n=to?bag.recipient:bag.owner;
-    n=(n+count+dir)%count;
+    for(int i=0;i<count;i++){
+        n=(n+count+dir)%count;
+        if(!to || person(n)!=bag.sourceMember())break;
+    }
     if(!to) {
         bag.group=false;
         bag.list[0].path.clear();bag.list[0].reset();
@@ -213,7 +219,7 @@ void drawItemModal() {
         for(int i=0;i<total;i++) {
             int free=spare(v[i]);
             ui.keycap({x+21,top+50+i*30,338,28},{Verb::TransferTo,i},nameOf(v[i])+"   свободно "+num(free),
-                v[i]==bag.who()?"Сейчас выбран владелец":"Поменять получателя",i==bag.recipient,v[i]!=bag.who());
+                v[i]==bag.sourceMember()?"Сейчас выбран владелец":"Поменять получателя",v[i]==bag.outgoing(),v[i]!=bag.sourceMember());
         }
         ui.push({x+99,top+ht-49,182,28},{Verb::Cancel},"Назад");return;
     }
@@ -263,7 +269,8 @@ void drawItemModal() {
             c.text({x+38,y+51,336,20},"Выберите быстрый слот",soft,1);
             for (int i=0;i<10;i++) ui.keycap({x+23+37*i,y+97,36,30},{Verb::Shortcut,i+1},num((i+1)%10));
         } else {
-            Obj* target=ui.kind==Screen::Inventory?(bag.focus?bag.who():bag.receiver()):(bag.focus==1?bag.who():nullptr);
+            Obj* target=ui.kind==Screen::Inventory?bag.outgoing():(bag.focus==1?bag.who():nullptr);
+            if(bag.pending.v==Verb::TransferTo)target=person(bag.pending.n);
             int mass=r.weight*bag.quantity;
             bool show=target && bag.pending.v!=Verb::Drop && ui.kind!=Screen::Trade;
             c.text({x+32,y+51,348,20},"Вес "+num(mass)+"   из "+num(r.weight*r.qty)+
@@ -292,21 +299,18 @@ void submitMove(Act command,int count) {
     if (!r.valid() || count<1 || count>r.qty) return;
     if (command.v==Verb::Drop) {
         if (inFight() || !isMember(r.bag) || r.pid==moneyPid) return;
-        for(int i=0;i<count;++i) {
-            Obj* obj=nullptr;
-            for(int n=0;n<r.bag->invenSize;++n) {
-                Obj* candidate=r.bag->invenTable[n].object;
-                if (candidate && candidate->protoId==r.pid && !(candidate->flags&wornMask) &&
-                    (i || candidate==r.it)) {obj=candidate;break;}
-            }
-            if (!obj) break;
+        int index=0;
+        while(index<r.bag->invenSize && r.bag->invenTable[index].object!=r.it)++index;
+        for(int i=0;i<count && index<r.bag->invenSize;++i) {
+            auto cell=r.bag->invenTable[index];
+            auto* obj=cell.object;
+            if(!obj || obj->protoId!=r.pid || (obj->flags&wornMask) || cell.count!=r.qty-i)break;
             int old=quantityOf(r.bag,r.pid);
             game::obj_drop(r.bag,obj);
             if (quantityOf(r.bag,r.pid)>=old) break;
         }
     } else {
-        Obj* target=bag.focus==1?bag.who():bag.receiver();
-        if (!bag.list[0].path.empty() && bag.focus==0) target=bag.who();
+        Obj* target=bag.outgoing();
         if (target==r.bag) {ui.message("Выберите другого получателя");return;}
         moveRow(r,target,count);
     }
@@ -322,7 +326,7 @@ void itemScroll(Act hit,int amount) {
     if(bag.details) {bag.detailOffset=std::max(0,bag.detailOffset+amount);return;}
     if(bag.popup || bag.bind || bag.picker) return;
     if (hit.v==Verb::Inspect) {bag.detailOffset=limit(bag.detailOffset+amount,0,16);return;}
-    int pane=hit.v==Verb::Select || hit.v==Verb::Scroll?hit.pane:bag.focus;
+    int pane=hit.v==Verb::Select || hit.v==Verb::Scroll || hit.v==Verb::ScrollTrack?hit.pane:bag.focus;
     auto& list=bag.list[pane];
     int count=listRows;
     list.start=limit(list.start+amount,0,int(list.rows.size())-count);
@@ -368,14 +372,20 @@ void itemClick(Act a,Event e,bool twice) {
     case Verb::TransferTo:
         bag.recipient=n;bag.focus=0;bag.list[1].reset();bag.fresh();break;
     case Verb::Group:
-        bag.group=!bag.group;bag.list[0].reset();bag.list[0].path.clear();bag.focus=0;bag.fresh();break;
+        bag.group=!bag.group;bag.twoBags=false;
+        if(!bag.group && bag.owner==bag.recipient && party().size()>1)chooseMember(true,1);
+        bag.list[0].reset();bag.list[0].path.clear();bag.focus=0;bag.fresh();break;
     case Verb::Display:
         if (party().size()<2) {ui.message("Сейчас в отряде только герой");return;}
-        bag.twoBags=!bag.twoBags;bag.focus=0;bag.fresh();break;
+        bag.twoBags=!bag.twoBags;bag.group=false;
+        if(bag.owner==bag.recipient)chooseMember(true,1);
+        if(bag.twoBags)bag.drawer=false;
+        bag.focus=0;bag.fresh();break;
     case Verb::Gear:
         if (!gear(bag.who(),n)) return;
         bag.fresh();bag.equip=n;
-        if (twice || e.code==1) {if (takeOff(n)) bag.fresh();}
+        if (e.code==1){bag.popup=true;bag.popupX=e.x;bag.popupY=e.y;}
+        else if(twice && takeOff(n))bag.fresh();
         break;
     case Verb::Hand:bag.hand=3-bag.hand;break;
     case Verb::Transfer:case Verb::Drop:requestMove(a,e);break;
@@ -438,7 +448,7 @@ void itemKey(Event e) {
         if (k==DIK_RETURN) itemClick({Verb::Confirm},e,false);
         else if (k==DIK_BACK) bag.quantity=std::max(1,bag.quantity/10);
         else if (k>=2 && k<=11) {
-            bag.quantity=limit((bag.numberInput?bag.quantity*10:0)+(k-1)%10,1,bag.selected().qty);
+            bag.quantity=int(std::clamp<int64_t>((bag.numberInput?int64_t(bag.quantity)*10:0)+(k-1)%10,1,std::max(1,bag.selected().qty)));
             bag.numberInput=true;
         }
         return;
@@ -456,7 +466,7 @@ void itemKey(Event e) {
     auto& list=bag.list[bag.focus];
     if(k==DIK_F && e.ctrl) {bag.edit=bag.focus;bag.fresh();}
     else if(k>=2 && k<=8) {list.cat=k-2;list.reset();bag.fresh();}
-    else if(k==DIK_I) closeScreen();
+    else if(k==DIK_HOME || k==DIK_END) {list.select(k==DIK_HOME?0:int(list.rows.size())-1);bag.fresh();}
     else if(k==DIK_SPACE && bag.compact()) bag.drawer=!bag.drawer;
     else if(k==DIK_RETURN) useThing(bag.selected());
     else if(k==DIK_UP || k==DIK_LBRACKET) {list.select(list.cursor-1);bag.fresh();}

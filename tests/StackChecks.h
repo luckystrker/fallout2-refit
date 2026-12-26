@@ -9,6 +9,53 @@ Obj* findIn(Obj* bag,int pid,int skip=0){
     }
     return nullptr;
 }
+void distribution(){
+    setup();settings.defaults();settings.apply();
+    auto* previous=world::partyMemberList;
+    fo::ObjectListData team[3]{};
+    Obj* vic=personAt(23,5,"Вик");
+    team[0].object=hero;team[1].object=friend1;team[2].object=vic;
+    world::partyMemberList=team;world::partyMemberCount=3;
+    world::target_stack[0]=chest;
+    item(friend1,40,29,drug,"Стимулятор",0,175,5);
+    beginView(Screen::Loot);show("loot-initial");
+    choose({Verb::Source,1});show("loot-sulik");
+    choose({Verb::Select,3,0});show("loot-pass");
+    choose({Verb::PassTo});show("loot-send");
+    check(offer.giving && offer.capacity,"Direct companion picker");
+    choose({Verb::TransferTo,2});show("loot-count");
+    check(bag.quantity==1 && !offer.capacity && !offer.giving && bag.pending.v==Verb::TransferTo,"Pending recipient");
+    press(DIK_3);press(DIK_RETURN);show("loot-given");
+    check(quantityOf(friend1,40)==2 && quantityOf(vic,40)==3 && quantityOf(hero,40)==4 && quantityOf(chest,40)==0,
+        "Transfer between companions without staging in player or container");
+    choose({Verb::PassTo});show("loot-send-again");
+    choose({Verb::TransferTo,2});show("loot-count-again");
+    world::partyMemberCount=2;press(DIK_RETURN);world::partyMemberCount=3;
+    check(quantityOf(friend1,40)==2 && quantityOf(vic,40)==3 && quantityOf(hero,40)==4,"Missing receiver never falls back to player");
+    preview::stats[friend1][12]=burden(friend1);
+    bag.list[1].query="zzz";show("loot-filtered");choose({Verb::TakeAll});show("loot-full");
+    check(offer.capacity && offer.allWeight==4 && chest->invenSize==3,"No partial haul into full bag");
+    choose({Verb::TransferTo,2});show("loot-retrieved");
+    check(!chest->invenSize && quantityOf(vic,4)==1 && quantityOf(vic,29)==3 &&
+        !quantityOf(friend1,29) && bag.owner==2,"Filtered take all only from this body to one recipient");
+    bagView.leave();world::target_stack[0]=trader;
+    beginView(Screen::Trade);show("trade-open");
+    choose({Verb::Select,0,1});choose({Verb::Compare});show("trade-pin");
+    check(bag.tradeCard && bag.selected().kind==weapon,"Pinned inspection");
+    choose({Verb::Recipient,1});show("trade-recipient");choose({Verb::TransferTo,2});show("trade-vic");
+    check(bag.receiver()==vic && bag.selected().kind==weapon && offer.empty(),"Inspect the same item as another character");
+    int hand=bag.hand;choose({Verb::Hand});show("trade-alt");
+    check(bag.hand!=hand,"Hand selector on anchored comparison");
+    choose({Verb::Transfer});show("trade-next");
+    check(offer.goods[1].size()==1,"Reserve item without closing inspection");
+    press(DIK_ESCAPE);show("trade-back");
+    check(!bag.tradeCard && !ui.lock && offer.goods[1].size()==1,"Close comparison and keep the deal");
+    bagView.leave();beginView(Screen::Trade,800,480);show("shop-compact");
+    choose({Verb::Select,0,1},false,true);show("shop-actions");choose({Verb::Compare});show("shop-comparison");
+    check(bag.drawer && bag.tradeCard,"Compact screen opens the same inspector");
+    bagView.leave();world::partyMemberList=previous;world::partyMemberCount=2;
+    ui=Panel{};current=nullptr;
+}
 void stacks(){
     setup();preview::flags=0;preview::failTransaction=0;
     auto* guns=item(friend1,810,4,weapon,"Пистолет",3,200,4);
