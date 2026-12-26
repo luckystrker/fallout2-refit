@@ -20,7 +20,7 @@ struct Journey {
     Str length()const{return num(distance/10)+","+num(distance%10)+" кл.";}
 };
 struct Geography {
-    int cols=0,rows=0,multiplier=100;
+    int cols=0,rows=0;
     std::vector<int> ids,difficulty;
     std::vector<Town> towns;
     struct Cell {int state=0,cost=1;};
@@ -61,7 +61,6 @@ struct Geography {
             }
         });
         for(int i=0;i<int(ids.size());++i)if(ids[i]<0 && i<20)ids[i]=339+i;
-        multiplier=limit(GetPrivateProfileIntA("Misc","WorldMapTimeMod",100,".\\ddraw.ini"),0,10000);
         cells.resize(cols*rows*42);
         update();
     }
@@ -102,15 +101,19 @@ struct Geography {
         int pixels=std::max(std::abs(dx),std::abs(dy));
         double effort=0;
         for(int i=0;i<pixels;++i){
-            auto c=cell(start.x+dx*i/pixels,start.y+dy*i/pixels);
+            // Match the native line's cross-axis step at the half-pixel.
+            auto at=[&](int d){return ((std::abs(d)*i+pixels/2)/pixels)*(d<0?-1:1);};
+            auto c=cell(start.x+at(dx),start.y+at(dy));
             if(!c.state)r.unknown=true;
             effort+=4.0/(5-c.cost);
         }
         bool car=driving(),tach=globalValue(439)!=0,upgrade=globalValue(455)!=0,super=globalValue(456)!=0;
         int speed=car?4+int(tach)+int(upgrade)+3*int(super):1;
         int ticks=int(std::ceil(effort/speed-0.0001));
-        int perk=limit(game::perk_level(player(),43),0,2);
-        r.minutes=int(std::lround(ticks*30.0*(multiplier/100.0)*(1-.25*perk)));
+        int perk=limit(game::perk_level(player(),43),0,3);
+        double multiplier=sfall::RefitTravelTime();
+        if(!std::isfinite(multiplier) || multiplier<0)multiplier=1;
+        r.minutes=int(std::lround(ticks*30.0*std::min(100.0,multiplier)*(1-.25*perk)));
         if(car){
             int cost=super?10:100;
             if(upgrade)cost-=cost/10;

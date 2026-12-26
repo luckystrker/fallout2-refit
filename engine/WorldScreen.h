@@ -115,7 +115,7 @@ void WorldView::draw(){
         here()?(place?"Войти":"Осмотреться"):sameRoute?"В пути":moving()?"Сменить курс":"Отправиться",0,
         here()?"Войти в локацию   [T]":"Подтвердить маршрут   [Enter]",!sameRoute);
     c.text({chart.x+4,567,chart.w-270,26},!ui.status.empty()?ui.status:
-            (moving()?"Отряд в пути":"Отряд   "+areaName(int(world::WorldMapCurrArea))),green,1);
+            (moving()?"Отряд в пути":"Отряд   "+(map.find(int(world::WorldMapCurrArea))?areaName(int(world::WorldMapCurrArea)):"Пустошь")),green,1);
     x=chart.right()-248;
     ui.keycap({x,563,107,32},{Verb::Source},"К отряду","Вернуться к отряду   [Home]",following);
     ui.keycap({x+111,563,38,32},{Verb::Minus},"-","Уменьшить",false,zoom>50);

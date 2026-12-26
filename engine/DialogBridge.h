@@ -50,6 +50,7 @@ bool prepareDialogue(){
         t.barter=actor->IsCritter() && util::GetProto(actor->protoId,&proto) && (proto->critter.critterFlags&2);
         t.stage(spokenText(reinterpret_cast<const char*>(0x58F4E4)),
                 reinterpret_cast<const DialogChoice*>(0x58FF70),count,game::perk_level(player(),22)>0);
+        if(!t.ally)survey.observeTrade(actor,t.speaker,t.words);
         t.armed=true;needReply=false;
         if(current==&t){ui.events.clear();ui.pressed={};ui.previous={};t.arrange();t.capture();}
     }

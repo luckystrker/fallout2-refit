@@ -2,6 +2,7 @@
 #pragma once
 namespace preview {
 bool awareness=false;
+double routeTime=1.0;
 long seen[16]{};
 int trips=0,lastX=-1,lastY=-1,pathfinder=0;
 namespace func {
@@ -24,4 +25,7 @@ long wmCarGasAmount(){return 32000;}
 long perk_level(Obj*,long n) {return ranks[n]?ranks[n]:n==43?pathfinder:n==0 && awareness;}
 void mouse_set_position(long x,long y){mx=x;my=y;}
 }
+}
+namespace sfall {
+double RefitTravelTime(){return preview::routeTime;}
 }

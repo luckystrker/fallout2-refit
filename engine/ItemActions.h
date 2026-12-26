@@ -100,7 +100,11 @@ bool moveRow(const Row& r,Obj* to,int count) {
 }
 
 bool reload(Obj* who,Obj* gun,Obj* pack) {
-    if (!gun || !pack || game::item_get_type(gun)!=weapon || game::item_get_type(pack)!=ammo ||
+    if (!who || !gun || !pack || (inFight() && who!=player()))return false;
+    if(!contains(who,gun) && gear(who,1)!=gun && gear(who,2)!=gun){
+        ui.message("Патроны и оружие должны быть у одного владельца");return false;
+    }
+    if (game::item_get_type(gun)!=weapon || game::item_get_type(pack)!=ammo ||
         !contains(who,pack) || !(game::item_w_can_reload(gun,pack)&1)) return false;
     int pid=pack->protoId;
     if(gun->item.charges>=game::item_w_max_ammo(gun))return false;

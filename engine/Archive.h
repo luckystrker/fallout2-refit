@@ -26,7 +26,7 @@ struct Archives {
         *this=Archives{};
         gameLines("data\\holodisk.txt",[&](const char* row){
             int gv=0,id=0,pos=0;
-            if (sscanf_s(row," %d%*[, \t]%d%*[, \t]%d",&gv,&id,&pos)==3 && globalValue(gv)>0) {
+            if (sscanf_s(row," %d%*[, \t]%d%*[, \t]%d",&gv,&id,&pos)==3 && globalValue(gv)!=0) {
                 auto title=msg(11,id);
                 if(!title.empty())records.push_back({title,pos,-1});
             }

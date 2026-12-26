@@ -15,6 +15,12 @@ Str msg(int file,int id) {
 template<class F> bool gameLines(const char* path,F accept) {
 #ifdef REFIT_PREVIEW
     std::ifstream input(preview::path+"\\data\\"+path);
+    if (!input && std::strcmp(path,"data\\holodisk.txt")==0 && preview::files.count(-11)){
+        auto& bytes=preview::files.at(-11);
+        std::istringstream fromDat(Str(bytes.begin(),bytes.end()));
+        Str line;while(std::getline(fromDat,line))accept(line.c_str());
+        return true;
+    }
     if (!input) return false;
     Str line;while(std::getline(input,line)) accept(line.c_str());
 #else

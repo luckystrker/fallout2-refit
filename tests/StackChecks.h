@@ -56,6 +56,34 @@ void distribution(){
     bagView.leave();world::partyMemberList=previous;world::partyMemberCount=2;
     ui=Panel{};current=nullptr;
 }
+void combatBags(){
+    setup();settings.defaults();settings.apply();
+    auto* hisGun=item(friend1,10,2,weapon,"Пистолет-пулемёт",7,800,1);
+    auto* stock=item(friend1,29,30,ammo,"Патроны",1,40,2);
+    auto* mine=findIn(hero,29);
+    int had=hisGun->item.charges,boxes=quantityOf(friend1,29);
+    preview::flags=sfall::COMBAT|sfall::PCOMBAT;
+    beginView(Screen::Inventory);
+    bag.group=true;show("fight-bag");
+    auto pos=[&](Obj* it){
+        auto& list=bag.list[0].rows;
+        return int(std::find_if(list.begin(),list.end(),[&](auto& r){return r.it==it;})-list.begin());
+    };
+    itemDrag({Verb::Select,pos(mine)},{Verb::Select,pos(hisGun)},{2,0});
+    check(hisGun->item.charges==had && mine->item.charges==24 && !ui.status.empty(),"Group view cannot reload a teammate from another backpack");
+    check(!reload(friend1,hisGun,stock) && !moveRow(describe(hero,med,4),friend1,2),"Combat locks transfers and non-active equipment");
+    check(!wear(describe(friend1,hisGun),1),"Reviewing teammate cannot equip it");
+    bag.group=false;bag.owner=1;bag.recipient=0;show("fight-sulik");
+    itemClick({Verb::Select,3},{2,1,650,240},false);show("fight-disabled");
+    check(std::none_of(ui.areas.begin(),ui.areas.end(),[](auto& a){
+        return a.enabled && (a.action.v==Verb::Transfer || a.action.v==Verb::ItemUse || a.action.v==Verb::Unload || a.action.v==Verb::Drop);
+    }),"Read-only active-item menu on a companion's pack");
+    bagView.leave();world::obj_dude=world::inven_dude=friend1;
+    check(reload(friend1,hisGun,stock) && hisGun->item.charges>had && quantityOf(friend1,29)<=boxes,"Same action is allowed on the companion's turn");
+    check(!reload(hero,pistol,mine),"Original protagonist is now read-only too");
+    world::obj_dude=world::inven_dude=hero;preview::flags=0;
+    ui=Panel{};current=nullptr;
+}
 void stacks(){
     setup();preview::flags=0;preview::failTransaction=0;
     auto* guns=item(friend1,810,4,weapon,"Пистолет",3,200,4);

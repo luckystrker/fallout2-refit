@@ -58,6 +58,7 @@ public static class RefitLocalArt {
                 bw.Write(id);bw.Write(data.Length);bw.Write(data);
             }
             emit(-10,resolve("color.pal"));
+            emit(-11,resolve(@"data\holodisk.txt"));
             var itemList=resolve(@"proto\items\items.lst");
             if(itemList!=null)foreach(var entry in Encoding.ASCII.GetString(itemList).Replace("\r","").Split('\n')){
                 var name=entry.Trim().Split(' ','\t',',',';')[0];

@@ -36,11 +36,7 @@ void savedTown() {
     // The original game may have no persistent seen objects on the first visit.
     if(count>4) {
         int focus=(int(y/count))*200+int(x/count);
-        auto oldSurvey=survey;survey=Survey{};survey.enter();
-        for(int t=0;t<40000;t++)if(world::objectTable[t])around(t,3,[&](int hex) {
-            int i=groundIndex(hex);
-            if (unsigned(i)<10000)survey.ground[i/32]|=1u<<(i%32);
-        });
+        auto oldSurvey=survey;survey=Survey{};
         hero->tile=focus;
         beginView(Screen::Area);
         localView.scene.fit(canvas().w-92,canvas().h-190);

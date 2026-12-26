@@ -5,7 +5,8 @@ struct WorldView final:View {
     Geography map;
     Canvas land;
     Rect chart{},panel{};
-    Point focus{},goal{-1,-1},pending{-1,-1},last{},lastTap{};
+    Point focus{},goal{-1,-1},pending{-1,-1},last{},lastTap{},origin{};
+    bool sliding=false;
     int selected=-1,travellingTo=-1,zoom=100,first=0,entry=0;
     DWORD lastUpdate=0,lastStep=0;
     bool following=true,typing=false,wasMoving=false;
@@ -119,7 +120,16 @@ struct WorldView final:View {
         }
         ++entry;
     }
+    void panTo(int x,int y) {
+        if(!sliding)origin=focus;
+        sliding=true;following=false;
+        focus.x=origin.x+(ui.downX-x)*100/zoom;
+        focus.y=origin.y+(ui.downY-y)*100/zoom;
+        clamp();
+    }
     void tick(DWORD now)override{
+        if(ui.dragging && ui.downButton==0 && chart.inside(ui.downX,ui.downY))panTo(ui.mx,ui.my);
+        else sliding=false;
         if(entry && now-lastStep>1200){entry=0;ui.message("Выбор входа недоступен. F8 открывает старую карту.");}
         if(now-lastUpdate<65)return;
         lastUpdate=now;
@@ -137,6 +147,13 @@ struct WorldView final:View {
     }
     void key(Event e)override{
         if(entry)return;
+        if(typing && e.code==DIK_RETURN && !query.empty()){
+            auto found=list();
+            if(found.empty()){ui.message("Нет известных мест с таким названием");return;}
+            auto* t=found[limit(first,0,int(found.size())-1)];
+            select({t->x,t->y},t->id);focus=goal;following=false;clamp();
+            typing=false;return;
+        }
         if(filterKey(e,query,typing)){first=0;return;}
         int k=e.code;
         if(k==DIK_ESCAPE){query.clear();clearPlan();return;}
@@ -183,8 +200,7 @@ struct WorldView final:View {
     void scroll(Act,int n)override{if(chart.inside(ui.mx,ui.my))zoomBy(-n);else first+=n;}
     void drag(Act,Act,Event e)override{
         if(!chart.inside(ui.downX,ui.downY))return;
-        following=false;
-        focus.x+=(ui.downX-e.x)*100/zoom;focus.y+=(ui.downY-e.y)*100/zoom;clamp();
+        panTo(e.x,e.y);sliding=false;
     }
     void drawChart();
     void draw()override;

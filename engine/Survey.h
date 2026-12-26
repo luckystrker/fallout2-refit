@@ -8,7 +8,7 @@ int service(const Str& original) {
     auto s=upper(original);
     if(hasWord(s,{"МАГАЗИН","ОРУЖЕЙНАЯ","ЛАВКА","ТОРГОВАЯ","SUPPLIES","GENERAL STORE","GUNS"}))return Shop;
     if(hasWord(s,{"КЛИНИК","БОЛЬНИЦ","АПТЕКА","ЛЕЧЕБНИЦ","HOSPITAL","CLINIC"}))return Doctor;
-    if(s=="БАР" || hasWord(s,{"БАР ","САЛУН","КАБАК","ВЫВЕСКА БАРА","ТРАКТИР","SALOON","TAVERN"}))return Pub;
+    if(s=="БАР" || s.find("БАР ")==0 || hasWord(s,{" БАР ","САЛУН","КАБАК","ВЫВЕСКА БАРА","ТРАКТИР","SALOON","TAVERN"}))return Pub;
     if(hasWord(s,{"ГОСТИНИЦ","ОТЕЛЬ","МОТЕЛЬ","HOTEL","MOTEL","INN "}))return Inn;
     if(hasWord(s,{"МЭРИЯ","БАНК","ШЕРИФ","РАТУША","ЦЕРКОВЬ","ПОЛИЦИЯ","БИБЛИОТЕКА","ТЮРЬМА","МАСТЕРСКАЯ","SHERIFF","TOWN HALL"}))return Building;
     return -1;
@@ -27,13 +27,28 @@ int landmark(Obj* o) {
 struct LocationTag {int tile=0,kind=0;Str name;};
 struct Survey {
     static constexpr int words=313;
-    int floor=-1,previous=-1;
+    int floor=-1,previous=-1,stored=0;
     std::array<unsigned,words> ground{};
     std::vector<LocationTag> places;
     DWORD last=0;
     bool persistent=false;
     bool known(int idx)const {
         return unsigned(idx)<10000 && (ground[idx/32]&(1u<<(idx%32)))!=0;
+    }
+    // An older save already knows the static geometry marked Seen by Fallout.
+    // Keep this separate from labels: a saved wall is not proof that a shop or
+    // an NPC behind it was discovered. Do not infer a radius around a record.
+    void readKnownGround(){
+        if(!persistent || !inLocation() || !world::square[floorNo()])return;
+        for(int tile=0;tile<40000;++tile) {
+            if(!world::objectTable[tile])continue;
+            tileObjects(tile,[&](Obj* o){
+                if(!(o->flags&fo::ObjectFlag::Seen))return;
+                if(o->Type()!=fo::OBJ_TYPE_WALL && o->Type()!=fo::OBJ_TYPE_SCENERY)return;
+                int idx=groundIndex(tile);
+                if(unsigned(idx)<10000)ground[idx/32]|=1u<<(idx%32);
+            });
+        }
     }
     void add(int tile,int type,Str title={}) {
         if(type<0 || type>=CountKinds || !validHex(tile))return;
@@ -43,9 +58,13 @@ struct Survey {
     }
     void track(int type,int tile) {
         if (type<0 || type>Building || !validHex(tile) || floor<0)return;
+        auto before=places.size();
         add(tile,type);
         if (!persistent)return;
-        setPref('L',floor*8+type,tile+1);
+        if(before!=places.size() && stored<96){
+            setPref('l',floor*96+stored,(type<<16)|(tile+1));
+            setPref('N',floor,++stored);
+        }
         int area=currentArea();
         if(area>=0 && area<1024) {
             int id=0xf0000+area;int old=pref('L',id);
@@ -55,13 +74,20 @@ struct Survey {
     void enter() {
         int id=mapNo()*3+floorNo();
         if(id==floor)return;
-        previous=-1;floor=id;places.clear();ground.fill(0);
+        previous=-1;floor=id;places.clear();ground.fill(0);stored=0;
         // Temporary encounters share a map number. Never carry visibility from
         // a previous random encounter into a fresh use of that same map.
         persistent=mapNo()>=0 && mapNo()<std::min(1024L,world::getInt(FO_VAR_wmMaxMapNum)) && game::wmMapIdxIsSaveable(mapNo())!=0;
         if(persistent) {
             for(int w=0;w<words;w++)ground[w]=unsigned(pref('G',floor*words+w));
+            readKnownGround();
+            // Accept single-service records from the first preview as well.
             for(int i=0;i<=Building;i++)add(pref('L',floor*8+i)-1,i);
+            stored=limit(pref('N',floor),0,96);
+            for(int i=0;i<stored;++i){
+                unsigned tag=pref('l',floor*96+i);
+                if((tag>>16)<=Building)add(int(tag&65535)-1,int(tag>>16));
+            }
         }
     }
     void visit(bool force=false) {
@@ -89,6 +115,21 @@ struct Survey {
             });
         });
         if(persistent)for(int w=0;w<words;w++)if(dirty[w])setPref('G',floor*words+w,int(ground[w]));
+    }
+    void observeTrade(Obj* p,const Str& name,const Str& spoken){
+        // Only the current speaker and an offer actually shown to the player.
+        // Third-party mentions ("ask the doctor") and future replies do not count.
+        if(!p || !p->IsCritter() || isMember(p) || !shown(p))return;
+        auto title=upper(name),said=upper(spoken);
+        if(title=="ВРАЧ" || title.find("ДОКТОР ")==0 || title=="ДОКТОР" ||
+            hasWord(said,{"МОГУ ВЫЛЕЧИТЬ","МОГУ ТЕБЯ ВЫЛЕЧИТЬ","ВЫЛЕЧУ ТЕБЯ","МОГУ ПОДЛЕЧИТЬ","Я МЕСТНЫЙ ВРАЧ"}))
+            rememberService(p,Doctor);
+        if(title=="БАРМЕН" || title=="БАРМЕНША" || title=="ТРАКТИРЩИК" ||
+            hasWord(said,{"ЧТО БУДЕШЬ ПИТЬ","ЧЕГО НАЛИТЬ","ЧТО НАЛИТЬ","ЧТО ТЕБЕ НАЛИТЬ"}))
+            rememberService(p,Pub);
+        if(title=="ХОЗЯИН ГОСТИНИЦЫ" || title=="ХОЗЯЙКА ГОСТИНИЦЫ" ||
+            hasWord(said,{"МОГУ СДАТЬ КОМНАТУ","КОМНАТА СТОИТ","КОМНАТУ НА НОЧЬ ЗА","НОЧЛЕГ СТОИТ","ЗА НОЧЬ В НОМЕРЕ"}))
+            rememberService(p,Inn);
     }
     void rememberService(Obj* p,int kind) {
         if (kind<0 || kind>Building || !inLocation() || !shown(p) || isMember(p))return;

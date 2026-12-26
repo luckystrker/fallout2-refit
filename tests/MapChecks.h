@@ -40,10 +40,28 @@ void location() {
     survey.rememberService(trader,Shop);
     check(services(2)==(1<<Pub|1<<Shop),"Visited merchant");
     check(survey.known(groundIndex(lift->tile)),"Known floor tile");
+    // A seen landmark behind a wall restores only the stock map geometry.
+    // It cannot reveal a service or a different floor.
+    behind->flags|=fo::ObjectFlag::Seen;
+    survey=Survey{};survey.enter();
+    check(survey.known(groundIndex(behind->tile)),"Import seen static floor under an older save");
+    MapScene older;older.build(false);
+    check(!(services(2)&(1<<Inn)) && std::none_of(older.labels.begin(),older.labels.end(),[](auto& t){return t.kind==Inn;}),
+        "Unvisited business stays unknown even when engine marks geometry seen");
+    survey.observeTrade(trader,"Гость","Спроси у доктора, где гостиница.");
+    check(services(2)==(1<<Pub|1<<Shop),"Third-party mention has no service effect");
+    survey.observeTrade(trader,"Гость","Могу тебя вылечить за десять монет.");
+    survey.observeTrade(trader,"Гость","Комната стоит двенадцать монет.");
+    check(services(2)==(1<<Pub|1<<Shop|1<<Doctor|1<<Inn),"Known offers from this speaker only");
+    survey.track(Shop,focus-7);survey.track(Shop,focus-7);
+    check(survey.stored==5,"More than one distinct shop is stored once");
+    check(service("Амбар с зерном")<0 && service("Бар Бекки")==Pub,"Match real sign boundaries");
     auto old=survey;world::map_elevation=hero->elevation=1;survey.enter();
     check(!survey.known(groundIndex(lift->tile)),"Floor visibility isolated");
     world::map_elevation=hero->elevation=0;survey.enter();
     check(survey.ground==old.ground,"Persistent explored terrain");
+    check(std::count_if(survey.places.begin(),survey.places.end(),[](auto& p){return p.kind==Shop;})==2,
+        "Both shops return when going downstairs");
     world::map_number=79;survey.visit(true);check(!survey.persistent,"Random encounter is transient");
     world::map_number=54;
     beginView(Screen::Area);show("local-map");

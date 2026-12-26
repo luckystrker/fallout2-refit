@@ -32,6 +32,59 @@ void choose(Act a,bool twice=false,bool right=false) {
     process({1,int(right),x,y});process({2,int(right),x,y});
     ui.over={};ui.tip.clear();ui.mx=ui.my=-1;
 }
+void checkRecords(long* vars){
+    // Exercise every record using the local game directory / DAT text,
+    // then restore the test variables. Nothing is written to saved games.
+    std::vector<int> flags;
+    gameLines("data\\holodisk.txt",[&](const char* row){
+        int gv=-1;
+        if(sscanf_s(row," %d",&gv)==1 && gv>=0 && gv<4096)flags.push_back(gv);
+    });
+    check(!flags.empty(),"Read archived holodisk table");
+    std::map<int,long> old;
+    for(int gv:flags){old.emplace(gv,vars[gv]);vars[gv]=0;}
+    auto& a=pipView.archive;
+    a.init();
+    check(a.records.size()==2,"Only movies before the first disk is read");
+    vars[flags.front()]=1;a.init();
+    check(a.records.size()==3 && !a.document.empty() && a.records[0].movie<0,"Only discovered documents appear");
+    show("holodisk");
+    for(int gv:flags)vars[gv]=1;
+    a.init();
+    check(a.records.size()==flags.size()+2,"Archive merges all known texts and viewed movies");
+    for(int i=0;i<int(flags.size());i++){
+        a.select(i);
+        check(!a.document.empty() && a.document.find("**END-")==Str::npos,"Archived disk body "+num(i));
+    }
+    a.select(int(flags.size()));a.watch();check(preview::movieCode==1,"Document count does not affect video index");
+    for(auto& oldValue:old)vars[oldValue.first]=oldValue.second;
+    a.init();
+}
+void sharedProgress(long* vars){
+    const int code=454,old=vars[code];vars[code]=0;
+    auto savedLog=logbook;auto savedVars=preview::prefs;preview::prefs.clear();
+    quests=Quests{};quests.load();logbook=EventLog{};
+    std::vector<Mission*> tasks;
+    for(auto& q:quests.entries)if(q.gvar==code)tasks.push_back(&q);
+    check(tasks.size()==4,"RP multi-step series");
+    for(int n=1;n<=7;++n){
+        vars[code]=n;quests.scan(true);
+        int expected=0;
+        for(auto* q:tasks){
+            if(n<q->show){
+                check(!q->state && !q->unread() && q->title().empty() && !pref('E',q->textId),"No title or notification for a hidden step");
+            }else{
+                int event=n>=q->done?2:1;
+                check(q->state==event && (pref('E',q->textId)&7)==event,"Step retains its own status and history");
+                if(n==q->show || n==q->done)++expected;
+            }
+        }
+        check(quests.unread==expected && int(logbook.entries.size())==expected,"Notify only changed steps once "+num(n)+"   expected "+num(expected)+"   got "+statsPair(quests.unread,int(logbook.entries.size())));
+        for(auto* q:tasks)quests.markRead(*q);
+        logbook=EventLog{};
+    }
+    vars[code]=old;preview::prefs=savedVars;logbook=savedLog;quests=Quests{};quests.load();
+}
 void book() {
     preview::loadMsg(8,"map");preview::loadMsg(12,"quests");preview::loadMsg(11,"pipboy");
     check(!msg(8,1502).empty() && !msg(12,100).empty(),"RP localization");
@@ -100,12 +153,12 @@ void book() {
     }
     Atlas broken;check(!broken.unpack({0,1}),"Reject truncated LZSS");
     choose({Verb::Page,2});show("archive");
-    check(pipView.archive.records.size()==2,"Seen videos only");
-    choose({Verb::Confirm});check(preview::movieCode==1,"Archive index");
+    checkRecords(vars);
     choose({Verb::Page,3});show("rest");
     choose({Verb::Button,7});check(preview::restCode==11 && !ui.lock,"Alarm selected duration");
     world::fallout_game_time+=8*864000;
     check(!quests.entries[index].recent(),"Recent filter ages out");
+    sharedProgress(vars);
     world::scr_size.offx=1279;world::scr_size.offy=719;
 }
 }

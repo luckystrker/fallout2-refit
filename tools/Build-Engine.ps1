@@ -137,6 +137,7 @@ Edit-RefitSource Modules/Stats.cpp @(
     @('static DWORD xpTable[PC_LEVEL_MAX];','static DWORD xpTable[PC_LEVEL_MAX];'+$nl+$xp)
 )
 Edit-RefitSource Modules/Worldmap.cpp @(
+    @('static float scriptMapMulti = 1.0f;', 'static float scriptMapMulti = 1.0f;' + $nl + 'double RefitTravelTime() { return mapMultiMod * scriptMapMulti; }'),
     @('#include "Worldmap.h"', '#include "Worldmap.h"' + $nl + '#include "../Bridge.h"'),
     @('jmp  fo::funcoffs::get_input_;', 'call fo::funcoffs::get_input_;' + $nl +
        '        pushad;' + $nl + '        call refit::worldInput;' + $nl + '        popad;' + $nl + '        ret;')

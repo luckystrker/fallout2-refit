@@ -25,6 +25,7 @@ bool key(unsigned scanCode, bool down);
 namespace sfall {
 long RefitSaveNow();
 void RefitSpeed(int percent);
+double RefitTravelTime();
 int RefitXP(int level,int vanilla);
 const void* RefitPerkInfo(int id);
 using AwardVisitor=void(*)(void*,bool,int,int,const char*,const char*);

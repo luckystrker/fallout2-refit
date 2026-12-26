@@ -41,10 +41,12 @@ struct MapScene {
                 }
                 if(!explored)return;
                 bool seen=(o->flags&fo::ObjectFlag::Seen)!=0;
-                if(!seen && (game::tile_dist(anchor,tile)>10 || !lineVisible(o)))return;
+                bool nearby=game::tile_dist(anchor,tile)<=10 && lineVisible(o);
+                if(!seen && !nearby)return;
                 if (type!=fo::OBJ_TYPE_WALL && type!=fo::OBJ_TYPE_SCENERY && !exitTile(o) && o->protoId!=455)return;
                 int kind=landmark(o);
-                if(kind>=0)survey.add(tile,kind);
+                if(kind>=Stair && (nearby || (seen && kind!=Car)))survey.add(tile,kind);
+                if(kind>=0 && kind<=Building && nearby)survey.track(kind,tile);
                 if (exitTile(o) || o->artFid<=0 || (o->flags&fo::ObjectFlag::NoHighlight && !seen))return;
                 fo::BoundRect b;game::obj_bound(o,&b);
                 int w=b.offx-b.x+1,h=b.offy-b.y+1;

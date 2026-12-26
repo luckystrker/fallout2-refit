@@ -64,6 +64,7 @@ int main(int argc,char** argv) {
         scene::flows();
         scene::stacks();
         scene::distribution();
+        scene::combatBags();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {
