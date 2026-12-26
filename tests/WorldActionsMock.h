@@ -3,7 +3,7 @@
 namespace preview {
 bool shut=false,jammed=false,camp=false;
 Obj* picked=nullptr,*usedKey=nullptr;
-int selectedSkill=-1;
+int selectedSkill=-1,actionResult=0;
 namespace func {
 long obj_is_locked(Obj*){return shut;}
 long obj_is_open(Obj*){return 0;}
@@ -14,7 +14,7 @@ long action_get_an_object(Obj*,Obj* target){picked=target;return 0;}
 long action_loot_container(Obj*,Obj*){return 0;}
 long action_use_an_object(Obj*,Obj*){return 0;}
 long action_use_skill_on(Obj*,Obj*,long i){selectedSkill=i;return 0;}
-long action_use_an_item_on_object(Obj*,Obj*,Obj* key){usedKey=key;return 0;}
+long action_use_an_item_on_object(Obj*,Obj*,Obj* key){usedKey=key;return actionResult;}
 long obj_examine(Obj*,Obj*){return 0;}
 long obj_look_at(Obj*,Obj*){return 0;}
 void use_inventory_on(Obj*){}

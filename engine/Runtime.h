@@ -7,6 +7,7 @@ bool bypass=false;
 unsigned nextScreenKey=0;
 DWORD requestedAt=0,closeAt=0;
 View* viewFor(Screen k) {
+    if(k==Screen::UseOn)return &useOn;
     if(k==Screen::Record)return &recordView;
     if(k==Screen::Talk)return &conversation;
     if(k==Screen::Aim)return &aimView;
@@ -106,6 +107,7 @@ Screen mode() {
     if (m&sfall::SKILLDEX)return Screen::Skills;
     if (m&sfall::AUTOMAP)return Screen::Area;
     if (m&sfall::PIPBOY) return Screen::Journal;
+    if ((m&sfall::INTFACEUSE) && useOn.armed)return Screen::UseOn;
     if (m&sfall::BARTER) return Screen::Trade;
     if ((m&sfall::DIALOG) && conversation.armed && !(m&(sfall::DIALOGVIEW|sfall::SPECIAL)))return Screen::Talk;
     if (m&sfall::INTFACELOOT) return Screen::Loot;
@@ -121,6 +123,7 @@ void changeMode(DWORD state) {
     if (!enabled) return;
     if(!(sfall::GetLoopFlags()&sfall::DIALOG) && (conversation.armed || conversation.skip || conversation.actor!=-1))clearConversation();
     if(!(sfall::GetLoopFlags()&sfall::CHARSCREEN))recordView.armed=recordView.skip=false;
+    if(!(sfall::GetLoopFlags()&sfall::INTFACEUSE))useOn.armed=useOn.skip=false;
     auto k=mode();
     if (k==Screen::None) bypass=false;
     if (ui.kind!=Screen::None && k!=ui.kind) detach(false);
@@ -147,6 +150,7 @@ void startScreen(Screen k) {
     trace("open "+num(int(k))+" "+statsPair(target.w,target.h)+" src="+num(from)+" view="+num(ui.surface.id));
 }
 void fallback() {
+    if(current==&useOn){useOn.armed=false;useOn.skip=true;}
     if(current==&recordView){recordView.armed=false;recordView.skip=true;}
     if(current==&conversation){conversation.armed=false;conversation.skip=true;}
     bypass=true;
@@ -359,6 +363,7 @@ void install() {
     installAim();
     installDialog();
     installRecord();
+    installUseOn();
     sfall::LoadGameHook::OnAfterGameInit() += fitGameWindow;
     sfall::LoadGameHook::OnAfterGameInit() += [](){settings.read();settings.apply();};
     sfall::LoadGameHook::OnGameModeChange() += changeMode;
@@ -368,7 +373,7 @@ void install() {
     sfall::LoadGameHook::OnGameReset() += []() {
         quickMap.held=false;quickMap.hide();survey=Survey{};
         detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};
-        deck.reset();field.reset();aimView=AimView{};clearConversation();recordView=RecordView{};session.reset();saveView=SaveView{};
+        deck.reset();field.reset();aimView=AimView{};clearConversation();recordView=RecordView{};useOn=UseOn{};session.reset();saveView=SaveView{};
         requestedRest=false;nextScreenKey=0;
     };
     sfall::OnMouseClick() += mouse;

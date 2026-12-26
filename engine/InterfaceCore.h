@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 namespace refit {
-enum class Screen { None, Inventory, Loot, Trade, Journal, Area, Map, Settings, Saves, Skills, Record, Talk, Title, Pause, Aim };
+enum class Screen { None, Inventory, Loot, Trade, Journal, Area, Map, Settings, Saves, Skills, Record, Talk, Title, Pause, Aim, UseOn };
 enum class Verb {
     None, Close, Basic, Select, Back, Forward, Page, Prev, Next, Source, Group, Other,
     Find, Clear, Language, Filter, Sort, Direction, Show, Hand, Gear, Transfer, ItemUse, Drop, Unload,

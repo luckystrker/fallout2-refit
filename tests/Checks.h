@@ -26,11 +26,27 @@ void put(Obj* p,Obj* o,int n=1) {
     p->invenTable=b.data();
     p->invenSize=p->invenMax=int(b.size());
 }
+// Test IDs isolate mutable data between scenarios. Resolve graphics from
+// the installed item prototypes, including RP's alternate inventory art.
+int fixtureArt(int id,int fallback){
+    switch(id){
+        case 8:id=7;break;case 9:id=8;break;case 10:id=9;break;
+        case 14:id=20;break;case 18:id=313;break;case 20:id=25;break;case 21:id=26;break;
+        case 29:id=30;break;case 36:id=29;break;case 74:id=21;break;case 123:id=19;break;
+        case 531:id=46;break;case 665:id=82;break;
+    }
+    auto it=preview::files.find(-20000-id);
+    if(it!=preview::files.end() && it->second.size()>=56){
+        int icon=preview::u32(&it->second[52]);
+        if((icon>>24)==7 && preview::files.count(icon))return icon;
+    }
+    return (7<<24)|fallback;
+}
 Obj* item(Obj* owner,int pid,int fid,int kind,Str name,int wt,int cost,int count=1,Str desc={}) {
     auto* o=object(pid,0,name);
     auto& it=preview::proto[pid].item;
     it.type=static_cast<decltype(it.type)>(kind);
-    it.inventoryFid=(7<<24)|fid;
+    it.inventoryFid=fixtureArt(pid,fid);
     it.weight=wt; it.cost=cost;
     preview::desc[pid]=desc;
     if (owner) put(owner,o,count);
