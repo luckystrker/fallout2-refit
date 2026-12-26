@@ -86,6 +86,16 @@ void matchedScreens(){
     world::inven_dude=hero;
     beginView(Screen::Inventory);show("pack");
     bag.twoBags=true;bag.rebuild();show("packs");
+    beginView(Screen::Inventory,960,540);
+    preview::desc[moneyPid]=tr("Монеты принимают в магазинах Пустоши.","Merchants across the wasteland accept these coins.");
+    bag.drawer=true;bag.rebuild();
+    auto& pack=bag.list[0].rows;
+    auto money=std::find_if(pack.begin(),pack.end(),[](const Row& row){return row.pid==moneyPid;});
+    check(money!=pack.end() && money->qty>=23,"Transferable cash in the language fixture");
+    bag.list[0].select(int(money-pack.begin()));show("wallet");
+    check(bag.compact() && bag.outgoing()==friend1 && bag.selected().pid==moneyPid,"Recipient in compact cash card");
+    choose({Verb::Quantity});press(DIK_2);press(DIK_3);show("wallet-amount");press(DIK_ESCAPE);
+    check(!bag.quantity && bag.selected().qty==387,"No transfer on cancel in either language");
     world::target_stack[0]=chest;beginView(Screen::Loot);show("chest");
     check(multipleOwners() && lootAvailable(),"Both adventurers can loot a chest");
     choose({Verb::Select,1,1});show("chest-recipient");

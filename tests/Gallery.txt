@@ -11,6 +11,8 @@ aim|Прицеливание|Called shot
 +|Снаряжение|Equipment
 pack|Инвентарь|Inventory
 packs|Два рюкзака|Both packs
+wallet|Деньги и получатель|Cash and recipient
+wallet-amount|Баланс после передачи|Balances after transfer
 chest|Обыск|Loot
 chest-recipient|Выбор добычи|Select loot
 chest-owners|Кому передать добычу|Loot recipient

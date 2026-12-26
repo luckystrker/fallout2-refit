@@ -326,22 +326,22 @@ void drawInspector() {
     Str giveHint=give?tr("Передать получателю. Ctrl: часть, Shift: всё","Give to the recipient. Ctrl for quantity, Shift for all"):
         inFight()?tr("В бою обмен недоступен","Cannot transfer items in combat"):tr("Нет второго получателя","No other recipient");
     bool cash=a.pid==moneyPid && bag.equip<0;
-    if(cash){
-        c.slit({771,352,317,29});
-        if(give){
-            Obj* to=bag.outgoing();
-            c.text({778,353,205,26},tr("Кому   ","To   ")+nameOf(to),soft);
-            c.text({983,353,97,26},"$"+num(game::item_caps_total(to)),green,2);
-            ui.add({771,352,317,29},{},tr("У получателя до передачи","Recipient's balance before transfer"));
-        }else c.text({779,353,301,26},giveHint,olive,1);
-        ui.keycap({771,385,153,29},{Verb::Transfer},giveLabel(),giveHint,false,give);
-        ui.keycap({929,385,159,29},{Verb::Pin},a.fav?tr("В избранном","Favorite"):tr("Избранное","Favorites"),tr("Запомнить тип предмета","Keep this item type in favorites"),a.fav);
-        ui.keycap({771,418,317,29},{Verb::More},tr("Действия","Actions"),tr("Меню предмета","Item menu"));
-        return;
-    }
-    ui.keycap({771,352,153,29},{Verb::ItemUse},defaultVerb(a),canUse?tr("Действие с предметом","Use the selected item"):tr("В бою доступен только активный персонаж","Only the active character can act in combat"),false,canUse);
+    if(cash)ui.keycap({771,352,153,29},{Verb::Quantity},tr("Сумма...","Amount..."),
+        !give?giveHint:a.qty>1?tr("Выбрать сумму для передачи","Choose how much to give"):tr("Осталась одна монета","One coin left"),false,give && a.qty>1);
+    else ui.keycap({771,352,153,29},{Verb::ItemUse},defaultVerb(a),canUse?tr("Действие с предметом","Use the selected item"):tr("В бою доступен только активный персонаж","Only the active character can act in combat"),false,canUse);
     ui.keycap({929,352,159,29},{Verb::Transfer},giveLabel(),giveHint,false,give);
     ui.keycap({771,385,153,29},{Verb::Pin},a.fav?tr("В избранном","Favorite"):tr("Избранное","Favorites"),tr("Запомнить тип предмета","Keep this item type in favorites"),a.fav);
+    if(cash){
+        ui.keycap({929,385,159,29},{Verb::More},tr("Действия","Actions"),tr("Меню предмета","Item menu"));
+        c.slit({771,418,317,29});
+        if(give){
+            Obj* to=bag.outgoing();
+            c.text({778,419,205,26},tr("Сейчас   /   ","Balance   /   ")+nameOf(to),soft);
+            c.text({983,419,97,26},"$"+num(game::item_caps_total(to)),green,2);
+            ui.add({771,418,317,29},{},tr("У получателя до передачи","Recipient's balance before transfer"));
+        }else c.text({779,419,301,26},giveHint,olive,1);
+        return;
+    }
     ui.keycap({929,385,159,29},{Verb::Mark},tr("На продажу","For sale"),a.protectedItem?tr("Защищён от массовой продажи","Excluded from Sell Junk"):tr("Пометить одну стопку","Mark one stack for sale"),a.junk,!a.protectedItem && bag.equip<0);
     if(canBindItem(a))ui.keycap({771,418,153,29},{Verb::Shortcut},tr("Быстрый слот","Quick slot"),tr("Выберите слот или перетащите предмет на панель","Pick a slot or drag the item to the panel"));
     else ui.keycap({771,418,153,29},{Verb::Inspect},tr("Описание","Description"),tr("Открыть полное описание предмета","Read the full item description"));

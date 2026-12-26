@@ -279,7 +279,8 @@ void drawItemModal() {
         const bool shortcut=canBindItem(r);
         const bool firearm=carried && r.kind==weapon && game::item_w_max_ammo(r.it)>0;
         const bool drop=carried && !cash && !equipped;
-        const int count=3+usable+transfer+sale+(sale && r.id)+shortcut+firearm+drop;
+        const bool amount=cash && transfer && r.qty>1;
+        const int count=3+usable+transfer+amount+sale+(sale && r.id)+shortcut+firearm+drop;
         int height=33+count*30;
         int x=limit(bag.popupX,5,c.w-278),y=limit(bag.popupY,5,c.h-height-5),i=0;
         c.body({x,y,273,height});
@@ -289,6 +290,7 @@ void drawItemModal() {
         };
         if(usable)menu(Verb::ItemUse,defaultVerb(r),265,active);
         if(transfer)menu(Verb::Transfer,giveLabel(),257,!inFight());
+        if(amount)menu(Verb::Quantity,tr("Сумма...","Amount..."),257,!inFight(),tr("Выбрать сумму для передачи","Choose how much to give"));
         menu(Verb::Pin,r.fav?tr("Убрать из избранного","Remove from favorites"):tr("В избранное","Add to favorites"),83);
         if(sale){
             if(r.id)menu(Verb::Mark,r.junk?tr("Снять отметку","Unmark"):tr("Отметить на продажу","Mark for sale"),84,true,tr("Пометить одну стопку","Mark one stack for sale"));
@@ -304,13 +306,22 @@ void drawItemModal() {
         int x=m.x,y=m.y;
         c.body(m);
         c.glass({x+16,y+16,382,75});
-        c.text({x+38,y+31,338,18},r.title,green,1);
         {
             Obj* target=ui.kind==Screen::Inventory?bag.outgoing():(bag.focus==1?bag.who():world::target_stack[0]);
             if(bag.pending.v==Verb::TransferTo)target=person(bag.pending.n);
+            bool cash=ui.kind==Screen::Inventory && r.pid==moneyPid && target && target!=r.bag;
+            Str heading=cash?tr("Кому   /   ","To   /   ")+nameOf(target):r.title;
+            c.text({x+38,y+31,338,18},heading,green,1);
             int mass=r.weight*bag.quantity;
             bool show=!trading() && target && isMember(target) && bag.pending.v!=Verb::Drop;
             Str detail=num(bag.quantity)+tr(" из "," of ")+num(r.qty);
+            if(cash){
+                detail=tr("Останется  $","Left  $")+num(r.qty-bag.quantity);
+                if(!r.bag->owner && !target->owner){
+                    int64_t after=int64_t(game::item_caps_total(target))+bag.quantity;
+                    if(after<=INT_MAX)detail+=tr("     У получателя  $","     They will have  $")+num(int(after));
+                }
+            }
             if(mass)detail+=tr("    Вес ","    Weight ")+num(mass);
             if(trading())detail+=tr("    Итого $","    Total $")+num(exchangePrice(r,bag.quantity));
             else if(show && mass)detail+=tr("    Остаток ","    Free after ")+num(spare(target)-mass);
@@ -369,6 +380,11 @@ void itemClick(Act a,Event e,bool twice) {
     auto& list=bag.list[a.pane];
     int dir=e.code==1?-1:1;
     auto n=a.n;
+    if(a.v==Verb::Transfer || a.v==Verb::ItemUse){
+        auto item=bag.selected();
+        if(twice && (item.bag!=bag.buttonOwner || item.pid!=bag.buttonPid))return;
+        bag.buttonOwner=item.bag;bag.buttonPid=item.pid;
+    }
     if (a.v!=Verb::Find && a.v!=Verb::Language) bag.edit=-1;
     if (a.v!=Verb::More) bag.popup=false;
     if (a.v!=Verb::None && a.v!=Verb::Scroll) clickSound();
@@ -424,6 +440,11 @@ void itemClick(Act a,Event e,bool twice) {
         else if(twice && takeOff(n))bag.fresh();
         break;
     case Verb::Hand:bag.hand=3-bag.hand;break;
+    case Verb::Quantity:
+        if(!inFight() && bag.selected().qty>1 && bag.outgoing()!=bag.selected().bag){
+            e.ctrl=true;e.shift=false;requestMove({Verb::Transfer},e);
+        }
+        break;
     case Verb::Transfer:case Verb::Drop:requestMove(a,e);break;
     case Verb::Unload:unload(bag.selected());break;
     case Verb::ItemUse:useThing(bag.selected());break;

@@ -262,6 +262,9 @@ struct Inventory {
     int popupX=0,popupY=0,quantity=0,detailOffset=0,detailLimit=0;
     bool popup=false,bind=false,numberInput=false,details=false,picker=false;
     Act pending;
+    // A second click on the action button must not act on the next stack.
+    Obj* buttonOwner=nullptr;
+    int buttonPid=0;
     int rotation=3;
     DWORD nextTurn=0;
     void resetModal() {popup=bind=numberInput=details=picker=false; quantity=0;pending={};}

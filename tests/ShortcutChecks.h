@@ -102,6 +102,25 @@ void hotkeys(){
     check(assignment(hero,8)==protectedSlot && !bag.bind,"Currency cannot overwrite an existing shortcut");
     auto box=first;box.kind=container;
     check(!canBindItem(box),"No shortcut for a container");
+    show("cash-restored");choose({Verb::Quantity});
+    check(bag.quantity==1 && bag.pending.v==Verb::Transfer,"Amount button never sends money before confirmation");
+    press(DIK_2);press(DIK_3);show("cash-amount");
+    check(bag.quantity==23 && partyMoney()==535,"Preview partial payment without changing balances");
+    press(DIK_ESCAPE);show("cash-cancel");
+    check(!bag.quantity && game::item_caps_total(hero)==387,"Cancel restores the original balance");
+    choose({Verb::Select,cashIndex},false,true);show("cash-actions");
+    choose({Verb::Quantity});press(DIK_2);press(DIK_3);press(DIK_RETURN);show("cash-paid");
+    check(game::item_caps_total(hero)==364 && game::item_caps_total(friend1)==171 && partyMoney()==535,
+        "Partial transfer from cash menu preserves party balance");
+    choose({Verb::Transfer});show("cash-give");
+    choose({Verb::Transfer},true);show("cash-repeated");
+    check(game::item_caps_total(hero)==362,"Repeated clicks on the same stack are allowed");
+    itemClick({Verb::Transfer},{2,0,0,0,false,true},false);show("cash-depleted");
+    auto nextItem=bag.selected();
+    check(nextItem.it && nextItem.pid!=moneyPid && game::item_caps_total(hero)==0,"Whole cash stack replaced by next item");
+    check(ui.hit(1008,366).action.v==Verb::Transfer,"Give stays in the same position as the item changes");
+    choose({Verb::Transfer},true);show("cash-after-double");
+    check(nextItem.valid() && partyMoney()==535,"Second click never transfers an unrelated stack");
     press(DIK_I);check(!ui.lock,"Old inventory letter no longer closes it");
     press(DIK_Y,true);check(ui.lock && !nextScreenKey,"Custom chord closes inventory");
     ui=Panel{};current=nullptr;
