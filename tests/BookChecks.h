@@ -143,9 +143,20 @@ void book() {
     check(logbook.entries.size()==oldCount && quests.unread==2,"History survives a reload");
     beginView(Screen::Journal,800,600);
     j.filter=0;j.focus(index);j.collect();j.focus(index);show("journal-small");
+    check(std::none_of(ui.areas.begin(),ui.areas.end(),[](const auto& area){
+        return area.action.v==Verb::Filter && area.action.n<5 && !area.hint.empty() &&
+            area.hint==questFilters[area.action.n] && widthOf(area.hint)<=area.box.w-4;
+    }),"Do not cover the journal with duplicate full filter captions");
     choose({Verb::Page,1});show("atlas");
     if(!pipView.maps.known.empty()) {
         check(pipView.maps.hasMap,"Read the private automap database");
+        int previousMap=world::map_number,previousFloor=world::map_elevation;
+        OldMap last=pipView.maps.known.back();
+        world::map_number=last.map;world::map_elevation=last.level;
+        Atlas nearby;nearby.init();
+        check(nearby.active==int(nearby.known.size())-1 && nearby.hasMap,
+            "Open the explored map at the current elevation");
+        world::map_number=previousMap;world::map_elevation=previousFloor;
         for(int i=0;i<int(pipView.maps.known.size());i++) {
             pipView.maps.choose(i);
             check(pipView.maps.hasMap,"Decode archived map "+num(i));

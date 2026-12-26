@@ -106,12 +106,22 @@ void drawTerms() {
 Obj* transferTarget() {
     return bag.focus?bag.list[0].resolve(bag.who()):lootSource();
 }
+Str takeRecipient(){
+    auto* who=bag.who();
+    return tr("Кому  ","To  ")+nameOf(who)+tr("    Свободно ","    Free ")+num(spare(who));
+}
+Str takeHint(){
+    return takeRecipient()+tr("    Взять всё отсюда, независимо от фильтра","    Take everything here, ignoring filters");
+}
 Str transferSummary(bool compact) {
     auto* dest=transferTarget();
     auto item=bag.selected();
     Str name=nameOf(dest);
     if(name.empty())name=bag.focus?nameOf(bag.who()):tr("Контейнер","Container");
-    Str line=tr("Кому: ","To ")+name;
+    Str line;
+    if(bag.focus)line=tr("<  Забрать    ","<  Take    ")+name;
+    else if(dest && isMember(dest))line=tr("Отдать  >    ","Give  >    ")+name;
+    else line=tr("Положить  >    ","Store  >    ")+name;
     if(!compact && item.it && item.weight)line+=tr("    Вес стопки ","    Stack weight ")+num(item.weight*item.qty);
     if(dest && isMember(dest))line+=tr("    Свободно ","    Free ")+num(spare(dest));
     return line;
@@ -135,7 +145,7 @@ void drawLootInfo() {
     ui.keycap({558,385,171,29},{Verb::Pin},selected.fav?tr("В избранном","Favorite"):tr("Избранное","Favorites"),tr("Запомнить тип предмета","Keep this item type in favorites"),selected.fav,selected.it);
     bool alternate=multipleOwners();
     if(alternate)ui.keycap({386,418,169,30},{Verb::PassTo},tr("Передать...","Give to..."),tr("Напрямую другому участнику отряда","Give directly to another party member"),false,hasDestination(selected));
-    ui.push(alternate?Rect{558,418,171,30}:Rect{386,418,343,30},{Verb::TakeAll},tr("Забрать всё","Take all"),tr("Взять все вещи только отсюда, независимо от фильтра","Take everything here, ignoring filters"),lootAvailable());
+    ui.push(alternate?Rect{558,418,171,30}:Rect{386,418,343,30},{Verb::TakeAll},tr("Забрать всё","Take all"),takeHint(),lootAvailable());
 }
 void drawExchangeModal() {
     auto& c=canvas();

@@ -80,7 +80,13 @@ struct Atlas {
             if (name.empty())name=label(game::map_get_short_name(i/3));
             known.push_back({i/3,i%3,offset,name+"   "+num(i%3+1)});
         }
-        if(!known.empty())choose(0);
+        if(!known.empty()){
+            int index=0;
+            for(int n=0;n<int(known.size());++n){
+                if(known[n].map==world::map_number && known[n].level==world::map_elevation){index=n;break;}
+            }
+            choose(index);
+        }
     }
     int value(int x,int y)const {
         if(!hasMap || unsigned(x)>=200 || unsigned(y)>=200)return 0;
@@ -105,8 +111,7 @@ struct Atlas {
             int i=start+j;Act a{Verb::Select,i};
             Rect cell{r.x,r.y+36+j*step,left-8,step-1};
             currentRow(cell,i==active,a==ui.over);
-            c.paragraph({cell.x+6,cell.y+1,cell.w-11,step-3},known[i].title,i==active?green:soft,0,fontHeight());
-            ui.add(cell,a,known[i].title);
+            tubeTitle(cell,a,6,known[i].title,i==active?green:soft);
         }
         rail({r.x+left-4,r.y+35,3,capacity*step},start,capacity,int(known.size()));
         pageDirections({r.x,r.bottom()-29,left,27},start,capacity,int(known.size()));

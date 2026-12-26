@@ -102,12 +102,20 @@ void slimExchange() {
     ui.keycap({26,480,148,27},{Verb::Compact},bag.drawer?tr("К спискам","To lists"):trading()?tr("Сделка","Offer"):tr("Осмотр","Inspect"),tr("Пробел","Space"),bag.drawer);
     if(bag.drawer)ui.keycap({177,480,145,27},{Verb::Inspect},tr("Описание","Description"),tr("Открыть полное описание предмета","Read the full item description"),false,bag.selected().it);
     else if (trading())ui.push({177,480,145,27},{Verb::Deal},tr("Обменять","Trade"),tr("Заключить сделку","Complete the trade"),!offer.empty());
-    else ui.push({177,480,145,27},{Verb::TakeAll},tr("Забрать всё","Take all"),tr("Взять всё независимо от фильтров","Take all regardless of filters"),lootAvailable());
-    c.slit({326,479,307,29});
-    Str desc=trading()?tr("Мы $","Us $")+num(offer.leftValue())+tr("   Они $","   Them $")+num(offer.rightValue())+"   "+signedNum(offer.delta()):
-        transferSummary(true);
-    c.text({333,479,292,29},ui.status.empty()?desc:ui.status,trading() && offer.delta()?amber:green,1);
-    if(multipleOwners())ui.add({326,479,307,29},{Verb::Owner},tr("Получатель и свободный вес","Recipient and free capacity"));
+    else ui.push({177,480,145,27},{Verb::TakeAll},tr("Забрать всё","Take all"),takeHint(),lootAvailable());
+    // The bottom action takes all items to the selected party member even if
+    // a left-hand row is selected. A single transfer follows that row instead.
+    Rect info{326,479,307,29};
+    bool chooser=!trading() && !bag.drawer && multipleOwners();
+    if(chooser && ui.status.empty()){
+        ui.keycap(info,{Verb::Owner},takeRecipient(),tr("Выбрать, кто забирает добычу","Choose who takes the loot"));
+    }else{
+        c.slit(info);
+        Str desc=trading()?tr("Мы $","Us $")+num(offer.leftValue())+tr("   Они $","   Them $")+num(offer.rightValue())+"   "+signedNum(offer.delta()):
+            bag.drawer?transferSummary(true):takeRecipient();
+        c.text(info.inner(5),ui.status.empty()?desc:ui.status,trading() && offer.delta()?amber:green,1);
+        if(chooser)ui.add(info,{Verb::Owner},takeHint());
+    }
     ui.push({637,478,126,30},{Verb::Close},ui.kind==Screen::Trade?tr("К диалогу","Talk"):tr("Готово","Done"));
     if (offer.capacity || offer.amount || offer.warning) {
         ui.areas.clear();

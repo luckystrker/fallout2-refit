@@ -33,7 +33,27 @@ void tubeKey(Rect r,Act action,const Str& text,bool selected=false,Str hint="",b
     currentRow(r,selected,over);
     if(!selected && !over)c.rim(r,91,93);
     c.text(r.inner(2),text,!enabled?88:selected?green:over?69:soft,1);
-    ui.add(r,action,hint.empty()?text:hint,enabled);
+    if(hint.empty() || hint==text)hint=widthOf(text)>r.w-4?text:Str{};
+    ui.add(r,action,hint,enabled);
+}
+// A short title sits on the same baseline as its marker. Longer titles
+// keep both lines and expose the original on hover only when truncated.
+void tubeTitle(Rect row,Act action,int left,const Str& text,Byte color){
+    Rect field{row.x+left,row.y+1,row.w-left-5,row.h-2};
+    int step=fontHeight();
+    auto lines=wrap(text,field.w);
+    int visible=std::max(1,field.h/step);
+    if(lines.size()<=1)canvas().text(field,text,color);
+    else{
+        int count=std::min(visible,int(lines.size()));
+        int y=field.cy()-count*step/2;
+        for(int i=0;i<count;++i){
+            Str label=lines[i];
+            if(i+1==count && count<int(lines.size()))label=ellipsis(label+"...",field.w);
+            canvas().text({field.x,y+i*step,field.w,step},label,color);
+        }
+    }
+    ui.add(row,action,int(lines.size())>visible?text:Str{});
 }
 void tubeSearch(Rect r,int pane,const Str& text,bool focus,const Str& empty=tr("Поиск","Search")) {
     auto& c=canvas();

@@ -5,7 +5,12 @@ namespace refit {
 // Build the replacement from the same profile the game uses for input.
 struct GuideView final:View {
     enum Topic { Explore, Viewport, Objects, Skirmish, Friends, BeltKeys, Expertise, System, TextAndLog, TopicCount };
-    struct Entry{Str action,key;int cmd=0;};
+    struct Entry{
+        Str action,key;
+        int cmd=0;
+        int skill=-1,icon=0;
+        Str content;
+    };
     std::vector<Entry> entries;
     bool open=false,finished=false;
     int topic=0,offset=0,rows=0;
@@ -60,7 +65,15 @@ struct GuideView final:View {
         case BeltKeys:
             action(ToggleBelt);
             note(tr("Автоматический режим","Auto mode"),tr("Только назначенные","Assigned only"));
-            for(int i=0;i<10;++i)action(Slot1+i);
+            for(int i=0;i<10;++i){
+                action(Slot1+i);
+                auto item=shortcut(player(),i);
+                auto& row=entries.back();
+                row.skill=item.skill;
+                row.icon=item.pid?item.fid:0;
+                row.content=item.title;
+                if(item.pid)row.content+=item.count?"   x"+num(item.count):tr("   Нет в запасе","   Out of stock");
+            }
             note(tr("Освободить слот","Clear slot"),tr("Ctrl + ПКМ","Ctrl + right-click"));
             note(tr("Поменять местами","Swap"),tr("Перетащить","Drag"));
             note(tr("Оружие во вторую руку","Equip in other hand"),tr("ПКМ по слоту","Right-click slot"));
@@ -119,8 +132,14 @@ struct GuideView final:View {
         c.text({x,43,w-180,27},upper(name(topic)),green);
         c.text({x+w-177,43,177,27},tr("КЛАВИША","KEY"),soft,2);
         c.line(x,75,x+w,75,olive,true);
+        int available=c.h-166;
         int step=topic==Expertise?37:std::max(29,fontHeight()+9);
-        rows=std::max(1,(c.h-171)/step);
+        int total=int(entries.size());
+        // Reclaim the pager row when the last one or two commands can fit.
+        int minimum=std::max(topic==Expertise?35:topic==BeltKeys?25:22,fontHeight()+6);
+        bool fits=total>0 && total*minimum<=available+23;
+        if(fits)step=std::min(step,(available+23)/total);
+        rows=std::max(1,(available+(fits?23:0))/step);
         offset=limit(offset,0,int(entries.size())-rows);
         int keyW=w*37/100;
         for(int i=0;i<rows && i+offset<int(entries.size());++i){
@@ -130,15 +149,34 @@ struct GuideView final:View {
             if(i%2)c.fill(box,99);
             if(ui.over==a)currentRow(box,false,true);
             bool skill=row.cmd>=Skill1 && row.cmd<=Skill8;
+            bool slot=row.cmd>=Slot1 && row.cmd<=Slot10;
             int margin=skill?46:10;
-            if(skill)stampSkill(c,{x+6,box.y+2,32,32},row.cmd-Skill1);
-            int room=w-keyW-margin-6;
+            if(skill)stampSkill(c,{x+6,box.cy()-16,32,32},row.cmd-Skill1);
+            int keysSpace=slot?std::max(w/6,std::min(keyW,widthOf(row.key)+16)):keyW;
+            int room=w-keysSpace-margin-6;
+            bool overflow=widthOf(row.key)>keysSpace-5;
+            Str hint=row.action;
+            if(slot){
+                int start=std::min(149,room*44/100);
+                int size=std::min(32,box.h-2);
+                Rect icon{x+margin+start,box.cy()-size/2,size,size};
+                int inset=start+size+7;
+                Str value=row.content.empty()?tr("Пусто","Empty"):row.content;
+                if(row.skill>=0)stampSkill(c,icon,row.skill);
+                else if(row.icon>0)c.fit(row.icon,icon);
+                c.text({x+margin+inset,box.y,room-inset,step},value,row.content.empty()?olive:green);
+                overflow=overflow || widthOf(value)>room-inset;
+                hint+="   "+value;
+                room=start-4;
+            }
             c.text({x+margin,box.y,room,step},row.action,ui.over==a?cream:soft);
-            c.text({x+w-keyW,box.y,keyW-5,step},row.key,green,2);
-            ui.add(box,a,row.action+"    "+row.key);
+            c.text({x+w-keysSpace,box.y,keysSpace-5,step},row.key,green,2);
+            if(widthOf(row.action)>room || overflow)hint+="    "+row.key;
+            else hint.clear();
+            ui.add(box,a,hint);
         }
         if(int(entries.size())>rows)rail({x+w+6,81,3,rows*step},offset,rows,int(entries.size()));
-        c.line(x,c.h-84,x+w,c.h-84,olive,true);
+        c.line(x,c.h-(fits?59:84),x+w,c.h-(fits?59:84),olive,true);
         pageDirections({x,c.h-77,w,25},offset,rows,int(entries.size()));
         c.text({x,c.h-52,w,23},tr("Переназначение в настройках управления","Rebind in control settings"),olive,1);
     }

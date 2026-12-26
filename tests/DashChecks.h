@@ -24,6 +24,8 @@ void dashboards(){
           noticeColor("Game saved.")==green,"A save receipt is not a wound");
     check(noticeColor("Замок на двери заклинило.")==sand && noticeColor("The lock is jammed.")==sand,
         "A jammed lock is a warning in either language");
+    check(noticeColor("У вас не получается исцеление.")==sand && noticeColor("You fail to heal the wound.")==sand &&
+        noticeColor("You heal 5 hit points.")==green,"A failed treatment is not successful healing");
     session.notify("Быстрое сохранение",true);
     std::strcpy(rows[2],"\x95" "Быстрое сохранение игры прошло");
     std::strcpy(rows[3],"успешно.");

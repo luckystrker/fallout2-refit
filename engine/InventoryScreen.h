@@ -63,7 +63,7 @@ void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
     int each=(r.h-47)/rows;
     int left=x+iconWidth;
     int right=x+w;
-    ui.add(r,{Verb::Scroll,0,pane},tr("Колесо прокручивает список","Use the wheel to scroll the list"));
+    ui.add(r,{Verb::Scroll,0,pane},scrolling?tr("Колесо прокручивает список","Use the wheel to scroll the list"):"");
     Str count=num(int(list.rows.size()));
     if(scrolling && !slim)count=num(list.start+1)+"-"+num(list.start+rows)+" / "+count;
     c.text({x+4,y,w-margin-8-col,15},tr("ПОЗИЦИЙ  ","STACKS  ")+count,sand);

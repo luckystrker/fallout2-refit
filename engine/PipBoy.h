@@ -57,7 +57,13 @@ struct PipView final:View {
             c.decal(ui.pressed==act?9:8,49,y+9);
             c.text({68,y,97,35},names[i],lit?green:act==ui.over?cream:brass,1,true);
             if (i==0 && quests.unread)c.decal(84,49,y+3);
-            ui.add({41,y,131,36},act,i==4?tr("Закрыть","Close")+keys.closeHint(Pip):names[i]+keys.hint(i==3?Wait:NoCommand));
+            Str hint;
+            if(i==4)hint=tr("Закрыть","Close")+keys.closeHint(Pip);
+            if(i==3)hint=tr("Будильник и отдых","Alarm clock and rest")+keys.hint(Wait);
+            if(i==2)hint=tr("Голодиски и видеозаписи","Holodisks and video recordings");
+            if(i==1)hint=tr("Посещённые места и карта местности","Visited areas and local map");
+            if(!i && quests.unread)hint=tr("Непрочитанных заданий  ","Unread quests  ")+num(quests.unread);
+            ui.add({41,y,131,36},act,hint);
         }
     }
     bool canWait()const{return game::critter_can_obj_dude_rest()!=0 && !inFight();}

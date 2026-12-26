@@ -76,7 +76,8 @@ void matchedScreens(){
     press(DIK_9);show("help-text");
     check(guide.topic==GuideView::TextAndLog,"Help for input and journal");
     press(DIK_END);show("help-journal");
-    check(guide.offset>0 && guide.entries.back().key.find("F /")==0,"Read the last journal shortcut");
+    check(guide.offset+guide.rows>=int(guide.entries.size()) && guide.entries.back().key.find("F /")==0,
+        "Read the last journal shortcut without requiring a second page");
     check(chordName(DIK_NUMPAD7+Ctrl)=="Ctrl+Num 7" && scanName(DIK_DELETE)=="Del","Physical key labels");
     beginView(Screen::Settings);v.collect(Controls);v.moveFocus(8);show("controls");
     v.collect(Display);show("display");
@@ -89,6 +90,13 @@ void matchedScreens(){
     check(multipleOwners() && lootAvailable(),"Both adventurers can loot a chest");
     choose({Verb::Select,1,1});show("chest-recipient");
     choose({Verb::Owner});show("chest-owners");press(DIK_ESCAPE);
+    beginView(Screen::Loot,960,540);bag.focus=0;show("small-loot");
+    check(bag.compact() && transferTarget()==chest && takeHint().find(nameOf(hero))!=Str::npos,
+        "Take all targets the pack, even while a left row would move to the chest");
+    choose({Verb::Source,1});show("small-recipient");
+    check(bag.who()==friend1 && takeRecipient().find(nameOf(friend1))!=Str::npos &&
+        takeRecipient().find(num(spare(friend1)))!=Str::npos,"Recipient plate follows the party switch");
+    choose({Verb::Owner});show("small-pick");check(offer.capacity,"Tap the plate to pick a recipient");press(DIK_ESCAPE);
     world::target_stack[0]=friend1;world::dialog_target_is_party=1;
     beginView(Screen::Trade);show("party-exchange");
     check(!trading() && !multipleOwners() && std::none_of(ui.areas.begin(),ui.areas.end(),[](auto& a){
@@ -137,6 +145,10 @@ void matchedScreens(){
     }
     int slots[]={9,0,-5,-2,29,36,-7,0,14,-1};
     for(int n=0;n<10;++n)assign(hero,n,slots[n]);
+    beginView(Screen::Guide);guide.section(GuideView::BeltKeys);show("help-slots");
+    check(guide.entries.at(4).content==skillTitle(4) && guide.entries.at(4).skill==4 &&
+        guide.entries.at(3).content.empty() && guide.entries.at(2).icon>0 && guide.entries.at(11).skill==0 &&
+        guide.rows>=int(guide.entries.size()),"Show every slot with real skill names and inventory icons");
     beginView(Screen::Skills);show("abilities");
     current=nullptr;ui=Panel{};
 }

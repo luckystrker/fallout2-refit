@@ -11,12 +11,14 @@ Byte noticeColor(const Str& message){
     Str s=normalized(message);
     auto has=[&](const char* word){return s.find(word)!=Str::npos;};
     if(saveReceipt(s))return green;
+    if(has("НЕПОЛУЧАЕТСЯ") || has("НЕУДАЛОСЬ") || has("НЕУДАЕТСЯ") ||
+       has("YOUFAIL") || has("UNABLETOHEAL") || has("FAILED"))return sand;
     if(has("ОПЫТ") || has("УРОВЕНЬ") || has("EXPERIENCE") || has("LEVELUP") || has("NEWLEVEL"))return amber;
     if(has("ВОССТАНОВ") || has("ВЫЛЕЧ") || has("ИСЦЕЛ") || has("HEAL") || has("CURED"))return green;
     if(has("УРОН") || has("ПОВРЕЖД") || has("УБИТ") || has("ПОПАДАНИ") || (has("РАНЕН") && !has("ХРАНЕН")) ||
         has("HITPOINT") || has("DAMAGE") || has("KILLED"))return red;
     if(has("ЗАКЛИНИ") || has("ЗАЕЛО") || has("JAMMED"))return sand;
-    if(has("ЗАДАНИ") || has("НЕХВАТАЕТ") || has("НЕУДАЛОСЬ") || has("FAILED") || has("ЗАПЕРТ") || (has("LOCKED") && !has("UNLOCKED")) || has("QUEST") || has("NOTENOUGH"))return sand;
+    if(has("ЗАДАНИ") || has("НЕХВАТАЕТ") || has("ЗАПЕРТ") || (has("LOCKED") && !has("UNLOCKED")) || has("QUEST") || has("NOTENOUGH"))return sand;
     return soft;
 }
 // The game stores a line, not a message, in each slot. Join continuation rows

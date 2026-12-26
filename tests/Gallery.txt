@@ -49,11 +49,13 @@ save-name|Имя сохранения|Save name
 display|Настройки интерфейса|Interface settings
 save-settings|Настройки сохранений|Save settings
 controls|Клавиши|Key bindings
+help-slots|Что назначено в слоты|Quick slot assignments
 help-items|Справка по предметам|Item shortcuts
 help-text|Поиск и журнал|Search and log
 +|Компактный режим|Compact layout
 field-small-party|Бой в 800 × 480|Combat at 800 × 480
 small-inventory|Инвентарь|Inventory
+small-recipient|Получатель добычи|Loot recipient
 small-trade|Торговля|Barter
 small-talk|Диалог|Dialogue
 talk-tactics-small|Тактика|Tactics

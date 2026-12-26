@@ -63,8 +63,7 @@ struct Archives {
             auto& t=records[i];
             currentRow(row,i==selected,a==ui.over);
             c.text({row.x+4,row.y,26,row.h},t.movie>0?"[>]":"[#]",olive,1);
-            c.paragraph({row.x+35,row.y+1,row.w-39,row.h-1},t.title,i==selected?green:soft,0,fontHeight()+1);
-            ui.add(row,a,t.title);
+            tubeTitle(row,a,35,t.title,i==selected?green:soft);
         }
         rail({r.x+split-7,r.y+33,3,visible*step},start,visible,int(records.size()));
         pageDirections({r.x,r.bottom()-27,split-12,26},start,visible,int(records.size()));
@@ -78,7 +77,7 @@ struct Archives {
         } else {
             int h=fontHeight()+4, count=int(wrap(document,box.w-12).size()), lines=std::max(1,(box.h-80)/h);
             offset=limit(offset,0,count-lines);
-            ui.add({box.x,box.y+37,box.w,lines*h},{Verb::Scroll,0,1},tr("Прокрутить запись","Scroll record"));
+            ui.add({box.x,box.y+37,box.w,lines*h},{Verb::Scroll,0,1},count>lines?tr("Прокрутить запись","Scroll record"):"");
             c.paragraph({box.x,box.y+37,box.w-12,lines*h},document,soft,offset,h);
             rail({box.right()-5,box.y+37,3,lines*h},offset,lines,count,1);
             pageDirections({box.x,box.bottom()-27,box.w,26},offset,lines,count,1);

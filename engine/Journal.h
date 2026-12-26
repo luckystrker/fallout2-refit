@@ -106,7 +106,7 @@ struct Journal {
         auto title=q->title();int count=int(wrap(title,r.w-10).size());
         scroll=limit(scroll,0,count-lines);
         c.paragraph({r.x,top,r.w-10,lines*step},title,soft,scroll,step);
-        ui.add({r.x,top-3,r.w,lines*step+6},{Verb::Scroll,0,1},tr("Прокрутить описание    Shift + PgUp / PgDn","Scroll description    Shift + PgUp / PgDn"));
+        ui.add({r.x,top-3,r.w,lines*step+6},{Verb::Scroll,0,1},count>lines?tr("Прокрутить описание    Shift + PgUp / PgDn","Scroll description    Shift + PgUp / PgDn"):"");
         rail({r.right()-4,top,3,lines*step},scroll,lines,count,1);
         int y=bottom+8;
         c.text({r.x,y,r.w,21},tr("ХОД ЗАДАНИЯ","QUEST HISTORY"),green);
@@ -121,8 +121,8 @@ struct Journal {
             c.text({r.x,y+31+i*20,r.w,20},prefix+"    "+events[event],i?olive:soft);
         }
         int w=r.w>289?141:(r.w-4)/2;
-        tubeKey({r.x,r.bottom()-27,w,26},{Verb::Pin},q->favorite()?tr("В избранном","Favorite"):tr("Избранное","Favorites"),q->favorite(),tr("Сменить отметку   [F]","Toggle favorite   [F]"));
-        tubeKey({r.x+w+4,r.bottom()-27,r.w-w-4,26},{Verb::Show},q->unread()?tr("Прочитал","Mark read"):tr("Прочтено","Read"),false,tr("Убрать отметку нового задания","Clear the new quest marker"),q->unread());
+        tubeKey({r.x,r.bottom()-27,w,26},{Verb::Pin},q->favorite()?tr("В избранном","Favorited"):tr("В избранное","Favorite"),q->favorite(),q->favorite()?tr("Убрать из избранного   [F]","Remove from favorites   [F]"):tr("Добавить в избранное   [F]","Add to favorites   [F]"));
+        tubeKey({r.x+w+4,r.bottom()-27,r.w-w-4,26},{Verb::Show},q->unread()?tr("Прочитал","Mark read"):tr("Прочтено","Read"),false,q->unread()?tr("Убрать отметку нового задания   [Enter]","Mark quest as read   [Enter]"):"",q->unread());
     }
     void draw(Rect r) {
         auto& c=canvas();
@@ -179,7 +179,7 @@ struct Journal {
                 c.text({box.x+23,y+2,width,step},lines[0],tone);
                 c.text({box.x+23,y+step+2,width,step},lines.size()>2?ellipsis(lines[1]+"...",width):lines[1],tone);
             } else c.text({box.x+23,y,width,box.h},q.title(),tone);
-            ui.add(box,a,q.title());
+            ui.add(box,a,lines.size()>2?q.title():Str{});
         }
         rail({left.right()-4,left.y,3,page*lineH},start,page,int(list.size()));
         pageDirections({left.x,left.bottom()-27,left.w-8,26},start,page,int(list.size()));
