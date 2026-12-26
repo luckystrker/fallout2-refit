@@ -25,6 +25,13 @@ struct FieldWindows {
         if(hover==id){hover=Dock::None;over={};tip.clear();tooltip.destroy();}
         if(capture==id){capture=Dock::None;press={};moved=false;dragged.destroy();}
     }
+    void cancelPress(){
+        for(auto& p:windows)p.pressed={};
+        press={};capture=Dock::None;moved=false;changed=true;
+        dragged.destroy();
+        // Leave the button latch in place. Its release is ours even after
+        // the player changes character, equipment or overlay.
+    }
     void clear(){
         for(int i=1;i<docks;++i)hide(Dock(i));
         tooltip.destroy();dragged.destroy();left=right=moved=false;
@@ -113,7 +120,7 @@ struct FieldWindows {
 struct Gesture {
     Act a,b;
     bool right=false,ctrl=false,drag=false;
-    int owner=-1;
+    FieldOwner owner;
     DWORD when=0;
 };
 bool blockedByGame(){

@@ -11,9 +11,9 @@
 #include "CheckpointChecks.h"
 #include "MenuChecks.h"
 #include "SettingsChecks.h"
-#include "ShortcutChecks.h"
 #include "ArmsChecks.h"
 #include "DashChecks.h"
+#include "ShortcutChecks.h"
 #include "CrewChecks.h"
 #include "CameraChecks.h"
 #include "TurnChecks.h"
@@ -23,6 +23,7 @@
 #include "RecordChecks.h"
 #include "TargetChecks.h"
 #include "FlowChecks.h"
+#include "HandoffChecks.h"
 #include "StackChecks.h"
 #include "ViewportChecks.h"
 #include "LanguageChecks.h"
@@ -69,6 +70,7 @@ int main(int argc,char** argv) {
         scene::record();
         scene::onTarget();
         scene::flows();
+        scene::handoffs();
         scene::stacks();
         scene::distribution();
         scene::combatBags();

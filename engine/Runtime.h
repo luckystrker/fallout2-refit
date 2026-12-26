@@ -124,8 +124,13 @@ void mouse(unsigned button,bool down) {
         if (down || heldMouse[button])enqueue(down?1:2,button);
         heldMouse[button]=down;
     } else {
-        if(!down)heldMouse[button]=false;
+        if(!down && heldMouse[button] && !(button?deck.pane.right:deck.pane.left)){
+            // The owner (panel, turn or dashboard) closed while down. This
+            // release must not start pathfinding or reach an original window.
+            heldMouse[button]=false;deck.swallow=true;return;
+        }
         deck.mouse(button,down);
+        heldMouse[button]=down && (button?deck.pane.right:deck.pane.left);
     }
 }
 

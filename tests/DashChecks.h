@@ -124,7 +124,9 @@ void barActions(){
     check(deck.pane.exists(Dock::Ammo),"Ammo tray shown");
     int oldAmount=handItem(hero,1)->item.charges,other=roundsOf(hero,36);
     preview::flags=sfall::COMBAT|sfall::PCOMBAT;
-    hero->critter.movePoints=6;
+    hero->critter.movePoints=6;deck.update(true);
+    check(!deck.pane.exists(Dock::Ammo),"New combat closes an old ammo request");
+    tapAt(Dock::Bar,{Verb::Magazine,1});
     tapAt(Dock::Ammo,{Verb::Rounds,36,1});
     check(!deck.pane.exists(Dock::Ammo) && ap()==4 && handItem(hero,1)->item.ammoPid==36 &&
         oldAmount>0 && handItem(hero,1)->item.charges==other,"Explicit swap replaces magazine and spends one reload");

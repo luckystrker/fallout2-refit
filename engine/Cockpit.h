@@ -11,7 +11,8 @@ struct Cockpit {
     }
     CrewPanel crew;
     std::deque<Gesture> pending;
-    int original=-1,owner=-1;
+    int original=-1;
+    FieldOwner owner;
     fo::Window* saved=nullptr;
     bool live=false,off=false,hidden=false,busy=false,swallow=false;
     DWORD drawn=0;
@@ -30,8 +31,8 @@ struct Cockpit {
     }
     void leave(){
         trail.reset();objectsMenu.reset(pane);tactics.reset();camera.cancel();
-        foldButtons();crew.close(pane);pane.clear();restore();live=false;owner=-1;swallow=false;
-        pending.clear();field.ammoMenu=field.targetSlot=-1;
+        foldButtons();crew.close(pane);pane.clear();restore();live=false;owner={};swallow=false;
+        pending.clear();field.queue.clear();field.ammoMenu=field.targetSlot=-1;
     }
     void reset(){leave();off=hidden=false;board=Dashboard{};crew=CrewPanel{};inventoryMember=-1;feed={};}
     // A player who opens a second small menu expects to reach every row of
@@ -55,19 +56,19 @@ struct Cockpit {
         pane.changed=true;return true;
     }
     bool press(unsigned scan){
-        if(!worldInputAllowed())return false;
+        if(!worldInputAllowed() || blockedByGame())return false;
         if(scan==DIK_F8 && !ctrl() && !alt() && !shift()){
             off=!off;
             if(off)leave();
             return true;
         }
-        if(off)return false;
+        if(off || !live || !owner.matches())return false;
         if(scan==DIK_ESCAPE)trail.abort();
         if(scan==DIK_ESCAPE && closePopup())return true;
         return field.press(scan);
     }
     bool useMouse(){
-        return live && !hidden && worldInputAllowed() && !blockedByGame();
+        return live && !hidden && worldInputAllowed() && !blockedByGame() && owner.matches();
     }
     bool captured()const{return swallow || pane.left || pane.right;}
     void mouse(unsigned button,bool down){
@@ -81,7 +82,10 @@ struct Cockpit {
             }
             return;
         }
-        if(!useMouse())return;
+        if(!useMouse()){
+            if(!down && pane.capture!=Dock::None)pane.cancelPress();
+            return;
+        }
         long x=0,y=0;game::mouse_get_position(&x,&y);auto hit=pane.point(x,y);
         if(down){
             trail.abort();
@@ -111,7 +115,7 @@ struct Cockpit {
             if(pane.left || pane.right)return;
             if(pending.size()<8 && pane.press.v!=Verb::None &&
                (pane.moved || (pane.press==hit.action && hit.enabled)))
-                pending.push_back({pane.press,hit.action,bool(button),ctrl(),pane.moved,int(player()->id),nowMs()});
+                pending.push_back({pane.press,hit.action,bool(button),ctrl(),pane.moved,owner,nowMs()});
             pane[pane.capture].pressed={};
             pane.moved=false;pane.press={};pane.capture=Dock::None;
             pane.dragged.destroy();pane.changed=true;
@@ -216,21 +220,23 @@ struct Cockpit {
     }
     long input(long native){
         if(!enabled || off || busy)return native;
-        if(!worldInputAllowed() || blockedByGame()){pending.clear();field.queue.clear();return native;}
+        if(!live || !worldInputAllowed() || blockedByGame() || !owner.matches()){
+            pending.clear();field.queue.clear();return native;
+        }
         busy=true;
         if(!objectsMenu.open() && pending.empty() && field.queue.empty())trail.tick(crew.pauseUntil);
         int event=-1;
         if(field.pendingRefill && !inFight() && canAct()){field.pendingRefill=false;refillTeam();}
         while(!pending.empty()){
             auto g=pending.front();pending.pop_front();
-            if(g.owner!=player()->id || nowMs()-g.when>450)continue;
+            if(!g.owner.matches() || nowMs()-g.when>450)continue;
             pane.changed=true;
             event=run(g);
             break;
         }
         if(event<0 && !field.queue.empty() && worldInputAllowed()){
             auto request=field.queue.front();field.queue.pop_front();
-            if(nowMs()-request.at<450){event=command(request.id);pane.changed=true;}
+            if(request.owner.matches() && nowMs()-request.at<450){event=command(request.id);pane.changed=true;}
         }
         busy=false;
         return event>0?event:native;
@@ -275,8 +281,13 @@ struct Cockpit {
             if(live || original!=-1)leave();
             return;
         }
-        if(!live || owner!=player()->id){
-            makeRoom();live=true;owner=player()->id;
+        if(!live || !owner.matches()){
+            if(live){
+                pending.clear();field.queue.clear();pane.cancelPress();
+                camera.held=camera.released=false;camera.dx=camera.dy=0;
+                quickMap.held=false;inventoryMember=-1;
+            }
+            makeRoom();live=true;owner=FieldOwner::now();
             pane.changed=true;field.targetSlot=field.ammoMenu=-1;
             pane.hide(Dock::Ammo);
         }

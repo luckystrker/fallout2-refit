@@ -39,8 +39,26 @@ bool screenCommand(Event e){
     // Do not let an old native letter close an unrelated remapped screen.
     return e.code==commands[active].original && !modifier(e.code) && !e.ctrl && !e.alt;
 }
+// A physical press may predate a party-control switch. Capture the actor
+// when accepting the press and check it again at release and dispatch.
+struct FieldOwner {
+    Obj* actor=nullptr;
+    Obj* turn=nullptr;
+    int id=-1;
+    DWORD phase=0;
+    static DWORD mode(){return sfall::GetLoopFlags()&(sfall::COMBAT|sfall::PCOMBAT);}
+    static FieldOwner now(){
+        auto phase=mode();
+        return {player(),(phase&sfall::COMBAT)?world::combat_turn_obj:nullptr,
+            player()?int(player()->id):-1,phase};
+    }
+    bool matches()const{
+        if(!actor || actor!=player() || phase!=mode())return false;
+        return id==int(player()->id) && (!(phase&sfall::COMBAT) || turn==world::combat_turn_obj);
+    }
+};
 struct FieldControls {
-    struct Pending {Command id;DWORD at;};
+    struct Pending {Command id;DWORD at;FieldOwner owner;};
     std::deque<Pending> queue;
     bool pendingRefill=false;
     int ammoMenu=-1,targetSlot=-1;
@@ -62,7 +80,7 @@ struct FieldControls {
     }
     bool queueCommand(Command id){
         if(queue.size()>=6)return false;
-        queue.push_back({id,nowMs()});return true;
+        queue.push_back({id,nowMs(),FieldOwner::now()});return true;
     }
     bool press(int scan){
         if(!worldInputAllowed() || (scan==DIK_F4 && alt()))return false;

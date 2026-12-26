@@ -18,7 +18,7 @@ void hotkeys(){
     }
     preview::dump("emblems",icons.px,icons.w,icons.h);
     settings.defaults();settings.apply();
-    enabled=true;preview::flags=0;ui=Panel{};
+    enterField();
     check(worldInputAllowed(),"Field commands available");
     check(key(DIK_K,true) && key(DIK_K,false) && fieldInput(-1)=='s',"Modern skills key");
     check(key(DIK_S,true) && key(DIK_S,false) && fieldInput(-1)==-1,"S reserved for camera");
@@ -95,6 +95,6 @@ void hotkeys(){
         !key(DIK_LCONTROL,false) && fieldInput(-1)==16,"Original pause command");
     for(int n=1;n<CommandCount;++n)if(commands[n].original)
         check(engineEvent(commands[n].original)>0,"Native command translation "+num(n));
-    enabled=false;settings.apply();field.reset();
+    leaveField();settings.apply();field.reset();
 }
 }
