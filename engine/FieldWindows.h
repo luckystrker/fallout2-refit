@@ -114,7 +114,7 @@ struct Gesture {
 bool blockedByGame(){
     for(int i=int(world::num_windows)-1;i>0 && i<50;--i){
         auto* w=world::window[i];
-        if(!w || (w->flags&fo::WinFlags::Hidden) || w->wID==world::main_window || w->wID==world::interfaceWindow)continue;
+        if(!w || (w->flags&fo::WinFlags::Hidden) || w->wID==world::getInt(FO_VAR_display_win) || w->wID==world::interfaceWindow)continue;
         if(w->flags&fo::WinFlags::Exclusive)return true;
     }
     return false;

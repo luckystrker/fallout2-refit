@@ -41,7 +41,13 @@ Edit-RefitSource main.cpp @(
     @('#include "Modules\Worldmap.h"', '#include "Modules\Worldmap.h"' + $nl + '#include "Bridge.h"'),
     @('manager.initAll();', 'manager.initAll();' + $nl + '    refit::install();')
 )
+Edit-RefitSource 'Game/GUI/render.cpp' @(
+    @('#include "render.h"', '#include "render.h"' + $nl + '#include "../../Bridge.h"'),
+    @('auto drawFunc = (win->flags', 'long originalPitch = widthFrom;' + $nl + '    surface = refit::fieldPixels(win->wID, surface, widthFrom, rect.left, rect.top, width, height);' + $nl + '    auto drawFunc = (win->flags'),
+    @('if (!win->randY) return;', 'if (!win->randY) return;' + $nl + '    widthFrom = originalPitch;')
+)
 Edit-RefitSource InputFuncs.cpp @(
+    @('if (middleMouseKey && MouseState.rgbButtons[2]) {', 'if (!refit::fieldMotion(MouseState.lX, MouseState.lY, (MouseState.rgbButtons[2] & 0x80) != 0) && middleMouseKey && MouseState.rgbButtons[2]) {'),
     @('#include "Modules\HookScripts\Common.h"', '#include "Modules\HookScripts\Common.h"' + $nl + '#include "Bridge.h"'),
     @('if (useScrollWheel) {', 'if (MouseState.lZ && refit::wheel(MouseState.lZ)) MouseState.lZ = 0;' + $nl + '        if (useScrollWheel) {'),
     @('std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));','if (refit::captureMouse()) MouseState.rgbButtons[0] = MouseState.rgbButtons[1] = 0;' + $nl + '        std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));'),

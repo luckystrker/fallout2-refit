@@ -13,6 +13,7 @@
 #include "ArmsChecks.h"
 #include "DashChecks.h"
 #include "CrewChecks.h"
+#include "CameraChecks.h"
 
 int main(int argc,char** argv) {
     try {
@@ -45,6 +46,7 @@ int main(int argc,char** argv) {
         scene::dashboards();
         scene::barActions();
         scene::squad();
+        scene::optics();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {

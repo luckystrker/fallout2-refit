@@ -24,6 +24,7 @@ struct Cockpit {
         original=-1;saved=nullptr;
     }
     void leave(){
+        camera.cancel();
         crew.close(pane);pane.clear();restore();live=false;owner=-1;swallow=false;
         pending.clear();field.ammoMenu=field.targetSlot=-1;
     }
@@ -80,6 +81,7 @@ struct Cockpit {
         }
     }
     bool wheel(int delta){
+        if(hidden && live)return camera.wheel(delta);
         if(!useMouse())return false;
         pane.updatePoint();
         int dir=delta>0?-1:1;
@@ -87,7 +89,7 @@ struct Cockpit {
         else if(pane.hover==Dock::Ammo)board.offset+=dir;
         else if(pane.hover==Dock::Log || pane.over.v==Verb::History || pane.over.v==Verb::Bottom || pane.over.v==Verb::LogSize)
             board.monitor.scroll(dir);
-        else return pane.hover!=Dock::None;
+        else return pane.hover!=Dock::None || camera.wheel(delta);
         pane.changed=true;return true;
     }
     long run(Gesture g){
@@ -145,6 +147,7 @@ struct Cockpit {
             else pane.changed=true;
             return -1;
         }
+        if(id==Center && lens.live){camera.focus(player(),true);return -1;}
         if(id==ChangeMode && canAct()){game::intface_toggle_item_state();return -1;}
         return field.execute(id);
     }
@@ -203,8 +206,10 @@ struct Cockpit {
             pane.changed=true;field.targetSlot=field.ammoMenu=-1;
             pane.hide(Dock::Ammo);
         }
-        if(hidden){hideOriginal();return;}
         pane.updatePoint();
+        camera.begin(pane,hidden?screenH():screenH()-156*fieldZoom()/1000);
+        lens.refresh();
+        if(hidden){hideOriginal();return;}
         if(!pane.changed && !logbook.changed && nowMs()-drawn<88){pane.hint();pane.showDrag();return;}
         Font f;
         if(!paintBar()){leave();return;}

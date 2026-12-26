@@ -54,6 +54,7 @@ void enterField(){
     world::scr_size.offx=1279;world::scr_size.offy=719;
     world::num_windows=1;game::allowWindows=true;
     world::main_window=game::win_add(0,0,1280,720,0,0);
+    world::setInt(FO_VAR_display_win)=world::main_window;
     world::interfaceWindow=game::win_add(320,621,640,99,0,0);
     deck.update(true);
     check(deck.pane.exists(Dock::Bar),"Show field bar");
@@ -63,6 +64,7 @@ void leaveField(){
     deck.leave();
     check(world::num_windows==3 && !(lookup(world::interfaceWindow)->flags&fo::WinFlags::Hidden),"Close every field surface and restore native controls");
     game::win_delete(world::interfaceWindow);game::win_delete(world::main_window);
+    world::setInt(FO_VAR_display_win)=-1;
     world::main_window=world::interfaceWindow=0;game::allowWindows=false;enabled=false;
 }
 void aimAt(Dock dock,Act act){

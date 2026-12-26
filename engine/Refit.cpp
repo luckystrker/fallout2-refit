@@ -4,6 +4,9 @@
 #include <memory>
 #include "Bridge.h"
 #include "FalloutEngine/Fallout2.h"
+#ifndef REFIT_PREVIEW
+#include "SafeWrite.h"
+#endif
 #include "Modules/LoadGameHook.h"
 #include "Modules/ScriptExtender.h"
 #include "InputFuncs.h"
@@ -69,5 +72,7 @@
 #include "FieldWindows.h"
 #include "Companions.h"
 #include "Crew.h"
+#include "Optics.h"
+#include "Camera.h"
 #include "Cockpit.h"
 #include "Runtime.h"

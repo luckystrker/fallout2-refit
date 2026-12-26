@@ -3,6 +3,8 @@
 
 namespace refit {
 void install();
+bool fieldMotion(long dx,long dy,bool middle);
+unsigned char* fieldPixels(long id,unsigned char* surface,long& pitch,long x,long y,long w,long h);
 void worldInput();
 long __stdcall fieldInput(long native);
 long __stdcall skillResult(long original);

@@ -176,3 +176,4 @@ DWORD GetLoopFlags(){return preview::flags;}
 #include "SaveMock.h"
 #include "ArmsMock.h"
 #include "CrewMock.h"
+#include "CameraMock.h"

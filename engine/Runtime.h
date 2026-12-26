@@ -314,6 +314,7 @@ void install() {
     if (!enabled) return;
     diagnostics=GetPrivateProfileIntA("Diagnostics","ScreenLog",0,".\\Refit.ini")!=0;
     trace("Refit / native init");
+    installFieldCamera();
     sfall::LoadGameHook::OnAfterGameInit() += fitGameWindow;
     sfall::LoadGameHook::OnAfterGameInit() += [](){settings.read();settings.apply();};
     sfall::LoadGameHook::OnGameModeChange() += changeMode;

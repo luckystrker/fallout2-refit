@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace scene {
+using namespace refit;
+void optics(){
+    enterField();
+    check(lens.live && lens.windowId==sceneId(),"Bind to the actual world window");
+    int originalWidth=deck.pane.box(Dock::Bar).w;
+    auto* win=lookup(sceneId());
+    for(int y=0;y<win->height;++y)for(int x=0;x<win->width;++x)
+        win->surface[y*win->width+x]=Byte(1+(x*7+y*3)%254);
+    for(int z=100;z<=200;z+=25){
+        check(lens.attach(z),"Attach zoom level");
+        auto t=lens.transform;
+        bool exact=true;
+        for(int x=0;x<1280;++x){
+            int source=t.fromX(x);
+            if(source<0 || source>=1280 || t.toX(source)>x || t.toX(source+1)<=x)exact=false;
+        }
+        for(int y=0;y<720;++y){
+            int source=t.fromY(y);
+            if(source<0 || source>=720 || t.toY(source)>y || t.toY(source+1)<=y)exact=false;
+        }
+        check(exact,"Every visible position samples the same map pixel as hit-testing");
+        int tile=20295;
+        auto point=mapCell(tile);
+        check(cursorTile(point.x,point.y)==tile,"Same world cell under cursor");
+        long pitch=win->width;int startX=525,startY=280;
+        Byte* source=win->surface+startY*pitch+startX;
+        auto* buffer=fieldPixels(sceneId(),source,pitch,startX,startY,405,133);
+        for(int j=0;j<133;j+=12)for(int i=0;i<405;i+=27)
+            exact&=buffer[j*pitch+i]==win->surface[t.fromY(startY+j)*win->width+t.fromX(startX+i)];
+        check(exact,"Partial map refresh through original canvas with zoom");
+        long other=win->width;
+        check(fieldPixels(world::interfaceWindow,source,other,startX,startY,4,4)==source && other==win->width,"Separate UI pitch");
+    }
+    Byte source[]={1,2,3,254,4,5,6,254};
+    long w=3,h=2,pitch=4,hx=1,hy=1;
+    Byte* result=pointerBitmap.size(source,w,h,pitch,hx,hy,200);
+    check(w==6 && h==4 && pitch==6 && hx==2 && hy==2 && result[0]==1 && result[23]==6,"Scale cursor with matching hotspot");
+    preview::mx=510;preview::my=374;camera.level=1;deck.update(true);
+    check(wheel(120),"Wheel over map changes world size");
+    deck.update(true);
+    check(lens.transform.zoom==125 && deck.pane.box(Dock::Bar).w==originalWidth,"One step, stable HUD");
+    preview::scrolledX=preview::scrolledY=0;camera.scrolled=0;
+    check(key(DIK_W,true),"WASD press captured");deck.update(true);key(DIK_W,false);
+    check(preview::scrolledY==-1 && preview::scrolledX==0,"WASD direction");
+    camera.scrolled=0;fieldMotion(90,0,true);deck.update(true);fieldMotion(0,0,false);
+    check(preview::scrolledX<0 && field.queue.empty(),"Drag middle to pan");
+    fieldMotion(0,0,true);fieldMotion(0,0,false);
+    check(fieldInput(-1)=='b',"Short middle click switches weapon");
+    preview::focused=-1;
+    check(!camera.focus(hero) && preview::focused==-1,"Leave a visible actor alone");
+    camera.manual=0;friend1->tile=202;
+    check(camera.focus(friend1) && preview::focused==202,"Follow offscreen actor");
+    friend1->tile=20101;camera.level=0;preview::focused=-1;
+    leaveField();check(!lens.live,"Unbind zoom on mode change");
+}
+}
