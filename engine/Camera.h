@@ -43,7 +43,7 @@ struct FieldCamera {
         }
         return true;
     }
-    void cancel(){
+    void cancel(bool keepView=false){
         resetPan();lastTile=lastTurn=-1;
         if(lens.live){
             parked=lens.transform;
@@ -51,7 +51,7 @@ struct FieldCamera {
             parkedFloor=floorNo();
         }
         zooming=false;
-        lens.release();
+        lens.release(keepView);
     }
     bool wheel(int delta){
         if(!coordinateMapping || !lens.live || !worldInputAllowed())return false;

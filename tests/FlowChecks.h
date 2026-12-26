@@ -78,12 +78,31 @@ void flows(){
     check(deck.live && !deck.hidden && deck.pane.exists(Dock::Bar) && hiddenWindow(world::interfaceWindow),
           "The next H restores the new dashboard once");
     int beforeSave=deck.pane[Dock::Bar].surface.id;
+    settings.value[WorldScale]=5;
+    frame();
+    check(lens.live && lens.transform.zoom==200 && lens.pan(67,39),"Pan a magnified map before confirmation");
+    auto parkedView=lens.transform;
+    Point local{320,160};
+    auto source=parkedView.world(local);
+    auto* mapWindow=lookup(sceneId());
+    auto* pixel=mapWindow->surface+local.y*mapWindow->width+local.x;
+    auto* enlarged=mapWindow->surface+source.y*mapWindow->width+source.x;
+    *pixel=18;*enlarged=87;
+    lens.marks.px[local.y*lens.marks.w+local.x]=44;lens.painted=true;
     int nativeConfirm=sourceWindow();
     frame();frame();
     check(deck.frozen && !deck.live && hiddenWindow(world::interfaceWindow) &&
           deck.pane[Dock::Bar].surface.id==beforeSave && deck.pane[Dock::Bar].areas.empty() && !deck.captured(),
           "The native prompt retains the panel without accepting field input");
+    long pitch=mapWindow->width;
+    auto* visible=fieldPixels(sceneId(),pixel,pitch,local.x,local.y,1,1);
+    check(lens.passive && !lens.live && !mapZoomActive() && !camera.wheel(-1) &&
+          mapMouse(local.x,local.y).x==local.x && *visible==87 && pitch==1,
+          "Native prompts retain the zoomed map without field input or overlays");
     game::win_delete(nativeConfirm);frame();
+    check(lens.live && !lens.passive && lens.transform.zoom==200 && lens.transform.cropX==parkedView.cropX &&
+          lens.transform.cropY==parkedView.cropY && mapMouse(local.x,local.y).x==source.x,
+          "Cancelling restores exactly the same crop and cursor mapping");
     check(!deck.frozen && deck.live && !deck.pane[Dock::Bar].areas.empty() &&
           deck.pane[Dock::Bar].surface.id==beforeSave,"Restore live input after cancel");
     preview::flags=sfall::COMBAT|sfall::PCOMBAT;
@@ -113,6 +132,8 @@ void flows(){
         deck.pane[Dock::Bar].surface.id==beforeSave && !deck.pane[Dock::Bar].areas.empty(),
         "Reactivate the same field strip once after a quick save");
     pollMode(sfall::SAVEGAME);pollMode(sfall::LOADGAME);
+    check(!lens.passive && !lens.live && lens.windowId==-1,"Loading never borrows the previous zoom or map");
+    settings.value[WorldScale]=0;
     check(!deck.frozen && !deck.pane.exists(Dock::Bar) && !hiddenWindow(world::interfaceWindow),
         "A load fully releases the previous field");
     pollMode(0);

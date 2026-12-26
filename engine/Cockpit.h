@@ -34,7 +34,7 @@ struct Cockpit {
         // strip as a passive backdrop. With H, keep both dashboards hidden.
         frozen=snapshot && (live || frozen) && !off && original>0 && (hidden || pane.exists(Dock::Bar));
         if(live && !off)backdrop.remember(pane,hidden);
-        trail.reset();objectsMenu.reset(pane);tactics.reset(frozen);camera.cancel();
+        trail.reset();objectsMenu.reset(pane);tactics.reset(frozen);camera.cancel(frozen);
         foldButtons();crew.close(pane);pane.clear(frozen && !hidden);
         if(!frozen)restore();
         live=false;owner={};swallow=false;

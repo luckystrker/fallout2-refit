@@ -40,7 +40,7 @@ struct WorldPaint {
     Canvas marks;
     std::vector<Byte> scratch;
     std::vector<int> sourceColumns;
-    bool live=false,painted=false,dirty=false;
+    bool live=false,passive=false,painted=false,dirty=false;
     int windowId=-1;
     void clear(){
         if(painted){
@@ -54,10 +54,17 @@ struct WorldPaint {
             game::win_draw(windowId);
         }
     }
-    void release(){
-        if(!live)return;
-        bool repaint=painted || dirty || transform.zoom!=100;
+    void release(bool keepView=false){
+        if(!live && !passive)return;
+        // Native confirmations can expose the map as often as they redraw
+        // the cursor. Keep projecting it, without gestures or tactical ink.
+        passive=keepView && transform.zoom!=100 && windowId>0 && windowId==sceneId() && lookup(windowId);
+        bool repaint=painted || dirty || (!passive && transform.zoom!=100);
         live=dirty=painted=false;
+        if(passive){
+            if(repaint)game::win_draw(windowId);
+            return;
+        }
         marks=Canvas{};transform=Projection{};
         int id=windowId;windowId=-1;
         if(repaint && id>0 && id==sceneId() && lookup(id))game::win_draw(id);
@@ -85,7 +92,7 @@ struct WorldPaint {
         if(live && windowId==w->wID && transform.zoom==zoom && marks.w==screenW() &&
             marks.h==screenH() && transform.bounds.w==w->width && transform.bounds.h==w->height &&
             w->wRect.left==transform.bounds.x && w->wRect.top==transform.bounds.y)return true;
-        windowId=w->wID;live=dirty=true;
+        windowId=w->wID;passive=false;live=dirty=true;
         transform.set({w->wRect.left,w->wRect.top,w->width,w->height},zoom);
         marks.reset(screenW(),screenH(),0);painted=false;
         columns();
@@ -94,10 +101,12 @@ struct WorldPaint {
     // Only the requested GNW rectangle is composed, including when the engine
     // asks for the background beneath the cursor or repaints exposed windows.
     Byte* compose(int id,Byte* surface,int& pitch,int x,int y,int w,int h){
-        if(!live || id!=windowId || !surface || (!painted && transform.zoom==100))return surface;
+        if(id!=windowId || !surface || (!live && !(passive && id==sceneId())) ||
+            (!painted && transform.zoom==100))return surface;
         const auto& region=transform.bounds;
         auto* win=lookup(id);
         if(!win || !win->surface || win->width!=region.w || win->height!=region.h ||
+            win->wRect.left!=region.x || win->wRect.top!=region.y ||
             w<=0 || h<=0 || x<region.x || y<region.y || x+w>region.right() || y+h>region.bottom() ||
             x<0 || y<0 || x+w>marks.w || y+h>marks.h)return surface;
         if(scratch.size()<size_t(w)*h)scratch.resize(size_t(w)*h);
