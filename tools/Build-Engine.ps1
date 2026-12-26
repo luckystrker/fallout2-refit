@@ -47,6 +47,34 @@ Edit-RefitSource InputFuncs.cpp @(
     @('std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));','if (refit::captureMouse()) MouseState.rgbButtons[0] = MouseState.rgbButtons[1] = 0;' + $nl + '        std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));'),
     @('HookCommon::KeyPressHook(&dxKey,', 'if (refit::key(dxKey,state != 0)) { buf[i].dwOfs = 102; continue; }' + $nl + '                HookCommon::KeyPressHook(&dxKey,')
 )
+# The sfall hooks still validate saving in combat, persist script state and
+# restore addons on load. Refit only chooses the folder, mode and description.
+$saveNow=@"
+long RefitSaveNow() {
+    long result=0;
+    __asm {
+        mov eax, 2;
+        call SaveGame_hook;
+        mov result, eax;
+    }
+    return result;
+}
+"@
+Edit-RefitSource Modules/LoadGameHook.cpp @(
+    @('#include "LoadGameHook.h"','#include "LoadGameHook.h"' + $nl + '#include "../Bridge.h"'),
+    @('call fo::funcoffs::SaveGame_;','push eax;' + $nl + '        call refit::vaultSave;'),
+    @('call fo::funcoffs::LoadGame_;','push eax;' + $nl + '        call refit::vaultLoad;'),
+    @('call SaveGame2;','call SaveGame2;' + $nl + '        call refit::saveComplete;'),
+    @('errorSave:', 'errorSave:' + $nl + '    refit::saveFailure();'),
+    @('static bool LoadGame_Before() {',$saveNow+$nl+'static bool LoadGame_Before() {'),
+    @('call fo::funcoffs::wmInterfaceInit_;','pushad;' + $nl + '        call refit::beforeTravel;' + $nl + '        popad;' + $nl + '        call fo::funcoffs::wmInterfaceInit_;')
+)
+Edit-RefitSource Modules/ExtraSaveSlots.cpp @(
+    @('#include "ExtraSaveSlots.h"','#include "ExtraSaveSlots.h"' + $nl + '#include "../Bridge.h"'),
+    @('if (quickSavePageCount > 0) {','if (refit::nativeSlots()) quickSavePageCount = 1;' + $nl + '    if (quickSavePageCount > 0) {'),
+    @('CreateSaveComment(saveData[currSlot].comment, dontCheckSlot != 0);',
+      'if (!refit::customTitle(saveData[currSlot].comment)) CreateSaveComment(saveData[currSlot].comment, dontCheckSlot != 0);')
+)
 # Only the outer map loop should handle a town entry. The town selector and
 # encounter dialogs call get_input recursively and must receive normal input.
 Edit-RefitSource Modules/Worldmap.cpp @(

@@ -5,6 +5,8 @@
 #include "MapChecks.h"
 #include "SavedTown.h"
 #include "WorldChecks.h"
+#include "SaveChecks.h"
+#include "CheckpointChecks.h"
 
 int main(int argc,char** argv) {
     try {
@@ -18,6 +20,8 @@ int main(int argc,char** argv) {
         scene::location();
         scene::savedTown();
         scene::worldMap();
+        scene::records();
+        scene::checkpoints();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {

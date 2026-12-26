@@ -4,6 +4,13 @@
 namespace refit {
 void install();
 void worldInput();
+long __stdcall vaultSave(long mode);
+long __stdcall vaultLoad(long mode);
+void beforeTravel();
+void saveComplete();
+void saveFailure();
+bool customTitle(char* text);
+bool nativeSlots();
 bool pricingForHero();
 bool captureMouse();
 bool wheel(int delta);
@@ -11,6 +18,7 @@ bool key(unsigned scanCode, bool down);
 }
 
 namespace sfall {
+long RefitSaveNow();
 void RefitPrice(long& pc, long& npc);
 bool RefitQuestFailed(long globalVarNum,long value);
 }

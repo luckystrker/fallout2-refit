@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace refit {
+extern bool enabled,bypass,inFrame;
+void startScreen(Screen kind);
+void detach(bool restore);
+void paint();
+struct SavePolicy {
+    bool onArrival=true,onCombat=true,onTravel=true,timer=true;
+    int interval=15,autoLimit=10,quickLimit=5;
+};
+SavePolicy savePolicy;
+enum Reason { NoReason, EnterLocation, EndCombat, BeforeTravel, Interval };
+struct Schedule {
+    DWORD play=0,elapsed=0,sinceSave=0,last=0,requested=0,defer=0;
+    Reason pending=NoReason;
+    int previousMap=-1;
+    bool running=false;
+    void reset(int seconds,DWORD now){
+        *this=Schedule{};running=true;last=now;
+        play=std::min(4000000,std::max(0,seconds))*1000u;
+    }
+    void update(DWORD now,bool playing) {
+        if(!running)return;
+        auto delta=now-last;last=now;
+        // No accumulation from a suspended or background game process.
+        if(!playing || delta>2500)return;
+        play=std::min<DWORD>(4200000000u,play+delta);
+        elapsed+=delta;sinceSave+=delta;
+        if(!pending && savePolicy.timer && elapsed>=DWORD(savePolicy.interval)*60000u)request(Interval,now);
+    }
+    bool allowed(Reason why)const {
+        return why==EnterLocation?savePolicy.onArrival:why==EndCombat?savePolicy.onCombat:
+            why==BeforeTravel?savePolicy.onTravel:why==Interval?savePolicy.timer:false;
+    }
+    void request(Reason why,DWORD now){
+        if(!running || !allowed(why))return;
+        // Nearby triggers refer to the same stable checkpoint.
+        if(sinceSave<45000 && why!=Interval)return;
+        if(pending && why==Interval)return;
+        pending=why;requested=now;
+        defer=why==EnterLocation?2200:why==EndCombat?1100:0;
+    }
+    void visited(int map,DWORD now){
+        if(previousMap!=-1 && map!=previousMap)request(EnterLocation,now);
+        previousMap=map;
+    }
+    bool ready(DWORD now,bool safe){
+        if(pending && (!allowed(pending) || (pending!=Interval && now-requested>90000)))pending=NoReason;
+        return pending && safe && now-requested>=defer;
+    }
+    void written(){pending=NoReason;elapsed=sinceSave=0;}
+};
+bool nativeSlots(){return GetPrivateProfileIntA("Profile","Native",0,".\\Refit.ini")==1;}
+struct SaveSession {
+    Schedule time;
+    int run=0,loaded=0,resumeSlot=0,writing=0,kind=0,token=0;
+    bool automatic=false,error=false,activeWrite=false,manualPick=false;
+    DWORD noticeAt=0;
+    Str title,notice;
+    void notify(Str text,bool ok){
+        notice=text;noticeAt=nowMs();
+        logbook.add(text,ok?green:red);
+        if(diagnostics)trace("archive "+text);
+    }
+    static int unique(){
+        static unsigned sequence=0;
+        FILETIME f;GetSystemTimeAsFileTime(&f);
+        return 1+int((f.dwLowDateTime^(f.dwHighDateTime*31u)^(++sequence*9871u)^nowMs())%2147483646u);
+    }
+    void begin(int number){
+        loaded=number;
+        if(catalogue.root.empty())catalogue.read();
+        auto* s=catalogue.get(number);
+        int saved=sfall::GetGlobalVar("RftRun03");
+        bool restored=s && s->kind!=Legacy && s->run==saved && saved>0;
+        run=restored?saved:unique();
+        if(!restored)while(catalogue.latest(run))run=unique();
+        sfall::SetGlobalVar("RftRun03",run);
+        time.reset(restored?sfall::GetGlobalVar("RftPlay3"):0,nowMs());
+        time.previousMap=mapNo();notice.clear();
+        catalogue.remember(run,restored?0:number);
+    }
+    void reset(){
+        time=Schedule{};loaded=run=resumeSlot=0;notice.clear();
+    }
+    bool canAuto(bool travel=false)const {
+        if(!enabled || !run || !time.running || activeWrite || !sfall::IsGameLoaded() ||
+           ui.kind!=Screen::None || world::game_user_wants_to_quit || world::loadingGame ||
+           world::combat_end_due_to_load || world::anim_in_anim_stop || sfall::GetLoopFlags() ||
+           !inLocation() || inFight() || player()->critter.health<=0 ||
+           (player()->critter.damageFlags&0x83) || !game::wmMapIdxIsSaveable(mapNo()))return false;
+#ifndef REFIT_PREVIEW
+        if(sfall::LoadGameHook::IsMapLoading())return false;
+#endif
+        return travel || (!game::anim_busy(player()) && !game::game_ui_is_disabled() && !game::map_bk_processes_are_disabled());
+    }
+    void checkpoint(DWORD now,bool travel=false){
+        if(!time.pending || !time.ready(now,canAuto(travel)))return;
+        automatic=true;
+        time.pending=NoReason;
+        auto result=sfall::RefitSaveNow();
+        automatic=false;
+        if(result!=1){
+            time.elapsed=0;
+            if(!noticeAt || nowMs()-noticeAt>1000)notify("Не удалось сохранить игру",false);
+        }
+    }
+    void tick(DWORD now){
+        if(!time.running || automatic || activeWrite)return;
+        auto m=sfall::GetLoopFlags();
+        time.update(now,(m&(sfall::SAVEGAME|sfall::LOADGAME|sfall::ESCMENU|sfall::OPTIONS|sfall::PAUSEWIN))==0);
+        if(!m && inLocation() && mapNo()>=0)time.visited(mapNo(),now);
+        if(time.pending && time.pending!=BeforeTravel)checkpoint(now);
+    }
+};
+SaveSession session;
+void beforeTravel(){
+    if(!enabled || !session.canAuto(true))return;
+    auto now=nowMs();
+    session.time.request(BeforeTravel,now);
+    if(session.time.pending==BeforeTravel)session.checkpoint(now,true);
+}
+bool customTitle(char* text){
+    if(!enabled || !session.activeWrite || !session.writing)return false;
+    std::memset(text,0,30);std::memcpy(text,session.title.c_str(),std::min<size_t>(session.title.size(),29));
+    return true;
+}
+void saveFailure(){if(session.activeWrite)session.error=true;}
+void saveComplete(){
+    if(!session.activeWrite)return;
+    auto& a=session;
+    a.activeWrite=false;
+    if(!a.error && catalogue.completed(a.writing,a.run,a.kind,a.token)){
+        catalogue.remember(a.run);
+        a.time.written();
+        a.notify(a.kind==Automatic?"Автосохранение":a.kind==Quick?"Быстрое сохранение":"Игра сохранена",true);
+    }else a.notify("Не удалось проверить запись. Ячейка защищена.",false);
+    a.writing=0;
+}
+} // namespace refit

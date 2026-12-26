@@ -12,8 +12,8 @@ $slots = @(Get-ChildItem -LiteralPath $root -Directory | Where-Object Name -Matc
     ForEach-Object { Get-Item -LiteralPath "$($_.FullName)/SAVE.DAT" -ErrorAction SilentlyContinue } |
     Sort-Object LastWriteTimeUtc -Descending)
 function Export-SlotPreview([byte[]]$Data,[int]$Number) {
-    # SAVE.DAT starts with a 131-byte header and a 160x100 indexed thumbnail.
-    if ($Data.Length -lt 16131 -or !$palette) { return 0 }
+    # SAVE.DAT starts with a 131-byte header and a 224x133 indexed thumbnail.
+    if ($Data.Length -lt 29923 -or !$palette) { return 0 }
     $dir = Join-Path $base 'DATA/Refit'
     [IO.Directory]::CreateDirectory($dir) | Out-Null
     $file = Join-Path $dir "$Number.pcx"
@@ -24,15 +24,15 @@ function Export-SlotPreview([byte[]]$Data,[int]$Number) {
         $header[1]=5
         $header[2]=1
         $header[3]=8
-        $header[8]=159
-        $header[10]=99
-        $header[12]=160
-        $header[14]=100
+        $header[8]=223
+        $header[10]=132
+        $header[12]=224
+        $header[14]=133
         $header[65]=1
-        $header[66]=160
+        $header[66]=224
         $header[68]=1
         $image.Write($header,0,128)
-        for ($p=131; $p -lt 16131; $p++) {
+        for ($p=131; $p -lt 29923; $p++) {
             if ($Data[$p] -ge 192) { $image.WriteByte(193) }
             $image.WriteByte($Data[$p])
         }
@@ -55,9 +55,9 @@ if (Test-Path "$base/RefitManaged.json") {
 $entries = [Collections.Generic.List[object]]::new()
 $index = 0
 $lines = foreach ($slot in $slots) {
-    $buffer = [byte[]]::new(16131)
+    $buffer = [byte[]]::new(29923)
     $stream = $slot.OpenRead()
-    try { if ($stream.Read($buffer,0,16131) -lt 16131) { continue } } finally { $stream.Dispose() }
+    try { if ($stream.Read($buffer,0,29923) -lt 29923) { continue } } finally { $stream.Dispose() }
     if ((Read-Field $buffer 0 24) -ne 'FALLOUT SAVE FILE') { continue }
     $num = [int]$slot.Directory.Name.Substring(4)
     $name = Read-Field $buffer 29 32

@@ -11,6 +11,7 @@ View* viewFor(Screen k) {
     if(k==Screen::Journal)return &pipView;
     if(k==Screen::Area)return &localView;
     if(k==Screen::Map)return &worldView;
+    if(k==Screen::Saves)return &saveView;
     return nullptr;
 }
 bool otherWindow(){
@@ -88,6 +89,7 @@ void detach(bool restore) {
     sprites.prune();
 }
 Screen mode() {
+    if(saveView.picking)return Screen::Saves;
     auto m=sfall::GetLoopFlags();
     if (m&sfall::AUTOMAP)return Screen::Area;
     if (m&sfall::PIPBOY) return Screen::Journal;
@@ -105,7 +107,7 @@ void changeMode(DWORD state) {
     if (k!=Screen::None) {quickMap.held=false;quickMap.hide();}
 }
 void startScreen(Screen k) {
-    if (k==Screen::None || !player() || screenW()<800 || screenH()<480) return;
+    if (k==Screen::None || (k!=Screen::Saves && !player()) || screenW()<800 || screenH()<480) return;
     auto* view=viewFor(k);
     if(!view)return;
     ui.kind=k;
@@ -218,16 +220,17 @@ void frame() {
         if (closeAt && nowMs()-closeAt>1250) {nextScreenKey=0;fallback();}
         return;
     }
-    if (!sfall::IsGameLoaded())return;
+    if (!sfall::IsGameLoaded() && !saveView.picking)return;
     if (otherWindow()) {
         ui.events.clear();ui.pressed={};ui.dragging=false;ui.dirty=true;
         return;
     }
     inFrame=true;
-    if(player())quests.scan();
+    if(player() && !saveView.picking)quests.scan();
     Screen desired=mode();
     bool inField=(sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))==0;
     if (inField)survey.visit();
+    session.tick(nowMs());
     quickMap.update(inField);
     if (nextScreenKey && desired==Screen::None) {
         unsigned k=nextScreenKey;nextScreenKey=0;
@@ -296,10 +299,13 @@ void install() {
     trace("Refit / native init");
     sfall::LoadGameHook::OnAfterGameInit() += fitGameWindow;
     sfall::LoadGameHook::OnGameModeChange() += changeMode;
+    sfall::LoadGameHook::OnAfterNewGame() += [](){session.begin(0);};
+    sfall::LoadGameHook::OnCombatEnd() += [](){session.time.request(EndCombat,nowMs());};
     sfall::LoadGameHook::OnBeforeMapLoad() += []() {quickMap.held=false;quickMap.hide();survey=Survey{};};
     sfall::LoadGameHook::OnGameReset() += []() {
         quickMap.held=false;quickMap.hide();survey=Survey{};
         detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};
+        session.reset();saveView=SaveView{};
         requestedRest=false;nextScreenKey=0;
     };
     sfall::OnMouseClick() += mouse;

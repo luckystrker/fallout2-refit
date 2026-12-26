@@ -9,6 +9,7 @@
 #include "InputFuncs.h"
 #include "Modules/Interface.h"
 #include "Modules/Message.h"
+#include "Modules/ExtraSaveSlots.h"
 #undef min
 #undef max
 #include <array>
@@ -49,4 +50,8 @@
 #include "Travel.h"
 #include "Wasteland.h"
 #include "WorldScreen.h"
+#include "Catalog.h"
+#include "SaveView.h"
+#include "Checkpoint.h"
+#include "Vault.h"
 #include "Runtime.h"
