@@ -37,6 +37,16 @@ void contextChecks(){
     unknown->flags=fo::ObjectFlag::Hidden;
     auto& menu=objectsMenu;auto& glow=menu.labels;
     check(inspectable(cache),"Known container is initially visible");
+    auto& inventoryArt=preview::proto[cache->protoId].item.inventoryFid;
+    auto originalArt=inventoryArt;inventoryArt=-1;
+    Canvas thumbnail;thumbnail.reset(38,27,0);
+    stampObject(thumbnail,{0,0,38,27},cache,fieldKind(cache));
+    check(&objectPicture(cache,fieldKind(cache))==&actorFrame(cache) &&
+        std::count_if(thumbnail.px.begin(),thumbnail.px.end(),[](Byte px){return px!=0;})>20,
+        "Furniture without inventory art has a visible map thumbnail");
+    inventoryArt=originalArt;
+    check(&objectPicture(pack,Kind::Loose)==&sprites.get(preview::proto[pack->protoId].item.inventoryFid),
+        "Small portable supplies retain inventory-sized art");
     cache->flags=fo::ObjectFlag::NoHighlight;
     check(!inspectable(cache),"Undiscovered container with suppressed outline stays secret");
     cache->flags|=fo::ObjectFlag::Seen;

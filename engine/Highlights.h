@@ -26,24 +26,15 @@ struct ObjectEntry {
     Str title;
     int count=1;
     Byte tint=0;
-    int art=0;
     bool searched=false;
     Str display()const{return title+(count>1?"  x"+num(count):Str{});}
 };
-int mapIcon(Obj* obj){
-    if(!obj)return -1;
-    if(obj->IsItem()){
-        fo::Proto* data=nullptr;
-        if(util::GetProto(obj->protoId,&data) && data)return data->item.inventoryFid;
-    }
-    return obj->artFid;
-}
 ObjectEntry describeObject(Obj* obj){
     ObjectEntry row;
     row.ref=ObjectRef(obj);row.kind=fieldKind(obj);row.bounds=screenBounds(obj);
     row.title=nameOf(obj);
     if(row.title.empty())row.title=exitTile(obj)?tr("Переход","Exit"):row.kind==Kind::Door?tr("Дверь","Door"):tr("Объект","Object");
-    row.count=groundAmount(obj);row.tint=markerColor(row.kind);row.art=mapIcon(obj);
+    row.count=groundAmount(obj);row.tint=markerColor(row.kind);
     if(row.kind==Kind::Cache || row.kind==Kind::Body)row.searched=wasSearched(obj);
     return row;
 }

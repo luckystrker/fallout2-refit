@@ -7,6 +7,40 @@ struct WorldChoice {
     int icon=253;
     bool enabled=true;
 };
+// A wardrobe has a map frame, but often no inventory picture. Use the
+// clicked frame (including orientation and open doors) for scenery and
+// containers. Only portable items need a larger inventory illustration.
+const Frame& objectPicture(Obj* obj,Kind type){
+    if(type==Kind::Loose && obj->IsItem()){
+        fo::Proto* proto=nullptr;
+        if(util::GetProto(obj->protoId,&proto) && proto){
+            int fid=proto->item.inventoryFid;
+            if((unsigned(fid)>>24)==7){
+                auto& picture=sprites.get(fid);
+                if(picture.width>1 && picture.height>1 && !picture.data.empty())return picture;
+            }
+        }
+    }
+    return actorFrame(obj);
+}
+void stampObject(Canvas& c,Rect area,Obj* obj,Kind type){
+    auto& f=objectPicture(obj,type);
+    if(!f.width || !f.height || f.data.empty())return;
+    int scale=std::min({(area.w-2)*1000/f.width,(area.h-2)*1000/f.height,2000});
+    int w=std::max(1,f.width*scale/1000),h=std::max(1,f.height*scale/1000);
+    int x=area.cx()-w/2,y=area.cy()-h/2;
+    // Add a narrow rim so dark furniture reads against a metal key.
+    auto sample=[&](int i,int j)->Byte{
+        if(i<0 || j<0 || i>=w || j>=h)return 0;
+        return f.data[((2*j+1)*f.height/(2*h))*f.width+(2*i+1)*f.width/(2*w)];
+    };
+    for(int j=-1;j<=h;++j)for(int i=-1;i<=w;++i){
+        Byte v=sample(i,j);
+        if(v)c.pixel(x+i,y+j,v);
+        else if(sample(i+1,j) || sample(i,j+1))c.pixel(x+i,y+j,olive);
+        else if(sample(i-1,j) || sample(i,j-1))c.pixel(x+i,y+j,black);
+    }
+}
 struct ObjectMenu {
     GroundLabels labels;
     std::vector<ObjectRef> list;
@@ -92,7 +126,7 @@ struct ObjectMenu {
                 auto row=describeObject(who);
                 Rect r{13,y,w-26,31};Act a{Verb::WorldTarget,j+page};
                 p.keycap(r,a,"",row.title);
-                c.fit(row.art,{r.x+6,r.y+3,38,25});
+                stampObject(c,{r.x+6,r.y+2,38,27},who,row.kind);
                 c.text({r.x+50,r.y,w-91,30},row.display(),p.over==a?cream:brass,0,true);
                 if(row.searched)c.decal(83,r.right()-12,r.y+13);
             }
