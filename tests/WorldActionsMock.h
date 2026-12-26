@@ -4,7 +4,13 @@ namespace preview {
 bool shut=false,jammed=false,camp=false;
 Obj* picked=nullptr,*usedKey=nullptr;
 int selectedSkill=-1,actionResult=0;
+fo::ScriptInstance* doorScript=nullptr;
 namespace func {
+long scr_ptr(long sid,fo::ScriptInstance** script){
+    if(!doorScript || doorScript->id!=sid)return -1;
+    *script=doorScript;
+    return 0;
+}
 long obj_is_locked(Obj*){return shut;}
 long obj_is_open(Obj*){return 0;}
 long obj_lock_is_jammed(Obj*){return jammed;}

@@ -69,12 +69,28 @@ bool pickupAllowed(Obj* item){
     if(!item || !item->IsItem() || item->owner || (item->flags&fo::ObjectFlag::NoRemove))return false;
     return game::item_weight(item)<=spare(player());
 }
+// RP attaches standard handlers even to ordinary unlocked doors. Resolve
+// the live handler against this installation's scripts.lst. A script ID
+// denotes an instance on the map, not a fixed index in the file.
+bool ordinaryDoorScript(Obj* door){
+    if(door->scriptId==-1)return true;
+    if((unsigned(door->scriptId)>>24)!=3 || !world::scriptListInfo)return false;
+    fo::ScriptInstance* instance=nullptr;
+    if(game::scr_ptr(door->scriptId,&instance)!=0 || !instance ||
+        (instance->selfObject && instance->selfObject!=door))return false;
+    int index=instance->scriptIdx & 0xFFFFFF;
+    if(index>=world::maxScriptNum)return false;
+    const auto& entry=world::scriptListInfo[index];
+    return !_strnicmp(entry.fileName,"ziwoddor",sizeof entry.fileName) ||
+           !_strnicmp(entry.fileName,"zimtldor",sizeof entry.fileName);
+}
 bool normalDoor(Obj* o){
-    if(!o || o->Type()!=fo::OBJ_TYPE_SCENERY || !shown(o) || o->scriptId!=-1 ||
+    if(!o || o->Type()!=fo::OBJ_TYPE_SCENERY || !shown(o) ||
         (o->flags&(fo::ObjectFlag::NoHighlight|fo::ObjectFlag::Hidden)))return false;
     fo::Proto* def=nullptr;
     if(!util::GetProto(o->protoId,&def) || !def || def->scenery.type!=fo::ScenerySubType::DOOR || def->scenery.scriptId!=-1)return false;
-    return def->scenery.door.keyCode<=0 && !game::obj_is_locked(o) && !game::obj_lock_is_jammed(o);
+    return def->scenery.door.keyCode<=0 && !game::obj_is_locked(o) && !game::obj_lock_is_jammed(o) &&
+        ordinaryDoorScript(o);
 }
 bool customDoor(Obj* portal){
     return enabled && lens.live && !inFight() && option(FastDoors) && normalDoor(portal);
