@@ -40,7 +40,7 @@ struct Cockpit {
         live=false;owner={};swallow=false;
         pending.clear();field.queue.clear();field.ammoMenu=field.targetSlot=-1;
     }
-    void reset(){leave();backdrop.clear();off=hidden=false;board=Dashboard{};crew=CrewPanel{};inventoryMember=-1;feed={};}
+    void reset(){leave();backdrop.clear();off=hidden=false;belt=QuickBelt{};board=Dashboard{};crew=CrewPanel{};inventoryMember=-1;feed={};}
     // A player who opens a second small menu expects to reach every row of
     // that menu. Keep the hands and the rail, and fold the previous popup.
     void makeRoom(bool keepHistory=false){

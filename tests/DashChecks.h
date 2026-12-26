@@ -111,12 +111,34 @@ void barActions(){
     check(tapAt(Dock::Bar,{Verb::Trigger,Skills})=='s',"Skills button");
     check(deck.pane.box(Dock::Bar).h==99 && deck.pane.box(Dock::Bar).w<screenW(),"Shorter centered instrument cluster");
     check(deck.pane.exists(Dock::Belt) && deck.belt.expanded,"Separate belt");
+    auto& belt=deck.belt;
+    check(!option(BeltMode) && belt.count==8 && belt.visible[7]==9 &&
+        deck.pane[Dock::Belt].areas.size()==9,"Only bound cells have mouse targets in Auto, including key 0");
+    check(tapAt(Dock::Belt,{Verb::HotSlot,9})=='1',"An empty gap does not renumber the next mouse shortcut");
     exportPanel("belt",deck.pane[Dock::Belt]);
     tapAt(Dock::Belt,{Verb::BeltLatch});
     check(!deck.belt.expanded && deck.pane.box(Dock::Belt).w==26,"Fold to latch");
     check(key(DIK_3,true) && key(DIK_3,false) && fieldInput(-1)=='5',"Folded slots retain shortcuts");
     check(key(DIK_Q,true) && key(DIK_Q,false) && fieldInput(-1)==-1,"Expand by key");
-    deck.update(true);check(deck.belt.expanded,"Keyboard restores belt");
+    deck.update(true);check(belt.expanded && belt.count==8 && !option(BeltMode),"Q restores Auto without changing settings");
+    std::array<int,10> oldBindings{};
+    for(int i=0;i<10;++i){oldBindings[i]=assignment(hero,i);assign(hero,i,0);}
+    deck.update(true);
+    check(!belt.expanded && deck.pane[Dock::Belt].areas.size()==1,"Empty Auto leaves only the latch");
+    tapAt(Dock::Belt,{Verb::BeltLatch});
+    check(belt.count==10 && !option(BeltMode),"Preview an unbound belt");
+    assign(hero,6,-5);assign(hero,0,-2);
+    deck.update(true);
+    check(belt.count==2 && belt.visible[1]==6 && deck.pane.box(Dock::Belt).h==135 &&
+        deck.pane[Dock::Belt].areas.size()==3,"A short belt fits two bound skills at native size");
+    check(tapAt(Dock::Belt,{Verb::HotSlot,6})=='5',"Compact skill click addresses the physical key");
+    aimAt(Dock::Belt,{Verb::HotSlot,0});mouse(0,true);
+    aimAt(Dock::Belt,{Verb::HotSlot,6});mouse(0,false);fieldInput(-1);deck.update(true);
+    check(assignment(hero,0)==-5 && assignment(hero,6)==-2,"Swap across hidden gaps");
+    assign(hero,6,999991);deck.update(true);
+    check(belt.count==2 && !shortcut(hero,6).count,"An unavailable item keeps its empty position");
+    for(int i=0;i<10;++i)assign(hero,i,oldBindings[i]);
+    deck.update(true);
     tapAt(Dock::Bar,{Verb::ShowTools});
     check(deck.pane.exists(Dock::Tools) && !deck.pane.exists(Dock::Belt),"Menu clears the right side");
     exportPanel("hud-menu",deck.pane[Dock::Tools]);
@@ -142,9 +164,12 @@ void barActions(){
         oldAmount>0 && handItem(hero,1)->item.charges==other,"Explicit swap replaces magazine and spends one reload");
     tapAt(Dock::Bar,{Verb::Hand,0});check(activeHand()==0,"Switch to left hand");
     tapAt(Dock::Bar,{Verb::Hand,1});check(activeHand()==1,"Switch to right hand");
+    settings.value[BeltMode]=1;deck.update(true);
+    check(deck.belt.count==10 && deck.pane[Dock::Belt].areas.size()==11,"All 10 shows unassigned drop targets too");
     aimAt(Dock::Belt,{Verb::HotSlot,1});mouse(0,true);
     aimAt(Dock::Belt,{Verb::HotSlot,8});mouse(0,false);fieldInput(-1);deck.update(true);
     check(assignment(hero,8)==40 && !assignment(hero,1),"Move slot without using it");
+    settings.value[BeltMode]=0;deck.update(true);
     tapAt(Dock::Belt,{Verb::HotSlot,8},true);
     check(field.targetSlot==8 && key(DIK_ESCAPE,true) && key(DIK_ESCAPE,false) && field.targetSlot==-1,"Begin and cancel target selection");
     check(key(DIK_F8,true) && key(DIK_F8,false) && deck.off && !deck.live,"Native field fallback");

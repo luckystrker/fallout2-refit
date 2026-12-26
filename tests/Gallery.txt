@@ -1,4 +1,5 @@
 +|В пути|In the field
+field-compact|Два навыка на панели|Two assigned skills
 field-explore|Основной экран|Exploration
 field-folded|Панель свёрнута|Folded quick slots
 abilities|Навыки|Skills

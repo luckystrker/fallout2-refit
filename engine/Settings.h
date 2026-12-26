@@ -57,7 +57,7 @@ constexpr OptionDef optionDefs[]={
     {Display,"UiScale",Phrase{"Окна и панели","Windows and panels"},0,5,1,0,RefitSetting,0,scales,Phrase{"Размер ограничен доступным местом. Авто подбирает масштаб по экрану.","Limited by screen size. Auto fits the interface to the screen."}},
     {Display,"FontScale",Phrase{"Основной текст","Main text"},0,4,1,0,RefitSetting,0,fonts},
     {Display,"SpeechScale",Phrase{"Текст диалогов","Dialogue text"},0,4,1,0,RefitSetting,0,fonts},
-    {Display,"Belt",Phrase{"Быстрые слоты справа","Quick slots on the right"},0,2,1,0,RefitSetting,0,Phrase{"Авто|Открыты|Свёрнуты","Auto|Open|Collapsed"},Phrase{"В автоматическом режиме панель открыта, когда у персонажа есть назначения. Клавиши работают и в свёрнутом виде.","Auto opens the panel if this character has assigned slots. Hotkeys also work when collapsed."}},
+    {Display,"Belt",Phrase{"Быстрые слоты справа","Quick slots on the right"},0,2,1,0,RefitSetting,0,Phrase{"Авто|Все 10|Свёрнуты","Auto|All 10|Collapsed"},Phrase{"Авто показывает только назначенные слоты и сохраняет их номера. Клавиши работают и при свёрнутой панели.","Auto shows assigned slots with their original numbers. Hotkeys also work when the panel is collapsed."}},
     {Display,"text_base_delay",Phrase{"Время показа текста","Text duration"},100,600,50,350,EngineReal,0x6638E0},
     {Display,"Hints",Phrase{"Задержка подсказок","Tooltip delay"},100,1200,50,400},
     {Display,"item_highlight",Phrase{"Выделение предметов","Item highlights"},0,1,1,1,EngineInt,0x6639A4},

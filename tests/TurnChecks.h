@@ -49,6 +49,11 @@ void tacticsChecks(){
     hero->tile=20100;friend1->tile=20504;
     logbook={};logbook.add(tr("Сулик подходит ближе.","Sulik moves closer."));logbook.add(tr("Вы видите вывеску заведения.","You see a sign."));
     placeActor(hero);placeActor(friend1);
+    std::array<int,10> bound{};
+    for(int i=0;i<10;++i){bound[i]=assignment(hero,i);assign(hero,i,0);}
+    assign(hero,0,-2);assign(hero,6,-5);
+    deck.pane.changed=true;deck.update(true);dumpField("field-compact");
+    for(int i=0;i<10;++i)assign(hero,i,bound[i]);
     deck.pane.changed=true;deck.update(true);dumpField("field-explore");
     tapAt(Dock::Belt,{Verb::BeltLatch});dumpField("field-folded");
     tapAt(Dock::Belt,{Verb::BeltLatch});

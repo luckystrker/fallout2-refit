@@ -59,6 +59,7 @@ struct GuideView final:View {
             break;
         case BeltKeys:
             action(ToggleBelt);
+            note(tr("Автоматический режим","Auto mode"),tr("Только назначенные","Assigned only"));
             for(int i=0;i<10;++i)action(Slot1+i);
             note(tr("Освободить слот","Clear slot"),tr("Ctrl + ПКМ","Ctrl + right-click"));
             note(tr("Поменять местами","Swap"),tr("Перетащить","Drag"));
