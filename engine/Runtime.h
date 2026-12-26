@@ -2,6 +2,7 @@
 #pragma once
 namespace refit {
 bool enabled=false;
+bool titlePending=false;
 bool inFrame=false;
 bool bypass=false;
 unsigned nextScreenKey=0;
@@ -140,6 +141,7 @@ void detach(bool restore) {
     if (ui.kind==Screen::None) return;
     ui.lock=true;
     bool reveal=restore || (current && current->restoreOnExit());
+    titlePending=false;
     if(current)current->leave();
     current=nullptr;closeAt=0;
     ui.surface.destroy();
@@ -249,6 +251,21 @@ void paint() {
     ui.lastDraw=nowMs();
     ui.dirty=false;
 }
+void prepareTitle(){
+    if(!enabled || bypass || inFrame || current || sfall::IsGameLoaded() || sfall::GetLoopFlags() ||
+       !titleView.available())return;
+    inFrame=true;
+    startScreen(Screen::Title);
+    if(current==&titleView){
+        titlePending=ui.lock=true;
+        paint();
+        if(diagnostics)trace("title ready before fade");
+    }
+    inFrame=false;
+}
+void releaseTitle(){
+    if(current==&titleView)detach(false);
+}
 bool onTrack(Act a){return a.v==Verb::ScrollTrack || a.v==Verb::Rail;}
 void moveTrack(int y,bool initial=false){
     if(ui.downButton>0)return;
@@ -351,6 +368,11 @@ void frame() {
             paint();
         }
         return;
+    }
+    if(titlePending && current==&titleView){
+        if(!atMainMenu())return;
+        titlePending=ui.lock=false;
+        ui.events.clear();ui.dirty=true;
     }
     if(current==&titleView && !atMainMenu())detach(false);
     if(current==&titleView){

@@ -27,6 +27,28 @@ long nativeAction(Screen expected,long original){
 long __stdcall titleInput(){return nativeAction(Screen::Title,game::get_input());}
 long __stdcall barterInput(){return nativeAction(Screen::Trade,game::get_input());}
 #ifndef REFIT_PREVIEW
+void prepareTitle();
+void releaseTitle();
+// Both calls keep Fallout's original handling of the bitmap. Put Refit
+// over it before the engine fades in its palette, and remove it before the
+// native window can be recycled by the intro, load or character selector.
+static __declspec(naked) void titleShown(){
+    __asm {
+        call fo::funcoffs::win_show_
+        pushad
+        call prepareTitle
+        popad
+        retn
+    }
+}
+static __declspec(naked) void titleHidden(){
+    __asm {
+        pushad
+        call releaseTitle
+        popad
+        jmp fo::funcoffs::win_hide_
+    }
+}
 long __stdcall prefsInput(){return nativeAction(Screen::Settings,game::get_input());}
 long __stdcall optionInput(){return nativeAction(Screen::Pause,game::get_input());}
 long __stdcall locationInput(){return nativeAction(Screen::Area,game::get_input());}
@@ -77,6 +99,11 @@ void installScreenActions(){
     if(atCall(0x481B2A,fo::funcoffs::get_input_))
         sfall::HookCall(0x481B2A,reinterpret_cast<void*>(menuHook));
     routedMenu=atCall(0x481B2A,menuHook);
+    bool fade=atCall(0x481A63,fo::funcoffs::win_show_) && atCall(0x481A38,fo::funcoffs::win_hide_);
+    if(fade){
+        sfall::HookCall(0x481A63,titleShown);
+        sfall::HookCall(0x481A38,titleHidden);
+    }
     routedTrade=true;
     if(atCall(0x4907C8,fo::funcoffs::get_input_)){
         sfall::HookCall(0x4907C8,prefsPoll);routedOptions=true;
@@ -95,7 +122,7 @@ void installScreenActions(){
         sfall::HookCall(0x41BAC3,locationPoll);routedArea=true;
     }
     if(diagnostics)trace("routes menu="+num(routedMenu)+" pause="+num(routedPause)+
-                         " options="+num(routedOptions)+" map="+num(routedArea)+" town="+num(townRouting)+" marker="+num(markerRouting));
+                         " fade="+num(fade)+" options="+num(routedOptions)+" map="+num(routedArea)+" town="+num(townRouting)+" marker="+num(markerRouting));
 }
 #endif
 } // namespace refit

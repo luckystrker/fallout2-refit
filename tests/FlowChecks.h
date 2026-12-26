@@ -237,7 +237,16 @@ void flows(){
     leaveField();
     enabled=true;game::allowWindows=true;preview::loaded=false;
     world::main_window=sourceWindow(640,480);
+    world::setInt(0x519504)=0;
+    prepareTitle();frame();
+    check(titlePending && !active() && !ui.areas.empty() && hiddenWindow(world::main_window) &&
+        ui.surface.ready() && !hiddenWindow(ui.surface.id),"Draw the new menu before the palette fades in");
+    releaseTitle();
+    check(!current && !titlePending,"Release menu even if the engine skips its input loop");
+    game::win_show(world::main_window);prepareTitle();
+    int firstMenu=ui.surface.id;
     world::setInt(0x519504)=1;pollMode(0);
+    check(!titlePending && active() && ui.surface.id==firstMenu,"First input uses the prepainted menu");
     check(current==&titleView && hiddenWindow(world::main_window),"Main menu without loaded player");
     for(int n=0;n<3;++n){
         windowActivation(false);game::win_show(world::main_window);game::win_hide(ui.surface.id);
