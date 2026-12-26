@@ -72,6 +72,8 @@ if ($sfall -notmatch '(?ims)^\[Highlighting\][^\[]*?^Key=0\b') { throw 'Duplicat
 if (!(Test-Path "$base/RefitPrefs.ini") -and $sfall -notmatch '(?ims)^\[CombatControl\][^\[]*?^Mode=2\b') { throw 'Expected full party control on first install' }
 $engine=[IO.File]::ReadAllText("$base/ddraw.ini",[Text.Encoding]::Latin1)
 if ($engine -notmatch '(?im)^ExtraSaveSlots=1\b' -or $engine -notmatch '(?im)^ToggleItemHighlightsKey=0\b') { throw 'Check sfall compatibility options' }
+$hrp=[IO.File]::ReadAllText("$base/f2_res.ini",[Text.Encoding]::Latin1)
+if ($hrp -notmatch '(?ims)^\[IFACE\][^\[]*?^\s*IFACE_BAR_MODE\s*=\s*1\b') { throw 'Expected map behind the dashboard' }
 $pending=@(& "$root/tools/Install-Native.ps1" -Profile $Profile -CheckOnly)
 if ($pending.Count) { throw "Install was not stable: $pending" }
 # Read the game as a file. Never create a process or load the DLL in this suite.

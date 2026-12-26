@@ -61,6 +61,22 @@ void flows(){
         !camera.held && !quickMap.held && !worldInputAllowed(),"Switch away cancels all held input");
     windowActivation(true);frame();
     mouse(0,false);check(fieldInput(-1)==-1,"No delayed inventory after focus returns");
+    deck.command(HideHud);frame();
+    check(deck.live && deck.hidden && !deck.pane.exists(Dock::Bar) && hiddenWindow(world::interfaceWindow),
+          "Hide both dashboards");
+    int overMap=sourceWindow();
+    frame();frame();
+    check(deck.frozen && !deck.live && !deck.pane.exists(Dock::Bar) && hiddenWindow(world::interfaceWindow),
+          "A native prompt must not resurrect the old dashboard when H is active");
+    game::win_delete(overMap);frame();
+    check(deck.live && deck.hidden && !deck.frozen && hiddenWindow(world::interfaceWindow),
+          "Hidden map mode survives a cancelled native prompt");
+    pollMode(sfall::SAVEGAME);frame();
+    check(deck.frozen && !deck.pane.exists(Dock::Bar) && hiddenWindow(world::interfaceWindow),
+          "A quicksave without the UI must keep both dashboards hidden");
+    pollMode(0);deck.command(HideHud);frame();
+    check(deck.live && !deck.hidden && deck.pane.exists(Dock::Bar) && hiddenWindow(world::interfaceWindow),
+          "The next H restores the new dashboard once");
     int beforeSave=deck.pane[Dock::Bar].surface.id;
     int nativeConfirm=sourceWindow();
     frame();frame();

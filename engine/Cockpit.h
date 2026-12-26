@@ -30,12 +30,12 @@ struct Cockpit {
         original=-1;saved=nullptr;
     }
     void leave(bool snapshot=false){
-        // Native confirmations, quick saves and aimed attacks keep a passive
-        // strip only. Never leave any of its interactions alive underneath.
-        frozen=snapshot && (live || frozen) && !off && !hidden && original>0 && pane.exists(Dock::Bar);
+        // A confirmation, a quick save or an aimed attack can keep the current
+        // strip as a passive backdrop. With H, keep both dashboards hidden.
+        frozen=snapshot && (live || frozen) && !off && original>0 && (hidden || pane.exists(Dock::Bar));
         if(live && !off)backdrop.remember(pane,hidden);
         trail.reset();objectsMenu.reset(pane);tactics.reset(frozen);camera.cancel();
-        foldButtons();crew.close(pane);pane.clear(frozen);
+        foldButtons();crew.close(pane);pane.clear(frozen && !hidden);
         if(!frozen)restore();
         live=false;owner={};swallow=false;
         pending.clear();field.queue.clear();field.ammoMenu=field.targetSlot=-1;
@@ -290,7 +290,7 @@ struct Cockpit {
             !game::intface_is_hidden() && world::interfaceWindow>0 && lookup(world::interfaceWindow);
         bool prompt=showing && blockedByGame();
         if(frozen){
-            if(ui.kind==Screen::Aim || (prompt && !hidden && saved==lookup(original) && original==world::interfaceWindow))return;
+            if(ui.kind==Screen::Aim || (prompt && saved==lookup(original) && original==world::interfaceWindow))return;
             if(!inField && !saveView.picking &&
                 (sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))==sfall::SAVEGAME)return;
             frozen=false;

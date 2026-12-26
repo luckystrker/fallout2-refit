@@ -33,6 +33,11 @@ $engine=Read-RefitConfig 'ddraw.ini'
 $engine=Set-RefitIniText $engine Input ToggleItemHighlightsKey 0
 $engine=Set-RefitIniText $engine Misc ExtraSaveSlots 1
 $updates['ddraw.ini']=$engine
+# Let the map fill the area behind the native 100 px strip. With the
+# dashboard hidden (H) the entire window remains available to the player.
+$hrp=Read-RefitConfig 'f2_res.ini'
+if (!$hrp) { throw 'This profile needs the high-resolution patch configuration.' }
+$updates['f2_res.ini']=Set-RefitIniText $hrp IFACE IFACE_BAR_MODE 1
 $profileText=Read-RefitConfig 'Refit.ini'
 if (!$profileText) { $profileText=[IO.File]::ReadAllText("$package/Refit.ini",$encoding) }
 $profileText=Set-RefitIniText $profileText Profile Native 1
