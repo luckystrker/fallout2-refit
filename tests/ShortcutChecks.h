@@ -3,6 +3,7 @@
 namespace scene {
 using namespace refit;
 void hotkeys(){
+    setup(); // Keep inventory cases independent of earlier barter tests.
     preview::loadMsg(20,"skill");
     Canvas icons;icons.reset(536,146);
     icons.metal({0,0,536,146});
@@ -77,6 +78,30 @@ void hotkeys(){
     check(assignment(hero,0)==bag.list[0].rows[1].pid && !bag.bind,"Drag directly from item list");
     itemDrag({Verb::Gear,1},{Verb::Shortcut,9},{});
     check(assignment(hero,8)==gear(hero,1)->protoId,"Equipped item to hotbar");
+    bag.fresh();bag.focus=0;
+    auto& rows=bag.list[0].rows;
+    auto cash=std::find_if(rows.begin(),rows.end(),[](auto& row){return row.pid==moneyPid;});
+    check(cash!=rows.end(),"Cash stack in the inventory");
+    int cashIndex=int(cash-rows.begin());
+    bag.list[0].select(cashIndex);show("cash-card");
+    check(bag.selected().pid==moneyPid && !canBindItem(bag.selected()),"Cash is for transfers");
+    check(std::none_of(areas.begin(),areas.end(),[](auto& h){
+        return h.enabled && (h.action.v==Verb::ItemUse || h.action.v==Verb::Shortcut || h.action.v==Verb::Mark);
+    }),"Cash card cannot use, bind or mark currency for sale");
+    check(std::any_of(areas.begin(),areas.end(),[&](auto& h){
+        return h.action==Act{Verb::Select,cashIndex} && h.hint.find("$"+num(bag.selected().qty))!=Str::npos;
+    }),"Cash hint shows the selected balance");
+    auto protectedSlot=assignment(hero,8);
+    ui.dragging=true;ui.pressed={Verb::Select,cashIndex};
+    show("cash-drag");
+    check(ui.hit(cell.cx(),cell.cy()).action.v!=Verb::Shortcut,"Currency drag never covers the other pack with the slot strip");
+    itemDrag(ui.pressed,{Verb::Shortcut,9},{});
+    ui.dragging=false;ui.pressed={};
+    itemClick({Verb::Shortcut},{},false);
+    bindSlot(8);
+    check(assignment(hero,8)==protectedSlot && !bag.bind,"Currency cannot overwrite an existing shortcut");
+    auto box=first;box.kind=container;
+    check(!canBindItem(box),"No shortcut for a container");
     press(DIK_I);check(!ui.lock,"Old inventory letter no longer closes it");
     press(DIK_Y,true);check(ui.lock && !nextScreenKey,"Custom chord closes inventory");
     ui=Panel{};current=nullptr;

@@ -99,9 +99,14 @@ void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
         stockName({left+extra,rr.y,freeWidth,rr.h},name,active?green:soft);
         c.text({right-margin,rr.y,margin/2-1,rr.h},num(a.qty),active?green:cream,2);
         c.text({right-margin/2,rr.y,margin/2-3,rr.h},num(a.weight*a.qty),active?green:olive,2);
-        Str hint=priced?name+tr("    Цена $","    Price $")+num(a.unitPrice())+
-            (a.qty>1?tr("   Стопка $","   Stack $")+num(a.totalPrice()):""):
-            name+"   "+num(a.weight)+tr(" за шт.   $"," each   $")+num(a.price);
+        Str hint=name;
+        if(a.pid==moneyPid)hint+="   /   $"+num(a.qty);
+        else if(priced)hint+=tr("    Цена $","    Price $")+num(a.unitPrice())+
+            (a.qty>1?tr("   Стопка $","   Stack $")+num(a.totalPrice()):"");
+        else {
+            hint+=a.weight?tr("   /   Вес за шт. ","   /   Weight each ")+num(a.weight):Str(tr("   /   Без веса","   /   Weightless"));
+            hint+=tr("   /   Цена $","   /   Value $")+num(a.unitPrice());
+        }
         ui.add(rr,act,hint);
     }
     if(scrolling)stockRail({right,y+2,11,each*rows-1},pane,rows);
@@ -268,11 +273,16 @@ void inspect(const Row& a,Obj* who,int dx=0) {
         notes({dx+793,y+3,272,282-y},olive);
     }
     c.line(dx+793,285,dx+1066,285,88,true);
-    Str weight=a.weight?tr("Вес ","Weight ")+num(a.weight):Str(tr("Без веса","Weightless"));
-    if(a.qty>1)weight+=a.weight?" x "+num(a.qty)+tr("   Всего ","   Total ")+num(a.weight*a.qty):tr("    В стопке ","    In stack ")+num(a.qty);
-    c.text({dx+792,287,275,17},weight,soft);
-    Str price=trading()?tr("Цена $","Price $"):tr("Цена $","Value $");
-    c.text({dx+792,304,275,17},price+num(a.unitPrice())+(a.qty>1?tr("   Стопка $","   Stack $")+num(a.totalPrice()):""),green);
+    if(a.pid==moneyPid && a.bag){
+        c.text({dx+792,287,275,17},nameOf(a.bag),soft);
+        c.text({dx+792,304,275,17},tr("Сумма   $","Amount   $")+num(a.qty),green);
+    }else{
+        Str weight=a.weight?tr("Вес ","Weight ")+num(a.weight):Str(tr("Без веса","Weightless"));
+        if(a.qty>1)weight+=a.weight?" x "+num(a.qty)+tr("   Всего ","   Total ")+num(a.weight*a.qty):tr("    В стопке ","    In stack ")+num(a.qty);
+        c.text({dx+792,287,275,17},weight,soft);
+        Str price=trading()?tr("Цена $","Price $"):tr("Цена $","Value $");
+        c.text({dx+792,304,275,17},price+num(a.unitPrice())+(a.qty>1?tr("   Стопка $","   Stack $")+num(a.totalPrice()):""),green);
+    }
     Str tip;
     if(more)tip=bag.detailLimit>0 && selected?
         tr("Колесо прокручивает текст, щелчок открывает описание","Scroll to read or click for the full description"):
@@ -313,11 +323,28 @@ void drawInspector() {
     bool own=bag.equip<0 && isMember(a.bag);
     bool canUse=(!inFight() || a.bag==player()) && (own || bag.equip>=0 || a.kind==container);
     bool give=!inFight() && bag.equip<0 && (bag.outgoing()!=a.bag);
+    Str giveHint=give?tr("Передать получателю. Ctrl: часть, Shift: всё","Give to the recipient. Ctrl for quantity, Shift for all"):
+        inFight()?tr("В бою обмен недоступен","Cannot transfer items in combat"):tr("Нет второго получателя","No other recipient");
+    bool cash=a.pid==moneyPid && bag.equip<0;
+    if(cash){
+        c.slit({771,352,317,29});
+        if(give){
+            Obj* to=bag.outgoing();
+            c.text({778,353,205,26},tr("Кому   ","To   ")+nameOf(to),soft);
+            c.text({983,353,97,26},"$"+num(game::item_caps_total(to)),green,2);
+            ui.add({771,352,317,29},{},tr("У получателя до передачи","Recipient's balance before transfer"));
+        }else c.text({779,353,301,26},giveHint,olive,1);
+        ui.keycap({771,385,153,29},{Verb::Transfer},giveLabel(),giveHint,false,give);
+        ui.keycap({929,385,159,29},{Verb::Pin},a.fav?tr("В избранном","Favorite"):tr("Избранное","Favorites"),tr("Запомнить тип предмета","Keep this item type in favorites"),a.fav);
+        ui.keycap({771,418,317,29},{Verb::More},tr("Действия","Actions"),tr("Меню предмета","Item menu"));
+        return;
+    }
     ui.keycap({771,352,153,29},{Verb::ItemUse},defaultVerb(a),canUse?tr("Действие с предметом","Use the selected item"):tr("В бою доступен только активный персонаж","Only the active character can act in combat"),false,canUse);
-    ui.keycap({929,352,159,29},{Verb::Transfer},giveLabel(),give?tr("Передать получателю. Ctrl: часть, Shift: всё","Give to the recipient. Ctrl for quantity, Shift for all"):inFight()?tr("В бою обмен недоступен","Cannot transfer items in combat"):tr("Нет второго получателя","No other recipient"),false,give);
+    ui.keycap({929,352,159,29},{Verb::Transfer},giveLabel(),giveHint,false,give);
     ui.keycap({771,385,153,29},{Verb::Pin},a.fav?tr("В избранном","Favorite"):tr("Избранное","Favorites"),tr("Запомнить тип предмета","Keep this item type in favorites"),a.fav);
     ui.keycap({929,385,159,29},{Verb::Mark},tr("На продажу","For sale"),a.protectedItem?tr("Защищён от массовой продажи","Excluded from Sell Junk"):tr("Пометить одну стопку","Mark one stack for sale"),a.junk,!a.protectedItem && bag.equip<0);
-    ui.keycap({771,418,153,29},{Verb::Shortcut},tr("Быстрый слот","Quick slot"),tr("Выберите слот или перетащите предмет на панель","Pick a slot or drag the item to the panel"),false,own || bag.equip>=0);
+    if(canBindItem(a))ui.keycap({771,418,153,29},{Verb::Shortcut},tr("Быстрый слот","Quick slot"),tr("Выберите слот или перетащите предмет на панель","Pick a slot or drag the item to the panel"));
+    else ui.keycap({771,418,153,29},{Verb::Inspect},tr("Описание","Description"),tr("Открыть полное описание предмета","Read the full item description"));
     ui.keycap({929,418,159,29},{Verb::More},tr("Действия","Actions"),tr("Меню предмета","Item menu"));
 }
 void drawInventory() {

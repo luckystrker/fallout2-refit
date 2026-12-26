@@ -167,6 +167,9 @@ struct Row {
     Str title;
     bool valid() const {return it && contains(bag,it) && it->id==id && it->protoId==pid;}
 };
+bool canBindItem(const Row& row) {
+    return row.it && row.pid!=moneyPid && row.kind!=container && isMember(row.bag);
+}
 Row describe(Obj* bag,Obj* it,int count=1) {
     Row row;
     if (!it || it->Type()!=fo::OBJ_TYPE_ITEM) return row;

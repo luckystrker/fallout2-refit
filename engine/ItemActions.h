@@ -147,6 +147,10 @@ void useThing(const Row& r) {
         return;
     }
     if (!r.valid()) return;
+    if (r.pid==moneyPid) {
+        ui.message(tr("Деньги отряда   $","Party cash   $")+num(partyMoney()));
+        return;
+    }
     if (r.kind==container) {
         if (bag.group || bag.focus!=0) {ui.message(tr("Сначала выберите владельца","Choose an owner first"));return;}
         if (bag.list[0].path.size()>=9) return;
@@ -214,15 +218,18 @@ void mark(const Row& r,Verb cmd) {
         setPref('i',r.id,r.junk?0:r.id);setPref('j',r.id,r.junk?0:r.pid);
     }else ui.message(tr("У предмета нет отдельного номера. Доступна отметка типа","No individual ID. Mark the item type instead"));
 }
+Row draggedItem(Act src) {
+    if(src.v==Verb::Select && unsigned(src.pane)<2){
+        auto& rows=bag.list[src.pane].rows;
+        if(unsigned(src.n)<rows.size())return rows[src.n];
+    }else if(src.v==Verb::Gear)return describe(bag.who(),gear(bag.who(),src.n));
+    return {};
+}
 void drawItemModal() {
     Row r=bag.selected();
     auto& c=canvas();
     if (ui.dragging && !bag.modal()) {
-        Row source;
-        if(ui.pressed.v==Verb::Select) {
-            auto& rows=bag.list[ui.pressed.pane].rows;
-            if (unsigned(ui.pressed.n)<rows.size())source=rows[ui.pressed.n];
-        } else if(ui.pressed.v==Verb::Gear)source=describe(bag.who(),gear(bag.who(),ui.pressed.n));
+        Row source=draggedItem(ui.pressed);
         if(source.it){
             if(ui.kind==Screen::Inventory)SlotPicker{}.draw(source,true);
             itemIcon(source,{ui.mx-36,ui.my-23,72,46});
@@ -244,7 +251,10 @@ void drawItemModal() {
         ui.push({x+99,top+ht-49,182,28},{Verb::Cancel},tr("Назад","Back"));return;
     }
     if (!r.it) {bag.resetModal();ui.dirty=true;return;}
-    if(bag.bind){SlotPicker{}.draw(r,false);return;}
+    if(bag.bind){
+        if(!canBindItem(r)){bag.resetModal();ui.dirty=true;return;}
+        SlotPicker{}.draw(r,false);return;
+    }
     if (bag.details) {
         int x=c.w/2-237,y=c.h/2-163;
         c.body({x,y,474,326});ui.header({x+24,y+18,426,29},r.title);
@@ -263,10 +273,10 @@ void drawItemModal() {
     if (bag.popup) {
         const bool carried=isMember(r.bag),equipped=bag.equip>=0,active=!inFight() || r.bag==player();
         const bool cash=r.pid==moneyPid;
-        const bool usable=!cash && (carried || r.kind==container);
+        const bool usable=equipped || (!cash && (carried || r.kind==container));
         const bool transfer=!equipped && (party().size()>1 || !carried);
         const bool sale=!r.protectedItem && !equipped;
-        const bool shortcut=carried && !cash && r.kind!=container;
+        const bool shortcut=canBindItem(r);
         const bool firearm=carried && r.kind==weapon && game::item_w_max_ammo(r.it)>0;
         const bool drop=carried && !cash && !equipped;
         const int count=3+usable+transfer+sale+(sale && r.id)+shortcut+firearm+drop;
@@ -418,7 +428,7 @@ void itemClick(Act a,Event e,bool twice) {
     case Verb::Unload:unload(bag.selected());break;
     case Verb::ItemUse:useThing(bag.selected());break;
     case Verb::Mark:case Verb::MarkType:case Verb::Pin:mark(bag.selected(),a.v);break;
-    case Verb::Shortcut:if(n)bindSlot(n-1,e.code!=0);else bag.bind=true;break;
+    case Verb::Shortcut:if(n)bindSlot(n-1,e.code!=0);else bag.bind=canBindItem(bag.selected());break;
     case Verb::More:bag.popup=true;bag.popupX=e.x-180;bag.popupY=e.y-248;break;
     case Verb::Inspect:bag.details=bag.selected().it!=nullptr;bag.detailOffset=0;break;
     case Verb::Prev:case Verb::Next:bag.detailOffset=std::max(0,bag.detailOffset+(a.v==Verb::Next?1:-1));break;
@@ -435,9 +445,8 @@ void itemDrag(Act src,Act dst,Event e) {
     if(ui.kind==Screen::Inventory && (src.v==Verb::Select || src.v==Verb::Gear)){
         // A single fast gesture can reach the strip before the next repaint.
         int slot=dst.v==Verb::Shortcut?dst.n-1:SlotPicker{}.at(e.x,e.y,true);
-        if(slot>=0 && slot<10){
+        if(slot>=0 && slot<10 && canBindItem(draggedItem(src))){
             if(src.v==Verb::Select){
-                if(unsigned(src.n)>=bag.list[src.pane].rows.size())return;
                 bag.fresh();bag.focus=src.pane;bag.list[bag.focus].select(src.n);
             }else{bag.fresh();bag.equip=src.n;}
             bindSlot(slot);return;
@@ -459,7 +468,7 @@ void itemDrag(Act src,Act dst,Event e) {
     bag.focus=src.pane;bag.list[src.pane].select(src.n);bag.fresh();
     auto r=bag.selected();
     if (!r.valid() || (inFight() && r.bag!=player())) return;
-    if(dst.v==Verb::Shortcut) {bag.bind=true;return;}
+    if(dst.v==Verb::Shortcut) {bag.bind=canBindItem(r);return;}
     if (dst.v==Verb::Gear) {
         if(r.bag!=bag.who()) {ui.message(tr("Сначала передайте предмет владельцу слота","Give the item to the slot owner first"));return;}
         if (r.kind==ammo) reload(r.bag,gear(r.bag,dst.n),r.it);

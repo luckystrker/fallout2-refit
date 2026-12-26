@@ -15,7 +15,7 @@ struct SlotPicker {
         return -1;
     }
     void draw(Row source,bool drag)const{
-        if(!source.it || !isMember(source.bag))return;
+        if(!canBindItem(source))return;
         auto& c=canvas();
         auto r=tray(drag);
         if(drag){c.metal(r);ui.add(r,{});}
@@ -47,7 +47,7 @@ struct SlotPicker {
 };
 void bindSlot(int slot,bool clear=false) {
     auto row=bag.selected();
-    if (slot<0 || slot>9 || !row.it || !isMember(row.bag)) {bag.resetModal();return;}
+    if (slot<0 || slot>9 || !canBindItem(row)) {bag.resetModal();return;}
     if(!row.valid() && (bag.equip<0 || gear(row.bag,bag.equip)!=row.it)){bag.resetModal();return;}
     assign(row.bag,slot,clear?0:row.pid);
     ui.message((clear?tr("Слот освобождён","Slot cleared"):row.title)+keys.hint(Slot1+slot));
