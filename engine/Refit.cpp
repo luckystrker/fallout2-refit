@@ -46,4 +46,7 @@
 #include "Survey.h"
 #include "Terrain.h"
 #include "LocalMap.h"
+#include "Travel.h"
+#include "Wasteland.h"
+#include "WorldScreen.h"
 #include "Runtime.h"

@@ -3,6 +3,7 @@
 
 namespace refit {
 void install();
+void worldInput();
 bool pricingForHero();
 bool captureMouse();
 bool wheel(int delta);

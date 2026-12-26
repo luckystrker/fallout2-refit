@@ -87,7 +87,8 @@ namespace var {
 #define VARD(name,type) type* name=nullptr;
 #define VARP(name,type) type* name=nullptr;
 #include "FalloutEngine/Variables_def.h"
-long getInt(DWORD a) {return a==FO_VAR_wmMaxMapNum?160:0;}
+std::map<DWORD,long> variables={{FO_VAR_wmMaxMapNum,160}};
+long getInt(DWORD a) {return variables[a];}
 }
 namespace util {
 using namespace fo::util;
@@ -124,7 +125,7 @@ Obj* GetItemPtrSlot(Obj* p,fo::InvenType slot) {
     if (p && p==var::inven_dude) return slot==0?var::i_worn:slot==1?var::i_rhand:var::i_lhand;
     return worn[p][int(slot)];
 }
-fo::Window* GetWindow(long) {return nullptr;}
+fo::Window* GetWindow(long id) {return id>=0 && id<50 && var::window_index[id]<var::num_windows?var::window[var::window_index[id]]:nullptr;}
 }
 namespace func {
 using namespace fo::func;
@@ -169,3 +170,4 @@ DWORD GetLoopFlags(){return preview::flags;}
 #include "GameItems.h"
 #include "GameDataMock.h"
 #include "SceneMock.h"
+#include "WorldMock.h"

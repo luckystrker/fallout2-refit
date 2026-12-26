@@ -39,3 +39,7 @@ WRAP_WATCOM_FUNC0(long, wmCarCurrentArea)
 WRAP_WATCOM_FFUNC3(long, tile_num, long, x, long, y, long, elevation)
 WRAP_WATCOM_FUNC1(long, automapDisplayMap, long, map)
 WRAP_WATCOM_FUNC1(long, wmMapIdxIsSaveable, long, map)
+
+WRAP_WATCOM_FUNC3(long, wmFindCurSubTileFromPos, long, x, long, y, long**, slot)
+WRAP_WATCOM_FUNC2(long, wmWorldPosInvalid, long, x, long, y)
+WRAP_WATCOM_FUNC2(void, mouse_set_position, long, x, long, y)

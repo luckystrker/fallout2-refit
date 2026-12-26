@@ -52,6 +52,12 @@ Obj* item(Obj* owner,int pid,int fid,int kind,Str name,int wt,int cost,int count
     return o;
 }
 void setup() {
+    const auto& palette=preview::files.at(-10);
+    for(int i=0;i<256;++i) {
+        world::cmap[i].R=palette[i*3];
+        world::cmap[i].G=palette[i*3+1];
+        world::cmap[i].B=palette[i*3+2];
+    }
     world::scr_size.offx=1279;world::scr_size.offy=719;
     hero=personAt(1,11,"Избранный");
     friend1=personAt(17,12,"Сулик",38);

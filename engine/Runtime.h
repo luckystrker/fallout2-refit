@@ -10,9 +10,20 @@ View* viewFor(Screen k) {
     if(k==Screen::Inventory || k==Screen::Loot || k==Screen::Trade)return &bagView;
     if(k==Screen::Journal)return &pipView;
     if(k==Screen::Area)return &localView;
+    if(k==Screen::Map)return &worldView;
     return nullptr;
 }
-bool active() { return enabled && ui.kind!=Screen::None && !ui.lock; }
+bool otherWindow(){
+    if(sfall::GetLoopFlags() & (sfall::COUNTERWIN|sfall::SPECIAL))return true;
+    if(!ui.surface.ready())return false;
+    int index=world::window_index[ui.surface.id];
+    for(int n=index+1;n<int(world::num_windows) && n<50;++n){
+        auto* w=world::window[n];
+        if(w && !(w->flags&fo::WinFlags::Hidden) && (w->flags&fo::WinFlags::Exclusive))return true;
+    }
+    return false;
+}
+bool active() { return enabled && ui.kind!=Screen::None && !ui.lock && !otherWindow(); }
 bool captureMouse() {return active();}
 void enqueue(int type,int code) {
     long x=0,y=0;
@@ -83,6 +94,7 @@ Screen mode() {
     if (m&sfall::BARTER) return Screen::Trade;
     if (m&sfall::INTFACELOOT) return Screen::Loot;
     if ((m&sfall::INVENTORY) && !(m&(sfall::INTFACEUSE|sfall::INTFACELOOT|sfall::BARTER))) return Screen::Inventory;
+    if (m&sfall::WORLDMAP) return Screen::Map;
     return Screen::None;
 }
 void changeMode(DWORD state) {
@@ -207,7 +219,10 @@ void frame() {
         return;
     }
     if (!sfall::IsGameLoaded())return;
-    if (sfall::GetLoopFlags() & (sfall::COUNTERWIN|sfall::SPECIAL)) return;
+    if (otherWindow()) {
+        ui.events.clear();ui.pressed={};ui.dragging=false;ui.dirty=true;
+        return;
+    }
     inFrame=true;
     if(player())quests.scan();
     Screen desired=mode();

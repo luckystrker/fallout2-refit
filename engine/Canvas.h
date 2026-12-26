@@ -224,19 +224,19 @@ struct Canvas {
                 px[y*w+x]=lut[px[y*w+x]];
     }
     void dim(Rect r) {
+        // The order of Fallout's palette is not monotonic. Going forward by
+        // two indices could turn shadow into bright yellow or animated pixels.
         static auto tones=[] {
             std::array<Byte,256> lut{};
-            for (int i=0;i<256;++i) {
-                auto n=std::min(227,i+2);
-                if(i<16)n=std::min(15,i+6);
-                if(i>=56 && i<69)n=std::min(68,i+6);
-                if(i>=69 && i<=75)n=std::min(75,i+3);
-                if(i>=85 && i<=100)n=std::min(100,i+6);
-                if(i>=126 && i<=140)n=std::min(140,i+7);
-                if(i>=141 && i<=155)n=std::min(155,i+5);
-                if(i>=196 && i<=220)n=(i>=215 && i<220)?89:14;
-                if(i>=220 && i<=228)n=std::min(228,i+3);
-                lut[i]=Byte(i?n:0);
+            for (int i=1;i<256;++i) {
+                auto from=world::cmap[i];
+                int best=INT_MAX;
+                for(int k=1;k<=228;++k) {
+                    auto rgb=world::cmap[k];
+                    int dr=from.R*5-rgb.R*9,dg=from.G*5-rgb.G*9,db=from.B*5-rgb.B*9;
+                    int distance=3*dr*dr+5*dg*dg+2*db*db;
+                    if(distance<best){best=distance;lut[i]=Byte(k);}
+                }
             }
             return lut;
         }();

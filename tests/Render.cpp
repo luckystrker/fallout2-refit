@@ -4,6 +4,7 @@
 #include "BookChecks.h"
 #include "MapChecks.h"
 #include "SavedTown.h"
+#include "WorldChecks.h"
 
 int main(int argc,char** argv) {
     try {
@@ -16,6 +17,7 @@ int main(int argc,char** argv) {
         scene::book();
         scene::location();
         scene::savedTown();
+        scene::worldMap();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {

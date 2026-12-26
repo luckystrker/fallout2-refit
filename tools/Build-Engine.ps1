@@ -47,6 +47,13 @@ Edit-RefitSource InputFuncs.cpp @(
     @('std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));','if (refit::captureMouse()) MouseState.rgbButtons[0] = MouseState.rgbButtons[1] = 0;' + $nl + '        std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));'),
     @('HookCommon::KeyPressHook(&dxKey,', 'if (refit::key(dxKey,state != 0)) { buf[i].dwOfs = 102; continue; }' + $nl + '                HookCommon::KeyPressHook(&dxKey,')
 )
+# Only the outer map loop should handle a town entry. The town selector and
+# encounter dialogs call get_input recursively and must receive normal input.
+Edit-RefitSource Modules/Worldmap.cpp @(
+    @('#include "Worldmap.h"', '#include "Worldmap.h"' + $nl + '#include "../Bridge.h"'),
+    @('jmp  fo::funcoffs::get_input_;', 'call fo::funcoffs::get_input_;' + $nl +
+       '        pushad;' + $nl + '        call refit::worldInput;' + $nl + '        popad;' + $nl + '        ret;')
+)
 # Let the original sfall price hook calculate the final offer prices. A sale
 # to a party inventory still uses the player as negotiator, independent of bag.
 $prices = @"
