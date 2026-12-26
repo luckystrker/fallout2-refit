@@ -30,8 +30,8 @@ struct Cockpit {
         original=-1;saved=nullptr;
     }
     void leave(bool snapshot=false){
-        // An immediate save or a called shot can run synchronously between
-        // polls. Keep only the passive bar and numeric combat history.
+        // Native confirmations, quick saves and aimed attacks keep a passive
+        // strip only. Never leave any of its interactions alive underneath.
         frozen=snapshot && (live || frozen) && !off && !hidden && original>0 && pane.exists(Dock::Bar);
         if(live && !off)backdrop.remember(pane,hidden);
         trail.reset();objectsMenu.reset(pane);tactics.reset(frozen);camera.cancel();
@@ -286,16 +286,18 @@ struct Cockpit {
     }
     void update(bool inField){
         swallow=false;
+        bool showing=inField && !off && screenW()>=800 && screenH()>=480 && inLocation() &&
+            !game::intface_is_hidden() && world::interfaceWindow>0 && lookup(world::interfaceWindow);
+        bool prompt=showing && blockedByGame();
         if(frozen){
-            if(ui.kind==Screen::Aim)return;
+            if(ui.kind==Screen::Aim || (prompt && !hidden && saved==lookup(original) && original==world::interfaceWindow))return;
             if(!inField && !saveView.picking &&
                 (sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))==sfall::SAVEGAME)return;
             frozen=false;
         }
         if(inField && sfall::IsGameLoaded())feed.read();
-        if(!inField || off || screenW()<800 || screenH()<480 || !inLocation() || game::intface_is_hidden() ||
-            world::interfaceWindow<=0 || !lookup(world::interfaceWindow) || blockedByGame()){
-            if(live || original!=-1)leave();
+        if(!showing || prompt){
+            if(live || original!=-1)leave(prompt && live);
             return;
         }
         if(!live || !owner.matches()){

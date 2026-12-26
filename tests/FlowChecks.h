@@ -62,6 +62,14 @@ void flows(){
     windowActivation(true);frame();
     mouse(0,false);check(fieldInput(-1)==-1,"No delayed inventory after focus returns");
     int beforeSave=deck.pane[Dock::Bar].surface.id;
+    int nativeConfirm=sourceWindow();
+    frame();frame();
+    check(deck.frozen && !deck.live && hiddenWindow(world::interfaceWindow) &&
+          deck.pane[Dock::Bar].surface.id==beforeSave && deck.pane[Dock::Bar].areas.empty() && !deck.captured(),
+          "The native prompt retains the panel without accepting field input");
+    game::win_delete(nativeConfirm);frame();
+    check(!deck.frozen && deck.live && !deck.pane[Dock::Bar].areas.empty() &&
+          deck.pane[Dock::Bar].surface.id==beforeSave,"Restore live input after cancel");
     preview::flags=sfall::COMBAT|sfall::PCOMBAT;
     aimView=AimView{};aimView.native=sourceWindow(504,309);aimView.target=friend1;aimView.captured=255;
     tactics.numbers.seen[friend1->id]={int(friend1->tile),43};
@@ -214,6 +222,16 @@ void flows(){
     check(saveView.finished && !saveView.choice && preview::engineLoads==before,"Cancel before engine I/O");
     detach(false);saveView=SaveView{};game::win_delete(world::lsgwin);pollMode(sfall::ESCMENU);
     check(current==&pauseView && !ui.lock && !pauseView.sent,"Return to pause after cancel");
+    button(DIK_E);button(DIK_Y);frame();
+    check(pauseView.modal() && !pauseView.agree && !world::game_user_wants_to_quit && !ui.lock,
+        "Queued events cannot confirm the menu");
+    button(DIK_F8);frame();check(current==&pauseView && pauseView.modal(),"No fallback during confirmation");
+    button(DIK_ESCAPE);frame();
+    check(!pauseView.modal() && active() && !world::game_user_wants_to_quit,"Escape keeps pause open");
+    button(DIK_E);frame();button(DIK_TAB);frame();button(DIK_RETURN);frame();
+    check(ui.lock && world::game_user_wants_to_quit==2 && ui.reply==-1,
+        "Confirm returns to the main menu through the existing game loop");
+    world::game_user_wants_to_quit=0;
     game::win_delete(world::optnwin);pollMode(0);
     check(deck.live && !current && ui.events.empty(),"Back in field with no queued events");
     leaveField();

@@ -2,14 +2,14 @@
 #pragma once
 namespace refit {
 struct MenuView final:View {
-    bool title=false;
+    bool title=false,confirming=false,agree=false;
     DWORD sent=0;
     int focus=0;
     static constexpr unsigned mainKeys[]={0,DIK_N,DIK_L,DIK_O,DIK_I,DIK_C,DIK_E};
     static constexpr unsigned pauseKeys[]={DIK_ESCAPE,DIK_S,DIK_L,DIK_P,DIK_E};
     const char* caption(int i)const {
         const char* main[]={tr("Продолжить","Continue"),tr("Новая игра","New Game"),tr("Загрузить","Load Game"),tr("Настройки","Preferences"),tr("Вступление","Intro"),tr("Авторы","Credits"),tr("Выход","Exit")};
-        const char* pause[]={tr("Продолжить игру","Resume game"),tr("Сохранить","Save Game"),tr("Загрузить","Load Game"),tr("Настройки","Preferences"),tr("Выход","Exit")};
+        const char* pause[]={tr("Продолжить игру","Resume game"),tr("Сохранить","Save Game"),tr("Загрузить","Load Game"),tr("Настройки","Preferences"),tr("Главное меню","Main menu")};
         return title?main[i]:pause[i];
     }
     explicit MenuView(bool title):title(title){}
@@ -19,6 +19,7 @@ struct MenuView final:View {
     bool available()const override{
         return source()>0 && lookup(source()) && (title?sprites.get(artBase+140).width==640:true);
     }
+    bool modal()const override{return confirming;}
     bool restoreOnExit()const override{return !title;}
     Rect layout()const override{return title?Rect{0,0,640,480}:Rect{0,0,310,338};}
     Rect placement(Rect r)const override{
@@ -27,7 +28,7 @@ struct MenuView final:View {
         return {(screenW()-w)/2,(screenH()-h)/2,w,h};
     }
     void init()override{
-        sent=0;focus=0;
+        sent=0;focus=0;confirming=agree=false;
         auto& c=ui.background;
         if(title){
             catalogue.read();
@@ -64,6 +65,17 @@ struct MenuView final:View {
                 if(!ui.status.empty())c.text({16,405,280,22},ui.status,amber);
             }
         }else{
+            if(confirming){
+                c.text({20,19,c.w-40,33},caption(4),cream,1,true);
+                c.glass({24,60,c.w-48,126});
+                c.text({40,79,c.w-80,24},tr("Вернуться в меню?","Return to main menu?"),cream,1,true);
+                c.text({40,117,c.w-80,22},tr("Несохранённый прогресс","Unsaved progress"),amber,1,true);
+                c.text({40,138,c.w-80,22},tr("будет потерян.","will be lost."),amber,1,true);
+                ui.keycap({28,195,c.w-56,40},{Verb::Confirm},tr("Выйти в меню","Return to menu"),"[Y]",agree);
+                ui.keycap({28,242,c.w-56,40},{Verb::Cancel},tr("Отмена","Cancel"),"[Esc / N]",!agree);
+                c.text({28,c.h-45,c.w-56,25},"[Y]   /   [N]",green,1);
+                return;
+            }
             c.text({20,19,c.w-40,33},tr("ПАУЗА","PAUSED"),cream,1,true);
             for(int i=0;i<count();++i){
                 Act a{Verb::Button,i};
@@ -83,8 +95,26 @@ struct MenuView final:View {
         if(!saved)ui.message(tr("Язык изменён до выхода из игры","Language changed for this session only"));
         ui.dirty=true;
     }
+    void confirm(bool yes){
+        if(title || !confirming || sent)return;
+        confirming=agree=false;focus=0;
+        ui.events.clear();ui.tip.clear();ui.over={};ui.dirty=true;
+        if(!yes || current!=this || ui.kind!=Screen::Pause || !sfall::IsGameLoaded() ||
+           !(sfall::GetLoopFlags()&sfall::ESCMENU) || world::game_user_wants_to_quit || otherModal())return;
+        // Match the result of Fallout's pause-menu confirmation. The game
+        // unwinds its own option screen, combat and map before returning home.
+        clickSound(true);
+        ui.lock=true;
+        world::game_user_wants_to_quit=2;
+    }
     void choose(int i){
-        if(!ready(i) || sent)return;
+        if(!ready(i) || sent || confirming)return;
+        if(!title && i==4){
+            confirming=true;agree=false;
+            ui.events.clear();ui.tip.clear();ui.over={};ui.dirty=true;
+            clickSound(true);
+            return;
+        }
         focus=i;
         if(title)session.resumeSlot=i==0?catalogue.resume()->number:0;
         clickSound(true);
@@ -95,12 +125,24 @@ struct MenuView final:View {
     }
     void close()override{choose(title?6:0);}
     void click(Act a,Event e,bool)override{
+        if(confirming){
+            if(e.code || a.v==Verb::Cancel)confirm(false);
+            else if(a.v==Verb::Confirm)confirm(true);
+            return;
+        }
         if(e.code){if(!title)choose(0);return;}
         if(a.v==Verb::Language)switchTo(a.n);
         if(a.v==Verb::Button)choose(a.n);
     }
     void key(Event e)override{
         int k=e.code;
+        if(confirming){
+            if(k==DIK_ESCAPE || k==DIK_N)confirm(false);
+            else if(k==DIK_Y && !e.ctrl && !e.alt)confirm(true);
+            else if(k==DIK_TAB || k==DIK_UP || k==DIK_DOWN || k==DIK_LEFT || k==DIK_RIGHT)agree=!agree;
+            else if(k==DIK_RETURN || k==DIK_SPACE)confirm(agree);
+            return;
+        }
         if(title && e.ctrl && k==DIK_L){switchTo(uiEnglish?Russian:English);return;}
         if(k==DIK_UP || k==DIK_DOWN || k==DIK_TAB) {
             int n=k==DIK_UP || (k==DIK_TAB && e.shift)?-1:1;

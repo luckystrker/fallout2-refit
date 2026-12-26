@@ -34,6 +34,7 @@ world-town|Входы в город|Town entrances
 +|Система|System
 title|Главное меню|Main menu
 pause|Пауза|Pause
+pause-exit|Возврат в меню|Return to menu
 load|Загрузка игры|Load game
 save-name|Имя сохранения|Save name
 display|Настройки интерфейса|Interface settings

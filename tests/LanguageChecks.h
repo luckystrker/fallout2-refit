@@ -68,7 +68,7 @@ void matchedScreens(){
     check(chordName(DIK_NUMPAD7+Ctrl)=="Ctrl+Num 7" && scanName(DIK_DELETE)=="Del","Physical key labels");
     beginView(Screen::Settings);v.collect(Controls);v.moveFocus(8);show("controls");
     v.collect(Display);show("display");
-    beginView(Screen::Pause);show("pause");
+    beginView(Screen::Pause);show("pause");press(DIK_E);show("pause-exit");press(DIK_N);
     beginView(Screen::Inventory);show("pack");
     bag.twoBags=true;bag.rebuild();show("packs");
     world::target_stack[0]=chest;beginView(Screen::Loot);show("chest");
