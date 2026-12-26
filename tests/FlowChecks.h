@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+// Drive the real mode changes, dispatch queue and frame loop against memory
+// only. No window handles, game process, DirectInput device or OS events.
+namespace scene {
+using namespace refit;
+void pollMode(DWORD m){
+    preview::flags=m;
+    changeMode(m);
+    frame();
+}
+bool button(int code){
+    bool down=refit::key(code,true);
+    check(refit::key(code,false)==down,"Dispatch key release to the same owner");
+    return down;
+}
+void pointAt(Act act){
+    auto& s=ui.surface;
+    for(auto& a:ui.areas)if(a.action==act && a.enabled){
+        preview::mx=s.rect.x+(a.box.cx()*s.rect.w+s.raster.w/2)/s.raster.w;
+        preview::my=s.rect.y+(a.box.cy()*s.rect.h+s.raster.h/2)/s.raster.h;
+        return;
+    }
+    throw std::runtime_error("Missing live action "+statsPair(int(act.v),act.n));
+}
+int sourceWindow(int w=320,int h=240){
+    return int(game::win_add(42,47,w,h,black,fo::WinFlags::Exclusive));
+}
+bool hiddenWindow(int id){
+    return lookup(id) && (lookup(id)->flags&fo::WinFlags::Hidden);
+}
+void flows(){
+    setup();settings.defaults();settings.apply();session.reset();
+    preview::flags=0;world::map_elevation=0;
+    world::game_user_wants_to_quit=world::loadingGame=0;
+    hero->tile=20100;friend1->tile=20503;
+    enterField();
+    check(button(DIK_F8) && deck.off && !hiddenWindow(world::interfaceWindow),"Field fallback");
+    frame();check(!deck.live && !button(DIK_I),"Field fallback passes native commands");
+    check(button(DIK_F8) && !deck.off,"Enable dashboard");
+    frame();check(deck.live && hiddenWindow(world::interfaceWindow),"Reattach field");
+    check(refit::key(DIK_I,true) && fieldInput(-1)=='i',"Field command to stock inventory");
+    world::i_wid=sourceWindow();
+    pollMode(sfall::INVENTORY);
+    check(refit::key(DIK_I,false) && current==&bagView && !deck.live && active() &&
+        hiddenWindow(world::i_wid) && !hiddenWindow(ui.surface.id),"Single visible inventory, release owned by field");
+    check(!refit::key(DIK_LCONTROL,true) && button(DIK_F) && !refit::key(DIK_LCONTROL,false),"Chord inside screen");
+    button(DIK_C);button(DIK_N);button(DIK_B);frame();
+    check(bag.edit==0 && bag.list[0].rows.size()==1 && bag.selected().it==med && !ui.lock,"Type, filter and intercept screen shortcuts in a single poll");
+    button(DIK_ESCAPE);frame();
+    check(bag.edit<0 && active(),"First escape only leaves search");
+    pointAt({Verb::Select,0});mouse(1,true);mouse(1,false);frame();
+    check(bag.popup && captureMouse(),"Button pair to context menu");
+    button(DIK_ESCAPE);frame();check(!bag.popup && active(),"Close just the item menu");
+    int modal=sourceWindow();frame();
+    check(!active() && !button(DIK_ESCAPE),"Original modal owns its escape");
+    game::win_delete(modal);frame();
+    check(active() && !ui.lock,"Resume after native prompt");
+    button(DIK_F8);frame();
+    check(current==nullptr && bypass && !hiddenWindow(world::i_wid) && !captureMouse(),"F8 shows original");
+    frame();check(!current && !button(DIK_ESCAPE),"Keep fallback until inventory exits");
+    game::win_delete(world::i_wid);
+    pollMode(0);check(deck.live && !bypass,"Back on map");
+    world::i_wid=sourceWindow();pollMode(sfall::INVENTORY);
+    check(current==&bagView && bag.edit<0 && bag.list[0].query.empty(),"Reopen clean inventory");
+    pointAt({Verb::Select,1});mouse(0,true);frame();
+    check(ui.pressed==Act{Verb::Select,1},"Hold item");
+    preview::tapped=0;button(DIK_P);frame();
+    check(preview::tapped==DIK_ESCAPE && ui.lock && nextScreenKey==DIK_P && button(DIK_ESCAPE),"Do not leak a second escape");
+    game::win_delete(world::i_wid);
+    pollMode(0);
+    check(preview::tapped==DIK_P && !nextScreenKey && captureMouse(),"Deferred Pip-Boy and held click cannot select scenery");
+    mouse(0,false);frame();check(!captureMouse(),"Release former screen's held click");
+    world::pip_win=sourceWindow(640,480);pollMode(sfall::PIPBOY);
+    check(current==&pipView && active() && hiddenWindow(world::pip_win),"Switch to Pip-Boy");
+    button(DIK_ESCAPE);frame();check(ui.lock,"Close Pip-Boy");
+    game::win_delete(world::pip_win);pollMode(0);
+    world::i_wid=sourceWindow();world::target_stack[0]=chest;
+    world::target_curr_stack=world::curr_stack=0;pollMode(sfall::INTFACELOOT);
+    check(current==&bagView && ui.kind==Screen::Loot && !bag.list[1].rows.empty(),"Open real loot controller");
+    int src=ui.surface.id;game::win_delete(src);frame();
+    check(!current && bypass && !hiddenWindow(world::i_wid),"Lost surface restores original");
+    game::win_delete(world::i_wid);pollMode(0);
+    world::optnwin=sourceWindow();
+    pollMode(sfall::ESCMENU);
+    check(current==&pauseView && active(),"Pause");
+    button(DIK_L);frame();
+    check(preview::tapped==DIK_L && ui.lock,"Load command from pause");
+    pollMode(sfall::ESCMENU|sfall::LOADGAME);
+    check(!current && !hiddenWindow(world::optnwin),"Restore native pause source");
+    world::lsgwin=sourceWindow();saveView.prepare(false,0);
+    frame();
+    check(current==&saveView && active(),"Load selector");
+    int before=preview::engineLoads;
+    button(DIK_ESCAPE);frame();
+    check(saveView.finished && !saveView.choice && preview::engineLoads==before,"Cancel before engine I/O");
+    detach(false);saveView=SaveView{};game::win_delete(world::lsgwin);pollMode(sfall::ESCMENU);
+    check(current==&pauseView && !ui.lock && !pauseView.sent,"Return to pause after cancel");
+    game::win_delete(world::optnwin);pollMode(0);
+    check(deck.live && !current && ui.events.empty(),"Back in field with no queued events");
+    leaveField();
+    enabled=true;game::allowWindows=true;preview::loaded=false;
+    world::main_window=sourceWindow(640,480);
+    world::setInt(0x519504)=1;pollMode(0);
+    check(current==&titleView && hiddenWindow(world::main_window),"Main menu without loaded player");
+    button(DIK_F8);frame();frame();
+    check(!current && !hiddenWindow(world::main_window),"Keep original title after F8");
+    world::setInt(0x519504)=0;frame();
+    game::win_delete(world::main_window);world::main_window=0;
+    preview::loaded=true;enabled=game::allowWindows=false;
+    check(world::num_windows==1 && !bypass && !current,"No leaked UI surface");
+}
+}

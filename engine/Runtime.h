@@ -34,7 +34,10 @@ bool otherWindow(){
 }
 bool MenuView::otherModal()const{return otherWindow();}
 bool active() { return enabled && ui.kind!=Screen::None && !ui.lock && !otherWindow(); }
-bool captureMouse() {return active() || deck.captured();}
+// A press owned by a panel can outlive the panel (Escape while dragging).
+// Keep the game's original mouse handler from seeing that press on the map.
+bool heldMouse[2]={};
+bool captureMouse() {return active() || heldMouse[0] || heldMouse[1] || deck.captured();}
 void enqueue(int type,int code) {
     long x=0,y=0;
     game::mouse_get_position(&x,&y);
@@ -65,6 +68,8 @@ bool key(unsigned scanCode,bool down) {
     }
     swallowed[scanCode]=false;
     if (!active()) {
+        if (ui.lock && !pipView.waiting && !otherWindow() && !modifier(scanCode) && !(alt() && scanCode==DIK_F4))
+            return swallowed[scanCode]=true;
         return swallowed[scanCode]=deck.press(scanCode);
     }
     if (active() && current==&settingsView && settingsView.capture && !(alt() && scanCode==DIK_F4)){
@@ -83,8 +88,14 @@ bool key(unsigned scanCode,bool down) {
     return true;
 }
 void mouse(unsigned button,bool down) {
-    if (active() && button<2) enqueue(down?1:2,button);
-    else if(enabled)deck.mouse(button,down);
+    if (!enabled || button>=2)return;
+    if (active()) {
+        if (down || heldMouse[button])enqueue(down?1:2,button);
+        heldMouse[button]=down;
+    } else {
+        if(!down)heldMouse[button]=false;
+        deck.mouse(button,down);
+    }
 }
 
 void detach(bool restore) {
@@ -217,8 +228,12 @@ void process(Event e) {
     if (e.type==3) {
         current->scroll(target.action,e.code);
     } else if (e.type==1) {
-        ui.downX=e.x;ui.downY=e.y;ui.pressed=target.action;ui.dragging=false;
+        if(ui.downButton>=0 && ui.downButton!=e.code)return;
+        ui.downButton=e.code;ui.downX=e.x;ui.downY=e.y;
+        ui.pressed=target.enabled?target.action:Act{};ui.dragging=false;
     } else {
+        if(ui.downButton!=e.code)return;
+        ui.downButton=-1;
         Act a=target.action;
         bool twice=ui.previous==a && nowMs()-ui.lastClick<370 && !e.code;
         if (ui.dragging && !e.code) {
@@ -257,7 +272,7 @@ void frame() {
     }
     if (!sfall::IsGameLoaded() && !saveView.picking && !atMainMenu() && !(sfall::GetLoopFlags()&sfall::OPTIONS))return;
     if (otherWindow()) {
-        ui.events.clear();ui.pressed={};ui.dragging=false;ui.dirty=true;
+        ui.events.clear();ui.pressed={};ui.downButton=-1;ui.dragging=false;ui.dirty=true;
         return;
     }
     inFrame=true;

@@ -86,8 +86,8 @@ struct Surface {
         if (owner->flags&fo::WinFlags::Hidden) game::win_show(id);
         else game::win_draw(id);
     }
-    int localX(int x) const {return rect.w?(x-rect.x)*raster.w/rect.w:0;}
-    int localY(int y) const {return rect.h?(y-rect.y)*raster.h/rect.h:0;}
+    int localX(int x) const {return rect.w && x>=rect.x?(x-rect.x)*raster.w/rect.w:-1;}
+    int localY(int y) const {return rect.h && y>=rect.y?(y-rect.y)*raster.h/rect.h:-1;}
 };
 Rect centerRect(int w,int h,int scale) {
     int maxScale=std::min((screenW()-6)*1000/w,(screenH()-6)*1000/h);
@@ -104,7 +104,7 @@ struct Panel {
     std::vector<Hotspot> areas;
     std::deque<Event> events;
     std::vector<std::pair<int,fo::Window*>> hidden;
-    int mx=-1,my=-1,downX=0,downY=0;
+    int mx=-1,my=-1,downX=0,downY=0,downButton=-1;
     Act over,pressed,previous;
     bool dirty=false,dragging=false,lock=false,english=false;
     DWORD lastHover=0,lastClick=0,changed=0,lastDraw=0;

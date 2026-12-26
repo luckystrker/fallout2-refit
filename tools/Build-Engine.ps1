@@ -51,7 +51,12 @@ Edit-RefitSource InputFuncs.cpp @(
     @('#include "Modules\HookScripts\Common.h"', '#include "Modules\HookScripts\Common.h"' + $nl + '#include "Bridge.h"'),
     @('if (useScrollWheel) {', 'if (MouseState.lZ && refit::wheel(MouseState.lZ)) MouseState.lZ = 0;' + $nl + '        if (useScrollWheel) {'),
     @('std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));','if (refit::captureMouse()) MouseState.rgbButtons[0] = MouseState.rgbButtons[1] = 0;' + $nl + '        std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));'),
-    @('HookCommon::KeyPressHook(&dxKey,', 'if (refit::key(dxKey,state != 0)) { keysDown[buf[i].dwOfs] = 0; buf[i].dwOfs = 102; continue; }' + $nl + '                HookCommon::KeyPressHook(&dxKey,')
+    # Leave peeks side-effect free. Return only events the engine is meant to
+    # handle, preserving their order and the true keyboard scan codes.
+    @('onInputLoop.invoke();','if (d & DIGDD_PEEK) return RealDevice->GetDeviceData(a, buf, count, d);' + $nl + '        onInputLoop.invoke();'),
+    @('for (DWORD i = 0; i < *count; i++) {','DWORD total = *count; *count = 0;' + $nl + '            for (DWORD i = 0; i < total; i++) {'),
+    @('HookCommon::KeyPressHook(&dxKey,', 'if (refit::key(dxKey,state != 0)) { keysDown[buf[i].dwOfs] = 0; continue; }' + $nl + '                HookCommon::KeyPressHook(&dxKey,'),
+    @('onKeyPressed.invoke(buf[i].dwOfs, (state > 0));','onKeyPressed.invoke(buf[i].dwOfs, (state > 0));' + $nl + '                if (*count != i) buf[*count] = buf[i];' + $nl + '                ++(*count);')
 )
 # The sfall hooks still validate saving in combat, persist script state and
 # restore addons on load. Refit only chooses the folder, mode and description.

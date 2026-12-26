@@ -6,6 +6,7 @@ namespace preview {
 int refusedAt=-1,moved=0,failTransaction=0;
 long mx=0,my=0;
 int tapped=0;
+bool loaded=true;
 void sync(Obj* p) {
     auto& b=bags[p];
     p->invenTable=b.empty()?nullptr:b.data();
@@ -128,6 +129,6 @@ void RefitPrice(long& pc,long& npc) {
     pc=preview::func::item_total_cost(preview::var::ptable);
     npc=preview::func::barter_compute_value(nullptr,nullptr);
 }
-bool IsGameLoaded(){return true;}
+bool IsGameLoaded(){return preview::loaded;}
 void __stdcall TapKey(unsigned long key){preview::tapped=key;}
 }
