@@ -102,11 +102,21 @@ Str scanName(int k){
         case DIK_LCONTROL:return tr("Левый Ctrl","Left Ctrl");case DIK_RCONTROL:return tr("Правый Ctrl","Right Ctrl");
         case DIK_F11:return "F11";case DIK_F12:return "F12";case DIK_GRAVE:return "~";
         case DIK_NEXT:return "PgDn";case DIK_PRIOR:return "PgUp";
+        case DIK_END:return "End";case DIK_INSERT:return "Ins";case DIK_DELETE:return "Del";
+        case DIK_CAPITAL:return "Caps Lock";case DIK_SCROLL:return "Scroll Lock";
+        case DIK_NUMLOCK:return "Num Lock";case DIK_NUMPADENTER:return "Num Enter";
+        case DIK_ADD:return "Num +";case DIK_SUBTRACT:return "Num -";
+        case DIK_MULTIPLY:return "Num *";case DIK_DIVIDE:return "Num /";case DIK_DECIMAL:return "Num .";
+        case DIK_LBRACKET:return "[";case DIK_RBRACKET:return "]";
+        case DIK_APOSTROPHE:return "'";case DIK_BACKSLASH:return "\\";case DIK_SEMICOLON:return ";";
+        case 0xC5:return "Pause"; // DIK_PAUSE is absent in the legacy DirectInput header.
+        case DIK_SYSRQ:return "PrtSc";
         case DIK_COMMA:return ",";case DIK_PERIOD:return ".";case DIK_SLASH:return "/";
         case DIK_MINUS:return "-";case DIK_EQUALS:return "=";
     }
+    if(keypadDigit(k)!=k)return "Num "+scanName(keypadDigit(k));
     char name[64]{};
-    if(GetKeyNameTextA(((k&127)<<16)|((k&128)<<17),name,sizeof name))return name;
+    if(GetKeyNameTextA(((k&127)<<16)|((k&128)<<17),name,sizeof name) && !(uiEnglish && usesCyrillic(name)))return name;
     return "#"+num(k);
 }
 Str chordName(int code){

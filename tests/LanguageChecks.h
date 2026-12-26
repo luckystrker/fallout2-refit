@@ -58,6 +58,11 @@ void matchedScreens(){
     auto& v=settingsView;
     beginView(Screen::Guide);show("help");
     guide.section(GuideView::Objects);show("help-items");
+    press(DIK_9);show("help-text");
+    check(guide.topic==GuideView::TextAndLog,"Help for input and journal");
+    press(DIK_END);show("help-journal");
+    check(guide.offset>0 && guide.entries.back().key.find("F /")==0,"Read the last journal shortcut");
+    check(chordName(DIK_NUMPAD7+Ctrl)=="Ctrl+Num 7" && scanName(DIK_DELETE)=="Del","Physical key labels");
     beginView(Screen::Settings);v.collect(Controls);v.moveFocus(8);show("controls");
     v.collect(Display);show("display");
     beginView(Screen::Pause);show("pause");

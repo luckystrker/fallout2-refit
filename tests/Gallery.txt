@@ -32,7 +32,8 @@ load|Загрузка игры|Load game
 save-name|Имя сохранения|Save name
 display|Настройки интерфейса|Interface settings
 controls|Клавиши|Key bindings
-help-items|Справка|Help
+help-items|Справка по предметам|Item shortcuts
+help-text|Поиск и журнал|Search and log
 +|Компактный режим|Compact layout
 field-small-party|Бой в 800 × 480|Combat at 800 × 480
 small-inventory|Инвентарь|Inventory

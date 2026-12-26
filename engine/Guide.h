@@ -4,13 +4,13 @@ namespace refit {
 // Fallout's original help is a static picture drawn in a separate palette.
 // Build the replacement from the same profile the game uses for input.
 struct GuideView final:View {
-    enum Topic { Explore, Viewport, Objects, Skirmish, Friends, BeltKeys, Expertise, System, TopicCount };
+    enum Topic { Explore, Viewport, Objects, Skirmish, Friends, BeltKeys, Expertise, System, TextAndLog, TopicCount };
     struct Entry{Str action,key;int cmd=0;};
     std::vector<Entry> entries;
     bool open=false,finished=false;
     int topic=0,offset=0,rows=0;
     static const char* name(int tab){
-        const char* names[]={tr("Основное","Basics"),tr("Камера","Camera"),tr("Предметы","Items"),tr("Бой","Combat"),tr("Отряд","Party"),tr("Быстрые слоты","Quick slots"),tr("Навыки","Skills"),tr("Игра","Game")};
+        const char* names[]={tr("Основное","Basics"),tr("Камера","Camera"),tr("Предметы","Items"),tr("Бой","Combat"),tr("Отряд","Party"),tr("Быстрые слоты","Quick slots"),tr("Навыки","Skills"),tr("Игра","Game"),tr("Поиск и журнал","Search and log")};
         return names[limit(tab,0,TopicCount-1)];
     }
     Rect layout()const override{return {0,0,screenW()>=960?940:790,screenH()>=586?570:472};}
@@ -34,7 +34,7 @@ struct GuideView final:View {
             list({Outline,Labels});
             note(tr("Действия с объектом","Object actions"),tr("ПКМ","Right-click"));
             note(tr("Поиск в текущем списке","Search current list"),"Ctrl+F");
-            note(tr("Между РУ и EN","Toggle RU and EN"),tr("Tab при поиске","Tab in search"));
+            note(tr("Сменить раскладку","Change keyboard layout"),tr("Tab при поиске","Tab in search"));
             note(tr("Сменить категорию","Switch category"),"1 - 7");
             note(tr("Перенести один предмет","Transfer one item"),tr("Двойной щелчок","Double-click"));
             note(tr("Переместить стопку","Move stack"),tr("Shift + ЛКМ","Shift + click"));
@@ -71,8 +71,27 @@ struct GuideView final:View {
             break;
         case System:
             list({Save,Load,QuickSave,QuickLoad,GamePause,DimScreen,Brighten,VolumeDown,VolumeUp});
+            note(tr("Язык в главном меню","Language at main menu"),"Ctrl+L");
+            note(tr("Применить настройки","Apply settings"),"Ctrl+Enter");
             note(tr("Исходный интерфейс","Original interface"),"F8");
             note(tr("Вернуться из окна","Close window"),"Esc");
+            break;
+        case TextAndLog:
+            note(tr("Поиск в текущем списке","Search current list"),"Ctrl+F");
+            note(tr("Раскладка при вводе","Keyboard while typing"),"Tab");
+            note(tr("Выделить всё","Select all"),"Ctrl+A");
+            note(tr("Выделить часть текста","Select text"),tr("Shift + стрелки","Shift + arrows"));
+            note(tr("Перейти на слово","Move by word"),tr("Ctrl + стрелки","Ctrl + arrows"));
+            note(tr("Очистить поле","Clear text"),"Ctrl+Backspace");
+            note(tr("Выйти из поля поиска","Leave search box"),"Esc");
+            note(tr("Разделы Пип-Боя","Pip-Boy sections"),tr("Влево / Вправо","Left / Right"));
+            note(tr("Фильтр заданий","Quest filter"),"1 - 7");
+            note(tr("Перейти к заданию","Select quest"),tr("Вверх / Вниз","Up / Down"));
+            note(tr("В начало или конец","First or last quest"),"Home / End");
+            note(tr("Перелистнуть задания","Page through quests"),"PgUp / PgDn");
+            note(tr("Листать описание","Scroll description"),"Shift + PgUp / PgDn");
+            note(tr("Отметить прочитанным","Mark as read"),"Enter");
+            note(tr("Добавить в избранное","Toggle favorite"),tr("F / ПКМ","F / right-click"));
             break;
         }
     }
@@ -132,7 +151,7 @@ struct GuideView final:View {
         if(k==DIK_UP || k==DIK_DOWN)offset+=k==DIK_UP?-1:1;
         if(k==DIK_PRIOR || k==DIK_NEXT)offset+=k==DIK_PRIOR?-rows:rows;
         if(k==DIK_HOME || k==DIK_END)offset=k==DIK_HOME?0:int(entries.size());
-        if(k>=DIK_1 && k<=DIK_8)section(k-DIK_1);
+        if(k>=DIK_1 && k<=DIK_1+TopicCount-1)section(k-DIK_1);
     }
     void click(Act a,Event,bool)override{
         if(a.v==Verb::Group)section(a.n);
