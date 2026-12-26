@@ -40,6 +40,7 @@ int main(int argc,char** argv) {
                     preview::dump("asset-"+refit::num(id),frame.data,frame.width,frame.height);
                 std::cout<<id<<"  "<<frame.width<<" x "<<frame.height<<"\n";
             }
+            preview::writeFrames("inspect.tsv");
             return 0;
         }
         scene::TestPreferences settingsFile;
@@ -74,6 +75,7 @@ int main(int argc,char** argv) {
         scene::inputChecks();
         scene::screens();
         scene::languages();
+        preview::writeFrames();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {

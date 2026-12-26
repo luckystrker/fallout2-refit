@@ -1,0 +1,40 @@
++|В пути|In the field
+field-explore|Основной экран|Exploration
+field-folded|Панель свёрнута|Folded quick slots
+abilities|Навыки|Skills
+emblems|Значки навыков|Skill icons
+field-combat|Бой и зона движения|Combat and movement
+field-path|Путь и расход ОД|Path and AP cost
+aim|Прицеливание|Called shot
++|Снаряжение|Equipment
+pack|Инвентарь|Inventory
+packs|Два рюкзака|Both packs
+chest|Обыск|Loot
+barter|Торговля|Barter
+comparison|Сравнение оружия|Weapon comparison
++|Отряд|Party
+sheet|Персонаж|Character
+sulik|Карточка спутника|Companion
+behavior|Поведение в бою|Combat behavior
+orders|Приказы отряду|Party orders
+talk|Диалог|Dialogue
+talk-history|История беседы|Review dialogue
++|Пип-Бой и карты|Pip-Boy and maps
+quests|Журнал заданий|Quest log
+alarm|Отдых|Rest
+town|Карта локации|Local map
+world-route|Маршрут пешком|Route on foot
+world-car|Поездка на машине|Route by car
++|Система|System
+title|Главное меню|Main menu
+pause|Пауза|Pause
+load|Загрузка игры|Load game
+save-name|Имя сохранения|Save name
+display|Настройки интерфейса|Interface settings
+controls|Клавиши|Key bindings
+help-items|Справка|Help
++|Компактный режим|Compact layout
+field-small-party|Бой в 800 × 480|Combat at 800 × 480
+small-inventory|Инвентарь|Inventory
+small-trade|Торговля|Barter
+small-talk|Диалог|Dialogue

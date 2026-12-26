@@ -19,3 +19,4 @@
 !/tests/*.cpp
 !/tests/*.inc
 !/tests/*.txt
+!/tests/Review.html

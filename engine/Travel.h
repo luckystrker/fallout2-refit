@@ -15,9 +15,9 @@ struct Journey {
     bool unknown=false;
     Str duration()const{
         int days=minutes/1440,hours=minutes/60%24;
-        return (days?num(days)+tr(" д. "," d "):"")+(hours?num(hours)+tr(" ч. "," h "):"")+(minutes%60 || !hours?num(minutes%60)+tr(" мин."," min"):"");
+        return (days?num(days)+tr(" д. "," d "):"")+(hours?num(hours)+tr(" ч. "," h "):"")+(minutes%60 || (!days && !hours)?num(minutes%60)+tr(" мин."," min"):"");
     }
-    Str length()const{return num(distance/10)+","+num(distance%10)+tr(" кл."," tiles");}
+    Str length()const{return num(distance/10)+tr(",",".")+num(distance%10)+tr(" кл.",distance==10?" tile":" tiles");}
 };
 struct Geography {
     int cols=0,rows=0;

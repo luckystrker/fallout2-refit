@@ -2,6 +2,7 @@
 #pragma once
 namespace scene {
 using namespace refit;
+void localizedNames();
 struct Sample {
     int width,height,uiSize,font;
     Str id;
@@ -104,7 +105,7 @@ struct Sample {
         for(int i=0;i<14;++i){
             if(i==9){line[i]=hero;continue;}
             if(i==1){line[i]=friend1;continue;}
-            line[i]=personAt(770+i,i%2?5:14,i%2?"Бандит":"Стрелок",19);
+            line[i]=personAt(770+i,i%2?5:14,i%2?tr("Бандит","Raider"):tr("Стрелок","Gunner"),19);
             int flank=i%2?-5:5;
             line[i]->tile=hero->tile+flank+200*(2*(i/2)-6);
             line[i]->critter.teamNum=1;
@@ -218,13 +219,17 @@ void screens(){
         {1920,1080,3,2,"full-hd",false},{2560,1080,4,3,"ultrawide",false},
         {3840,2160,5,4,"uhd",false}};
     for(bool en:{false,true}){
-        preview::englishPass=en;
+        preview::englishPass=gameEnglish=en;
+        if(en)localizedNames();
+        logbook={};feed={};
+        logbook.add(en?"Sulik is ready.":"Сулик готов.");
+        logbook.add(en?"Combat begins.":"Начинается бой.",amber);
         for(auto& sample:sizes){
             sample.run();
             check(uiEnglish==en,"Language survives all screens "+sample.id);
         }
     }
-    preview::englishPass=false;
+    preview::englishPass=gameEnglish=false;
     preview::layout.close();
     check(!preview::clippedText,"Clipped or out-of-bounds text in layout.tsv");
     settings.defaults();settings.apply();

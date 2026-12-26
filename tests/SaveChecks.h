@@ -4,8 +4,8 @@ namespace scene {
 using namespace refit;
 SaveInfo dummyRecord(int n,int run,int type,Stamp stamp,const SaveInfo& src){
     auto s=src;s.number=n;s.run=run;s.kind=type;s.managed=true;s.stamp=stamp;s.nonce=n;s.level=7;s.seconds=9285;
-    s.comment="Рынок после боя";
-    s.location="Кламат";s.name="Стрелок";return s;
+    s.comment=tr("Рынок после боя","Market after the fight");
+    s.location=tr("Кламат","Klamath");s.name=tr("Стрелок","Gunslinger");return s;
 }
 void records(){
     catalogue.read();
@@ -15,6 +15,9 @@ void records(){
         old.number=1;old.kind=Legacy;old.name="Странник";old.comment="Пустошь";
         old.stamp=134036832000000000ull;old.location="Кламат";
     }
+    old.comment=tr("Первая стоянка","First camp");
+    old.name=tr("Странник","Wanderer");
+    old.location=tr("Кламат","Klamath");
     int run=66;
     check(old.kind==Legacy && !old.canReplace(run,Manual),"Older slots are read-only");
     auto t=old.stamp;
@@ -45,7 +48,7 @@ void records(){
     press(DIK_RETURN);show("save-confirm");check(v.stage==2 && !v.finished,"Explicit overwrite confirmation");
     press(DIK_ESCAPE);press(DIK_ESCAPE);check(!v.stage && !v.finished,"Cancel changes without writing");
     press(DIK_HOME);press(DIK_RETURN);press(DIK_R);press(DIK_K);press(DIK_RETURN);
-    check(v.finished && v.description=="кл" && v.choice==3,"Save with Cyrillic name");
+    check(v.finished && v.description==(gameEnglish?"rk":"кл") && v.choice==3,"Save in the current input layout");
     v=SaveView{};
 }
 }

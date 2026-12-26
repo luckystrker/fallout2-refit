@@ -1,6 +1,88 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 namespace refit {
+// Some translations supply combat-log phrases ("в правую руку") to the
+// aiming panel. Match only known anatomical names, never an alias or row
+// number alone. Keep custom creatures' names and unknown locations intact.
+struct PartName {
+    Phrase title;
+    const char *other="",*also="";
+};
+constexpr PartName anatomy[]={
+    {{"Голова","Head"},"голову"},
+    {{"Глаза","Eyes"}},
+    {{"Глаза?","Eyes?"},"глаза(?)"},
+    {{"Торс","Torso"}},
+    {{"Туловище","Body"}},
+    {{"Правая рука","Right arm"},"правую руку","правюю руку"},
+    {{"Левая рука","Left arm"},"левую руку","левюю руку"},
+    {{"Правая нога","Right leg"},"правую ногу"},
+    {{"Левая нога","Left leg"},"левую ногу"},
+    {{"Пах","Groin"},"паховую область"},
+    {{"Левая лапа","Left paw"},"левую лапу"},
+    {{"Правая лапа","Right paw"},"правую лапу"},
+    {{"Левое щупальце","Left tentacle"}},
+    {{"Правое щупальце","Right tentacle"}},
+    {{"Левая ступня","Left foot"},"левую ступню"},
+    {{"Правая ступня","Right foot"},"правую ступню"},
+    {{"Левый коготь","Left claw"}},
+    {{"Правый коготь","Right claw"}},
+    {{"Задняя нога","Hind leg"},"заднюю ногу","Rear leg"},
+    {{"Передняя нога","Foreleg"},"переднюю ногу","Front leg"},
+    {{"Задняя лапа","Hind paw"},"заднюю лапу","заднюю лапку"},
+    {{"Передняя лапа","Forepaw"},"переднюю лапу","переднюю лапку"},
+    {{"Хвост","Tail"}},
+    {{"Грудь","Chest"}},
+    {{"Вымя","Udder"}},
+    {{"Ноги","Legs"}},
+    {{"Задние ноги","Rear legs"},"Hind legs"},
+    {{"Передние ноги","Front legs"}},
+    {{"Мозг","Brain"}},
+    {{"Клешня","Pincer"},"клешню"},
+    {{"Панцирь","Carapace"}},
+    {{"Скорлупа","Shell"},"скорлупу"},
+    {{"Щупальца","Tentacles"}},
+    {{"Жало","Stinger"}},
+    {{"Усики","Antennae"}},
+    {{"Усы","Feelers"}},
+    {{"Крылья","Wings"}},
+    {{"Брюшко","Abdomen"}},
+    {{"Заднегрудь","Metathorax"}},
+    {{"Хвататель","Grasper"},"хватательную конечность","Grasping limb"},
+    {{"Стебель","Stem"}},
+    {{"Основание","Base"}},
+    {{"Главный стебель","Main stem"},"центральный стебель","Central stem"},
+    {{"Корни","Roots"}},
+    {{"Низ туловища","Lower body"},"нижнюю часть туловища","Lower torso"},
+    {{"Рот","Mouth"}},
+    {{"Передний рот","Front mouth"}},
+    {{"Воздушный мешок","Air sac"}},
+    {{"Нервный центр","Nerve center"}},
+    {{"Яйцеклад","Ovipositor"}},
+    {{"Процессор","Processor"},"CPU"},
+    {{"Манипулятор","Manipulator"}},
+    {{"Корпус","Chassis"},"Hull"},
+    {{"Двигатель","Engine"},"Motor"},
+    {{"Сенсоры","Sensors"}},
+    {{"Регулятор","Regulator"}},
+    {{"Привод оружия","Weapon servo"},"сервопривод оружия"},
+    {{"Главный привод","Main servo"},"основной серводвигатель"},
+    {{"Ракетная рука","Rocket arm"},"руку с ракетой"},
+    {{"Орудийная рука","Gun arm"},"руку со стволом"},
+    {{"Неизвестно","Unknown"}}
+};
+Str aimCaption(const Str& name,int choice){
+    constexpr int defaultLabel[]={0,1,5,7,3,9,6,8};
+    auto key=normalized(name);
+    if(key.empty() && unsigned(choice)<8)return anatomy[defaultLabel[choice]].title();
+    if(name.size()>2 && name[1]==' ' && upper(name.substr(0,1))=="В")key=normalized(name.substr(2));
+    if(!key.empty())for(auto& part:anatomy){
+        if(key==normalized(part.title.ru) || key==normalized(part.title.en) ||
+            (*part.other && key==normalized(part.other)) || (*part.also && key==normalized(part.also)))
+            return part.title();
+    }
+    return name;
+}
 struct AimView final :View {
     static constexpr int location[8]={0,6,2,4,3,7,1,5};
     int native=-1,result=-1,select=4;
@@ -29,13 +111,7 @@ struct AimView final :View {
         auto& c=ui.background;c.body({0,0,c.w,c.h});
         for(int i=0;i<8;++i){
             auto* text=game::combat_get_loc_name(target,location[i]);
-            constexpr Phrase common[]={{"Голова","Head"},{"Глаза","Eyes"},{"Правая рука","Right arm"},
-                {"Правая нога","Right leg"},{"Торс","Torso"},{"Пах","Groin"},{"Левая рука","Left arm"},{"Левая нога","Left leg"}};
-            // Keep special body parts on non-humans and modded targets.
-            names[i]=label(text);
-            auto tag=normalized(names[i]);
-            auto& part=common[i];
-            if(tag.empty() || tag==normalized(part.ru) || tag==normalized(part.en))names[i]=part();
+            names[i]=aimCaption(label(text),i);
         }
         figure={};
         // Use the silhouette selected by the engine, including modded

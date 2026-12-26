@@ -4,6 +4,13 @@ namespace scene {
 using namespace refit;
 void worldMap(){
     static CityRecord info[8]{};
+    preview::trips=preview::pathfinder=0;
+    world::game_global_vars[453]=0;
+    world::variables[FO_VAR_Move_on_Car]=0;
+    if(gameEnglish){
+        const char* names[]={"Arroyo","The Den","Klamath","Modoc","Vault City"};
+        for(int i=0;i<5;++i)preview::messages[{8,1500+i}]=names[i];
+    }
     world::wmAreaInfoList=DWORD(info);world::variables[FO_VAR_wmMaxAreaNum]=8;
     world::wmNumHorizontalTiles=4;world::wmMaxTileNum=20;
     world::world_xpos=388;world::world_ypos=138;world::WorldMapCurrArea=2;world::In_WorldMap=0;
@@ -13,6 +20,9 @@ void worldMap(){
         preview::seen[i]=i==2?2:i<5?1:0;
     }
     setPref('L',0xf0000+1,(1<<Shop)|(1<<Inn));
+    Journey oneDay;oneDay.minutes=1440;oneDay.distance=10;
+    check(oneDay.length()==tr("1,0 кл.","1.0 tile") && oneDay.duration().find('0')==Str::npos,
+        "Decimal point, singular and whole days");
     check(Geography::usable(),"Local world dimensions");
     beginView(Screen::Map);
     auto& v=worldView;
@@ -20,7 +30,7 @@ void worldMap(){
     check(v.map.ids[19]==358 && v.map.difficulty.size()>=4,"Read game terrain");
     check(v.map.cell(1250,85).state==0,"Unseen sectors");
     auto h=v.map.forecast({900,100});check(h.unknown,"Hidden terrain estimate");
-    press(DIK_F,true);press(DIK_R);press(DIK_K);press(DIK_RETURN);
+    press(DIK_F,true);press(gameEnglish?DIK_K:DIK_R);press(gameEnglish?DIK_L:DIK_K);press(DIK_RETURN);
     check(v.list().size()==1 && v.list()[0]->id==2 && v.selected==2 && !preview::trips,"Search previews Klamath without setting off");
     press(DIK_ESCAPE);show("world-list");
     choose({Verb::Select,1,1});show("world-route");

@@ -20,6 +20,15 @@ std::map<Obj*,std::vector<Obj::InvenItem>> bags;
 std::deque<Obj> objects;
 int checks=0,images=0,spriteReads=0;
 int font=101;
+std::map<Str,std::pair<int,int>> frames;
+// List only files produced by this invocation. Never pick up stale overlays
+// from earlier runs, old revisions or optional saved-town fixtures.
+void writeFrames(const Str& manifest="frames.tsv"){
+    std::ofstream out(manifest);
+    for(auto& it:frames)out<<it.first<<'\t'<<it.second.first<<'\t'<<it.second.second<<'\n';
+    out.close();
+    if(!out)throw std::runtime_error("Writing the local preview manifest failed");
+}
 // Text metrics are test output only, stored with the private renders.
 std::ofstream layout;
 Str viewport;
@@ -77,7 +86,8 @@ void read(const Str& file) {
 }
 void dump(const Str& file,const Bytes& px,int w,int h) {
     check(w>0 && h>0 && px.size()==size_t(w*h),"Raster shape "+file);
-    std::ofstream out((englishPass?"en-":"")+file+".bmp",std::ios::binary);
+    Str key=(englishPass?"en-":"")+file;
+    std::ofstream out(key+".bmp",std::ios::binary);
     int stride=(w+3)&~3;
     BITMAPFILEHEADER fileHdr={0x4d42,DWORD(1078+stride*h),0,0,1078};
     BITMAPINFOHEADER bitmapHdr={40,w,h,1,8,0,DWORD(stride*h),0,0,256,256};
@@ -91,7 +101,9 @@ void dump(const Str& file,const Bytes& px,int w,int h) {
         out.write((char*)px.data()+y*w,w);
         for(int j=w;j<stride;++j) out.put(0);
     }
+    out.close();
     check(out.good(),"Write bitmap "+file);
+    frames[key]={w,h};
     ++images;
 }
 namespace var {

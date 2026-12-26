@@ -52,6 +52,61 @@ void checkTextTables(){
     for(int n=0;n<fo::STAT_real_max_stat;++n)if(n!=10)check(!usesCyrillic(statLabels[n]()) && !usesCyrillic(statHelp(n)),
         "English character statistic "+num(n));
 }
+// Re-use the same scene composition and layout when toggling the review
+// between languages. Original input and fixture assertions still run first.
+void matchedScreens(){
+    auto& v=settingsView;
+    beginView(Screen::Guide);show("help");
+    guide.section(GuideView::Objects);show("help-items");
+    beginView(Screen::Settings);v.collect(Controls);v.moveFocus(8);show("controls");
+    v.collect(Display);show("display");
+    beginView(Screen::Pause);show("pause");
+    beginView(Screen::Inventory);show("pack");
+    bag.twoBags=true;bag.rebuild();show("packs");
+    world::target_stack[0]=chest;beginView(Screen::Loot);show("chest");
+    world::target_stack[0]=trader;beginView(Screen::Trade);
+    check(offer.deposit(0,describe(hero,pistol),1) && offer.deposit(1,describe(trader,trader->invenTable[4].object,6),1),
+        "Preview each offer in both languages");
+    show("barter");bag.drawer=true;bag.tradeCard=true;show("comparison");offer.clear();
+    world::inven_dude=nullptr;
+    beginView(Screen::Record);show("sheet");
+    beginView(Screen::Journal);show("quests");pipView.switchTo(3);show("alarm");
+    if(!townForChecks.objects.empty()){
+        auto original=world::map_number;
+        world::map_number=townForChecks.level/3;
+        if(gameEnglish)preview::messages[{8,200+mapNo()*3+floorNo()}]="Downtown";
+        beginView(Screen::Area);localView.scene=townForChecks;localView.full=true;show("town");
+        world::map_number=original;
+    }
+    int slots[]={9,0,-5,-2,29,36,-7,0,14,-1};
+    for(int n=0;n<10;++n)assign(hero,n,slots[n]);
+    beginView(Screen::Skills);show("abilities");
+    current=nullptr;ui=Panel{};
+}
+void matchedField(bool en){
+    current=nullptr;ui=Panel{};preview::latinOnly=false;
+    preview::englishPass=gameEnglish=en;settings.defaults();settings.apply();
+    preview::prefs.clear();game::whichHand=1;
+    setup();gunTests();
+    friend1->protoId=static_cast<fo::ProtoID>(16777313);
+    friend1->artFid=preview::proto[friend1->protoId].fid;
+    if(en)localizedNames();
+    hero->critter.health=33;friend1->critter.health=24;preview::stats[hero][7]=47;
+    int slots[]={9,0,-5,-2,29,36,-7,0,14,-1};
+    for(int i=0;i<10;++i)assign(hero,i,slots[i]);
+    // Clear the earlier test events. Names in existing history stay in the
+    // original language even when the player changes UI preferences.
+    logbook={};feed={};session.notice.clear();preview::latinOnly=en;
+    tacticsChecks();
+    preview::disposition=2;showGrowth=false;
+    enterField();
+    tapAt(Dock::Crew,{Verb::Portrait,friend1->id},true);exportPanel("sulik",deck.pane[Dock::Member]);
+    tapAt(Dock::Member,{Verb::Details,2});exportPanel("behavior",deck.pane[Dock::Member]);
+    tapAt(Dock::Member,{Verb::Cancel});tapAt(Dock::Crew,{Verb::TeamMenu});
+    exportPanel("orders",deck.pane[Dock::Orders]);
+    leaveField();
+    preview::latinOnly=false;
+}
 void languages(){
     setup();profileData();preview::flags=0;
     world::queue=nullptr;hero->tile=20100;friend1->tile=20503;
@@ -63,6 +118,7 @@ void languages(){
     }
     gameEnglish=detectEnglish();settings.apply();
     check(!uiEnglish && !gameEnglish && Str(categories[1])=="Оружие","Detect Cyrillic regardless of folder");
+    matchedScreens();
     beginView(Screen::Title);show("title-language");
     choose({Verb::Language,English});
     check(uiEnglish && Str(titleView.caption(1))=="New Game" && !ui.lock,"Hot switch from title");
@@ -142,19 +198,9 @@ void languages(){
     }
     beginView(Screen::Journal);show("pipboy");
     pipView.switchTo(3);show("alarm");
-    beginView(Screen::Guide);show("help");
-    beginView(Screen::Settings);v.collect(Controls);v.moveFocus(8);show("controls");
-    beginView(Screen::Pause);show("pause");
-    current=nullptr;ui=Panel{};
-    preview::latinOnly=false;
-    preview::prefs.clear();game::whichHand=1;
-    gunTests();localizedNames();
-    hero->critter.health=33;friend1->critter.health=24;preview::stats[hero][7]=47;
-    int slots[]={9,0,-5,-2,29,36,-7,0,14,-1};
-    for(int i=0;i<10;++i)assign(hero,i,slots[i]);
-    // The earlier mixed-language log preserves its original item names.
-    logbook={};feed={};session.notice.clear();preview::latinOnly=true;tacticsChecks();
-    preview::latinOnly=false;
+    matchedScreens();
+    aimed();dialogue();records();worldMap();
+    matchedField(false);matchedField(true);
     preview::englishPass=false;gameEnglish=false;settings.defaults();settings.apply();
 }
 } // namespace scene

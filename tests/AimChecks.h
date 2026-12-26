@@ -3,6 +3,22 @@
 namespace scene {
 using namespace refit;
 void aimed(){
+    for(auto& region:anatomy){
+        check(aimCaption(region.title.ru,3)==region.title() && aimCaption(region.title.en,6)==region.title(),"Bilingual anatomy");
+        TextSize normal(100);
+        check(rawWidth(displayText(region.title()))<=133,"Aiming caption width "+Str(region.title()));
+    }
+    check(aimCaption("в правую руку",2)==tr("Правая рука","Right arm") &&
+        aimCaption("в сенсоры",1)==tr("Сенсоры","Sensors") && aimCaption("Modded arm",4)=="Modded arm",
+        "Localize only the known parts, including declined nouns");
+    preview::loadMsg(53,"combat");
+    int tested=0;
+    for(auto& entry:preview::messages)if(entry.first.first==53 && entry.first.second>=1000 && entry.first.second<3000){
+        auto caption=aimCaption(entry.second,0);
+        if(uiEnglish)check(!usesCyrillic(caption),"English target label "+num(entry.first.second));
+        ++tested;
+    }
+    std::cout<<"Aiming terms     "<<tested<<" game strings passed in "<<(uiEnglish?"EN":"RU")<<"\n";
     enabled=true;preview::flags=sfall::COMBAT|sfall::PCOMBAT;
     world::num_windows=1;game::allowWindows=true;
     int win=game::win_add(240,110,504,309,black,fo::WinFlags::Exclusive);

@@ -51,15 +51,22 @@ try {
     & "$out/Render.exe" $art $game @Inspect
     if ($LASTEXITCODE) { throw "Renderer tests failed with $LASTEXITCODE" }
     Add-Type -AssemblyName System.Drawing
-    foreach ($file in Get-ChildItem $out -Filter '*.bmp') {
-        if ($Inspect.Count -and !$file.Name.StartsWith('asset-')) {continue}
-        if (!$Inspect.Count -and $file.Name.StartsWith('asset-')) {continue}
-        $bmp=[Drawing.Bitmap]::FromFile($file.FullName)
-        if ($file.BaseName -match '^(map-quick|mask-)') {
-            $pal=$bmp.Palette
-            $pal.Entries[0]=[Drawing.Color]::Transparent
-            $bmp.Palette=$pal
-        }
-        try { $bmp.Save("$out/$($file.BaseName).png",[Drawing.Imaging.ImageFormat]::Png) } finally { $bmp.Dispose() }
+    $manifest=@{}
+    $index=if ($Inspect.Count) { 'inspect.tsv' } else { 'frames.tsv' }
+    foreach ($line in [IO.File]::ReadAllLines("$out/$index")) {
+        $name,$width,$height=$line.Split("`t")
+        if ($name -cnotmatch '^[a-z0-9-]+$' -or $manifest.ContainsKey($name)) { throw "Unexpected preview name ($name)" }
+        $manifest[$name]=@([int]$width,[int]$height)
+        $bmp=[Drawing.Bitmap]::FromFile("$out/$name.bmp")
+        try {
+            if (($bmp.Width -ne $width) -or ($bmp.Height -ne $height)) {throw "Wrong bitmap dimensions for $name"}
+            if ($name -match '^(?:en-)?(?:map-quick|mask-)') {
+                $pal=$bmp.Palette
+                $pal.Entries[0]=[Drawing.Color]::Transparent
+                $bmp.Palette=$pal
+            }
+            $bmp.Save("$out/$name.png",[Drawing.Imaging.ImageFormat]::Png)
+        } finally { $bmp.Dispose() }
     }
+    if (!$Inspect.Count) { & "$PSScriptRoot/Write-Review.ps1" -Frames $manifest }
 } finally {Pop-Location}
