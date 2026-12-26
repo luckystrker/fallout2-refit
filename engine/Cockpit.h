@@ -277,5 +277,8 @@ struct Cockpit {
     }
 };
 Cockpit deck;
-long __stdcall fieldInput(long native){return deck.input(native);}
+long __stdcall fieldInput(long native){
+    if(enabled && !deck.busy)session.idle(native);
+    return deck.input(native);
+}
 } // namespace refit

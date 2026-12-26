@@ -25,6 +25,18 @@ long SaveGame(long mode){
 long LoadGame(long mode){
     if(saveSandbox.empty())throw std::runtime_error("Load outside private fixture");
     check(mode==2 && var::quick_done==1,"Engine load selection");
+    int n=page+var::slot_cursor+1;
+    std::ifstream f(saveSandbox+"\\SLOT"+(n<10?"0":"")+std::to_string(n)+"\\sfallgv.sav",std::ios::binary);
+    unsigned count=0;
+    check(bool(f.read(reinterpret_cast<char*>(&count),4)) && count<=32,"Open fixture globals");
+    prefs.clear();
+    for(unsigned i=0;i<count;++i){
+        char key[8]{};
+        int value=0,pad=0;
+        check(bool(f.read(key,8).read(reinterpret_cast<char*>(&value),4).read(reinterpret_cast<char*>(&pad),4)),
+            "Load fixture record");
+        prefs[Str(key,8)]=value;
+    }
     ++engineLoads;return 1;
 }
 }

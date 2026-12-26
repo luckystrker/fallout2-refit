@@ -18,7 +18,7 @@ struct Schedule {
     bool running=false;
     void reset(int seconds,DWORD now){
         *this=Schedule{};running=true;last=now;
-        play=std::min(4000000,std::max(0,seconds))*1000u;
+        play=std::min(4200000,std::max(0,seconds))*1000u;
     }
     void update(DWORD now,bool playing) {
         if(!running)return;
@@ -52,14 +52,16 @@ struct Schedule {
     void written(){pending=NoReason;elapsed=sinceSave=0;}
 };
 bool nativeSlots(){return GetPrivateProfileIntA("Profile","Native",0,".\\Refit.ini")==1;}
+bool checkpointBlocked();
 struct SaveSession {
     Schedule time;
     int run=0,loaded=0,resumeSlot=0,writing=0,kind=0,token=0;
     bool automatic=false,error=false,activeWrite=false,manualPick=false;
     DWORD noticeAt=0;
+    bool noticeOk=false;
     Str title,notice;
     void notify(Str text,bool ok){
-        notice=text;noticeAt=nowMs();
+        notice=text;noticeAt=nowMs();noticeOk=ok;
         logbook.add(text,ok?green:red);
         if(diagnostics)trace("archive "+text);
     }
@@ -79,7 +81,8 @@ struct SaveSession {
         sfall::SetGlobalVar("RftRun03",run);
         time.reset(restored?sfall::GetGlobalVar("RftPlay3"):0,nowMs());
         time.previousMap=mapNo();notice.clear();
-        catalogue.remember(run,restored?0:number);
+        // Starting an unsaved run must not replace the last usable Continue.
+        if(number>0)catalogue.remember(run,restored?0:number);
     }
     void reset(){
         time=Schedule{};loaded=run=resumeSlot=0;notice.clear();
@@ -93,7 +96,7 @@ struct SaveSession {
 #ifndef REFIT_PREVIEW
         if(sfall::LoadGameHook::IsMapLoading())return false;
 #endif
-        return travel || (!game::anim_busy(player()) && !game::game_ui_is_disabled() && !game::map_bk_processes_are_disabled());
+        return travel || (!checkpointBlocked() && !game::anim_busy(player()) && !game::game_ui_is_disabled() && !game::map_bk_processes_are_disabled());
     }
     void checkpoint(DWORD now,bool travel=false){
         if(!time.pending || !time.ready(now,canAuto(travel)))return;
@@ -109,9 +112,14 @@ struct SaveSession {
     void tick(DWORD now){
         if(!time.running || automatic || activeWrite)return;
         auto m=sfall::GetLoopFlags();
-        time.update(now,(m&(sfall::SAVEGAME|sfall::LOADGAME|sfall::ESCMENU|sfall::OPTIONS|sfall::PAUSEWIN))==0);
+        time.update(now,(m&(sfall::SAVEGAME|sfall::LOADGAME|sfall::ESCMENU|sfall::OPTIONS|sfall::PAUSEWIN|sfall::HELP))==0);
         if(!m && inLocation() && mapNo()>=0)time.visited(mapNo(),now);
-        if(time.pending && time.pending!=BeforeTravel)checkpoint(now);
+    }
+    void idle(long native){
+        // Only the top-level game input loop may perform a scheduled write.
+        // A keyboard device can also be polled inside scripts and native menus.
+        if(native==-1 && time.pending && time.pending!=BeforeTravel && !automatic && !activeWrite)
+            checkpoint(nowMs());
     }
 };
 SaveSession session;

@@ -65,6 +65,15 @@ void windowActivation(bool focused){
     if(!focused && enabled)resetInput();
 }
 bool captureMouse() {return active() || heldMouse[0] || heldMouse[1] || deck.captured();}
+bool checkpointBlocked(){
+    // The world can still be technically active underneath a prompt, an
+    // order card or an unfinished gesture. Wait for an ordinary field tick.
+    return !gameFocused || inFrame || bypass || current || nextScreenKey || captureMouse() || blockedByGame() ||
+        world::mouse_buttons || world::gmouse_3d_current_mode>1 || field.pendingRefill ||
+        camera.held || quickMap.held || deck.busy || !deck.pending.empty() || !field.queue.empty() ||
+        field.targetSlot!=-1 || field.ammoMenu!=-1 || objectsMenu.open() || deck.board.modesOpen ||
+        deck.board.tools || deck.crew.member!=-1 || deck.crew.commandsOpen || logbook.expanded;
+}
 void enqueue(int type,int code) {
     long x=0,y=0;
     game::mouse_get_position(&x,&y);
@@ -166,7 +175,13 @@ void changeMode(DWORD state) {
     auto k=mode();
     if (k==Screen::None) bypass=false;
     if (ui.kind!=Screen::None && k!=ui.kind) detach(false);
-    if (k!=Screen::None) {deck.leave();quickMap.held=false;quickMap.hide();}
+    // A quick save or a native-only modal may never draw a Refit panel.
+    // Unbind the map immediately, even when there will be no intervening
+    // keyboard poll before the engine takes a snapshot or frees the map.
+    if (k!=Screen::None || (sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))) {
+        if(deck.live || deck.original!=-1)deck.leave();
+        quickMap.held=false;quickMap.hide();
+    }
 }
 void startScreen(Screen k) {
     if (k==Screen::None || (k!=Screen::Saves && k!=Screen::Title && k!=Screen::Settings && !player()) || screenW()<800 || screenH()<480) return;

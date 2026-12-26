@@ -45,6 +45,10 @@ void flows(){
         !camera.held && !quickMap.held && !worldInputAllowed(),"Switch away cancels all held input");
     windowActivation(true);frame();
     mouse(0,false);check(fieldInput(-1)==-1,"No delayed inventory after focus returns");
+    preview::flags=sfall::SAVEGAME;changeMode(preview::flags);
+    check(!deck.live && !lens.live && !hiddenWindow(world::interfaceWindow),"Hide field before a save without a menu poll");
+    pollMode(0);
+    check(deck.live && hiddenWindow(world::interfaceWindow),"Restore field once after quick save");
     guide.open=true;pollMode(sfall::HELP);
     check(current==&guide && !deck.live && active(),"Help loop replaces the field");
     check(button(DIK_7),"Choose skill bindings in help");

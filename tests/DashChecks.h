@@ -47,7 +47,12 @@ void dashboards(){
     layout.monitor.scroll(-1);check(logbook.offset==1,"Read previous event");
     logbook.add("Новый текст");check(logbook.offset==2,"Scroll anchor");
     layout.monitor.scroll(5);check(logbook.offset==0,"Return to latest");
-    logbook.expanded=false;hero->critter.poison=0;world::combat_free_move=0;preview::flags=0;enabled=false;
+    logbook.expanded=false;session.notify("Автосохранение",true);
+    panel.surface.raster.reset(960,dashboardHeight);
+    layout.draw(panel);exportPanel("save-lamp",panel);
+    check(std::any_of(panel.areas.begin(),panel.areas.end(),[](auto& h){return h.action==Act{Verb::Indicator,7};}),
+        "Nonintrusive notification in the monitor");
+    session.notice.clear();hero->critter.poison=0;world::combat_free_move=0;preview::flags=0;enabled=false;
 }
 
 void enterField(int w=1280,int h=720){

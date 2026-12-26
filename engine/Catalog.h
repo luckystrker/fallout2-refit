@@ -85,6 +85,76 @@ Str fileReceipt(const Str& path){
     if(!input.eof())return {};
     return std::to_string(stamp)+"-"+std::to_string(value);
 }
+// Fallout may store maps, companions and custom script data in the same
+// slot tree. Check all of it before the engine recycles an owned directory.
+// A failed or partial walk denies replacement, it never authorizes a write.
+struct SlotManifest {
+    struct Entry {bool directory;Stamp size,time;};
+    std::map<Str,Entry> entries;
+    Str base;
+    bool scan(const Str& path,int depth=0){
+        if(path.size()+3>=MAX_PATH || !plainFile(path,true))return false;
+        WIN32_FIND_DATAA entry{};
+        auto h=FindFirstFileA((path+"\\*").c_str(),&entry);
+        if(h==INVALID_HANDLE_VALUE)return false;
+        bool ok=true;
+        do{
+            Str name=entry.cFileName;
+            if(name=="." || name=="..")continue;
+            auto file=path+"\\"+name;
+            if((entry.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT) || file.size()>=MAX_PATH){ok=false;break;}
+            Str relative=file.substr(base.size()+1);
+            bool dir=bool(entry.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY);
+            auto size=(Stamp(entry.nFileSizeHigh)<<32)|entry.nFileSizeLow;
+            entries.emplace(relative,Entry{dir,dir?0:size,dir?0:stampOf(entry.ftLastWriteTime)});
+            if(dir && (depth>=4 || !scan(file,depth+1))){ok=false;break;}
+        }while(FindNextFileA(h,&entry));
+        ok=ok && GetLastError()==ERROR_NO_MORE_FILES;
+        FindClose(h);
+        return ok;
+    }
+    // This is a change detector for local files, never a signature of origin.
+    // A fresh byte-for-byte pass is mandatory on the slot selected for reuse.
+    static void mix(Stamp& value,const Str& text){
+        for(Byte b:text)value=(value^b)*1099511628211ull;
+        value=(value^255)*1099511628211ull;
+    }
+    bool ordinary(const Str& file)const{
+        auto h=CreateFileA(file.c_str(),FILE_READ_ATTRIBUTES,
+             FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+        if(h==INVALID_HANDLE_VALUE)return false;
+        BY_HANDLE_FILE_INFORMATION attr{};
+        bool ok=GetFileInformationByHandle(h,&attr) && attr.nNumberOfLinks==1 &&
+            !(attr.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_READONLY));
+        CloseHandle(h);
+        return ok;
+    }
+    Str verify(const Str& folder,bool exact){
+        base=folder;
+        if(!scan(base))return {};
+        Stamp meta=14695981039346656037ull;
+        for(auto& record:entries){
+            auto& e=record.second;
+            mix(meta,record.first);mix(meta,e.directory?"d":"f");
+            mix(meta,std::to_string(e.time));mix(meta,std::to_string(e.size));
+        }
+        static std::map<Str,std::pair<Stamp,Str>> cache;
+        auto& prior=cache[base];
+        if(!exact && prior.first==meta && !prior.second.empty())return prior.second;
+        prior={};
+        Stamp contents=meta;
+        for(auto& record:entries){
+            if(record.second.directory)continue;
+            Str path=base+"\\"+record.first;
+            if(!ordinary(path))return {};
+            Str receipt=fileReceipt(path);
+            if(receipt.empty())return {};
+            mix(contents,receipt);
+        }
+        prior={meta,std::to_string(meta)+"-"+std::to_string(contents)};
+        return prior.second;
+    }
+};
 struct ArchiveIndex {
     Str root,records;
     std::vector<SaveInfo> slots;
@@ -122,10 +192,10 @@ struct ArchiveIndex {
         if(auto* s=get(activeLegacy))if(s->kind==Legacy)return s;
         return slots.empty()?nullptr:&slots.front();
     }
-    Str receipt(const SaveInfo& s)const{
-        auto gameFile=fileReceipt(saveFile(s.number)),ext=fileReceipt(globals(s.number));
-        if(gameFile.empty() || ext.empty())return {};
-        return num(s.run)+"/"+num(s.kind)+"/"+num(s.nonce)+"/"+gameFile+"/"+ext;
+    Str receipt(const SaveInfo& s,bool exact=true)const{
+        Str state=SlotManifest{}.verify(folder(s.number),exact);
+        if(state.empty())return {};
+        return "2/"+num(s.run)+"/"+num(s.kind)+"/"+num(s.nonce)+"/"+state;
     }
     bool readMeta(SaveInfo& s)const{
         auto filename=globals(s.number);
@@ -151,7 +221,7 @@ struct ArchiveIndex {
         s.run=run;s.kind=type;s.nonce=nonce;
         return true;
     }
-    bool inspect(int number,SaveInfo& s,bool verify=true)const{
+    bool inspect(int number,SaveInfo& s,bool verify=true,bool exact=true)const{
         if(!allowed(number) || !plainFile(folder(number),true))return false;
         s=SaveInfo{};s.number=number;
         auto path=saveFile(number);
@@ -162,7 +232,7 @@ struct ArchiveIndex {
         if(!input.read(reinterpret_cast<char*>(data),sizeof data) || !s.header(data,sizeof data))return false;
         if(readMeta(s) && verify){
             auto token=readIni(records,"Completed",num(number));
-            s.managed=!token.empty() && token==receipt(s);
+            s.managed=!token.empty() && token==receipt(s,exact);
             if(!s.managed){s.run=0;s.kind=Legacy;}
         }
         if(s.map>=0 && s.map<world::getInt(FO_VAR_wmMaxMapNum)) {
@@ -187,7 +257,7 @@ struct ArchiveIndex {
             if(!allowed(n) || _stricmp(data.cFileName,("SLOT"+digits(n)).c_str()))continue;
             occupied[n]=true;
             SaveInfo info;
-            if(inspect(n,info))slots.push_back(std::move(info));
+            if(inspect(n,info,true,false))slots.push_back(std::move(info));
         }while(FindNextFileA(handle,&data));
         FindClose(handle);
         std::sort(slots.begin(),slots.end(),earlier);
@@ -213,29 +283,14 @@ struct ArchiveIndex {
         if(!before || (kind==Manual && !confirmed) || !before->canReplace(run,kind))return false;
         SaveInfo live;
         if(!inspect(n,live) || !live.canReplace(run,kind) || before->stamp!=live.stamp || before->nonce!=live.nonce)return false;
-        // Native save code replaces multiple files. Disallow junctions and linked files.
-        WIN32_FIND_DATAA entry{};
-        auto h=FindFirstFileA((folder(n)+"\\*").c_str(),&entry);
-        if(h==INVALID_HANDLE_VALUE)return false;
-        bool ok=true;
-        do{
-            if(entry.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT){ok=false;break;}
-            if(entry.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)continue;
-            auto file=CreateFileA((folder(n)+"\\"+entry.cFileName).c_str(),FILE_READ_ATTRIBUTES,
-                 FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
-            BY_HANDLE_FILE_INFORMATION attr{};
-            if(file==INVALID_HANDLE_VALUE){ok=false;break;}
-            ok=GetFileInformationByHandle(file,&attr) && attr.nNumberOfLinks==1;
-            CloseHandle(file);
-            if(!ok)break;
-        }while(FindNextFileA(h,&entry));
-        FindClose(h);
-        return ok;
+        return true;
     }
     bool completed(int n,int run,int kind,int token){
         SaveInfo actual;
         if(!inspect(n,actual,false) || run!=actual.run || kind!=actual.kind || token!=actual.nonce ||
            !plainFile(folder(n)+"\\sfalldb.sav"))return false;
+        std::ifstream db(folder(n)+"\\sfalldb.sav",std::ios::binary);
+        if(!db || !db.seekg(-4,std::ios::end) || db.get()!=0xCC)return false;
         auto stamp=receipt(actual);
         return !stamp.empty() && writeIni(records,"Completed",num(n),stamp);
     }

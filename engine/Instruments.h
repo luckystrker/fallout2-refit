@@ -63,6 +63,14 @@ struct DisplayLog {
             box={r.x+23,r.y+24,r.w-46,r.h-36};
             c.dim({box.x,box.y,box.w,box.h});
             Rect tab{r.right()-61,r.y+2,33,19};
+            if(!session.notice.empty() && nowMs()-session.noticeAt<3600){
+                TextSize fixed(100);
+                bool ok=session.noticeOk;
+                Rect lamp{r.x+28,r.y+3,tab.x-r.x-(logbook.offset?65:31),18};
+                c.slit(lamp);c.decal(ok?83:85,lamp.x+6,lamp.cy()-2);
+                c.text({lamp.x+15,lamp.y,lamp.w-19,lamp.h},ok?"Сохранено":"Ошибка",ok?green:red);
+                p.add(lamp,{Verb::Indicator,7},session.notice);
+            }
             p.keycap(tab,expand,logbook.expanded?"-":"+",(logbook.expanded?"Свернуть":"Раскрыть")+keys.hint(Expand));
             if(logbook.offset)p.keycap({tab.x-34,tab.y,33,19},{Verb::Bottom},"v","К последним событиям");
         }else{
