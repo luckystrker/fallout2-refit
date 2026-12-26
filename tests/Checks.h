@@ -150,6 +150,10 @@ void inventory() {
         check(inventoryWidth()==slimWidth,"Readability under 1122 px");
         begin(Screen::Inventory,inventoryWidth());itemBackdrop(ui.background);items("bag-small");
         bag.drawer=true;items("details-small");bag.drawer=false;
+        bag.twoBags=true;items("packs-small");
+        check(ui.hit(455,37).action.v==Verb::Source && ui.hit(225,493).action.v==Verb::Transfer,
+            "Small two-pack view exposes its owner and direct transfer");
+        bag.twoBags=false;
     }
     world::scr_size.offx=1279;world::scr_size.offy=719;
     begin(Screen::Inventory);itemBackdrop(ui.background);items("inventory");
@@ -157,9 +161,28 @@ void inventory() {
     bag.list[0].query="стИм";
     bag.edit=0;items("find");
     check(bag.selected().it==med && bag.list[0].rows.size()==1,"Russian search");
-    bag.edit=-1;bag.list[0].clearFilters();
+    check(ui.hit(830,232).action.v==Verb::Inspect && ui.hit(830,232).hint.empty() && bag.detailLimit==0,
+        "A complete short description never covers its own card with a tooltip");
+    itemScroll({Verb::Inspect},20);
+    check(!bag.detailOffset,"Do not scroll a short description off the screen");
+    auto previous=preview::desc[40];
+    for(int n=0;n<18;++n)preview::desc[40]+=previous;
+    items("pack-long");
+    check(bag.detailLimit>0 && !ui.hit(830,232).hint.empty(),"A clipped description has a reading hint");
+    itemScroll({Verb::Inspect},1000);
+    check(bag.detailOffset==bag.detailLimit,"Scrolling stops at the last full reading page");
+    preview::desc[40]=previous;
+    bag.fresh();bag.edit=-1;bag.list[0].clearFilters();
     bag.twoBags=true;items("party-bags");
     check(!bag.list[1].rows.empty(),"Second inventory");
+    check(ui.hit(380,36).action.v==Verb::Source && ui.hit(160,36).action.v!=Verb::Source &&
+          ui.hit(417,487).action.v!=Verb::Other,"Only the matching column changes the owner");
+    check(bag.outgoing()==friend1 && giveLabel().front()=='<',"Transfer points at the other pack");
+    bag.focus=1;
+    check(bag.outgoing()==hero && giveLabel().back()=='>',"Reverse transfer points back at the main pack");
+    itemClick({Verb::Source,1},{2,0},false);bag.rebuild();
+    check(bag.who()==friend1 && bag.receiver()==hero && !bag.focus,"Two owners never show the same pack");
+    itemClick({Verb::Source,-1},{2,0},false);bag.rebuild();
     bag.twoBags=false;bag.popup=true;bag.popupX=580;bag.popupY=210;
     items("item-actions");
     itemClick({Verb::Inspect},{2,0},false);items("item-details");
@@ -188,6 +211,12 @@ void exchange() {
     check(!exchangeAllowed(Screen::Loot),"Do not bypass stealing");
     world::gIsSteal=0;
     exchangeBackdrop(ui.background);items("loot");
+    bag.list[1].select(1);items("loot-recipient");
+    auto target=ui.hit(636,37);
+    check(target.action.v==Verb::Owner && target.enabled,"Loot recipient is reachable from the card");
+    exchangeClick(target.action,{2,0},false);check(offer.capacity,"Open the capacity picker");
+    exchangeClick({Verb::TransferTo,1},{2,0},false);
+    check(bag.who()==friend1 && !offer.capacity && bag.list[1].cursor==1,"Change receiver without losing the source row");
     world::target_stack[0]=trader;
     begin(Screen::Trade);bag.init();bag.focus=1;bag.recipient=0;
     exchangeBackdrop(ui.background);items("trade-empty");

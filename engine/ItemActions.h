@@ -86,13 +86,18 @@ bool moveRow(const Row& r,Obj* to,int count) {
     if (inFight()) {ui.message(tr("В бою обмен недоступен","Cannot transfer items in combat"));return false;}
     Obj* holder=r.bag;
     for(int i=0;i<12 && holder && holder->owner;++i)holder=holder->owner;
-    if (isMember(to) && holder!=to && int64_t(r.weight)*count>spare(to)) {
-        ui.message(tr("Перегруз. Свободно: ","Too heavy. Free ")+num(spare(to)));
+    // Check the final carrier, including a transfer into an open backpack.
+    // A bag cannot become a descendant of itself.
+    Obj* carrier=to;
+    for(int i=0;carrier;++i){
+        if(i>12 || carrier==r.it)return false;
+        if(!carrier->owner)break;
+        carrier=carrier->owner;
+    }
+    if (isMember(carrier) && holder!=carrier && int64_t(r.weight)*count>spare(carrier)) {
+        ui.message(tr("Перегруз. Свободно: ","Too heavy. Free ")+num(spare(carrier)));
         return false;
     }
-    // Reject a bag inside itself even when the target is nested.
-    Obj* node=to;
-    for(int i=0;node;++i,node=node->owner)if(i>12 || node==r.it)return false;
     if (game::item_move(r.bag,to,r.it,count)!=0) {
         ui.message(tr("Игра запретила перенос","The game blocked the transfer"));return false;
     }
@@ -223,11 +228,11 @@ void drawItemModal() {
         auto v=party();
         int total=std::min(12,int(v.size())), ht=total*30+105, top=c.h/2-ht/2,x=c.w/2-190;
         c.body({x,top,380,ht});
-        ui.header({x+19,top+16,342,29},tr("Получатель","Recipient"));
+        ui.header({x+19,top+16,342,29},bag.twoBags?tr("Второй рюкзак","Second pack"):tr("Получатель","Recipient"));
         for(int i=0;i<total;i++) {
             int free=spare(v[i]);
             ui.keycap({x+21,top+50+i*30,338,28},{Verb::TransferTo,i},nameOf(v[i])+tr("   свободно ","   free ")+num(free),
-                v[i]==bag.sourceMember()?tr("Сейчас выбран владелец","Current owner"):tr("Поменять получателя","Change recipient"),v[i]==bag.outgoing(),v[i]!=bag.sourceMember());
+                v[i]==bag.sourceMember()?tr("Сейчас выбран владелец","Current owner"):tr("Поменять получателя","Change recipient"),v[i]==(bag.twoBags?bag.receiver():bag.outgoing()),v[i]!=bag.sourceMember());
         }
         ui.push({x+99,top+ht-49,182,28},{Verb::Cancel},tr("Назад","Back"));return;
     }
@@ -326,7 +331,7 @@ void itemScroll(Act hit,int amount) {
     if(bag.quantity) {bag.quantity=limit(bag.quantity+amount,1,bag.selected().qty);return;}
     if(bag.details) {bag.detailOffset=std::max(0,bag.detailOffset+amount);return;}
     if(bag.popup || bag.bind || bag.picker) return;
-    if (hit.v==Verb::Inspect) {bag.detailOffset=limit(bag.detailOffset+amount,0,16);return;}
+    if (hit.v==Verb::Inspect) {bag.detailOffset=limit(bag.detailOffset+amount,0,bag.detailLimit);return;}
     int pane=hit.v==Verb::Select || hit.v==Verb::Scroll || hit.v==Verb::ScrollTrack?hit.pane:bag.focus;
     auto& list=bag.list[pane];
     int count=listRows;

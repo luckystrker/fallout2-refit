@@ -176,7 +176,13 @@ struct Panel {
     void header(Rect r,Str title) {
         auto& c=surface.raster; c.plate(r);
         Font large(103);
-        c.text(r.inner(4),upper(title),brass,1,true);
+        title=upper(title);
+        // Character and container names can be wider than the title plate.
+        // Prefer the original small face over truncating the display face.
+        if(rawWidth(displayText(title))>r.w-8){
+            Font standardFace(101);
+            c.text(r.inner(4),title,brass,1,true);
+        }else c.text(r.inner(4),title,brass,1,true);
     }
     // Keep the bottom readout clear, including after a click when the
     // cursor stays on the same control. Long hints still fit at the top.

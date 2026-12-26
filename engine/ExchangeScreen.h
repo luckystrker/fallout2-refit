@@ -123,7 +123,10 @@ void drawLootInfo() {
     Row current=selected;
     if (!ui.dragging && !bag.quantity && ui.over.v==Verb::Select && ui.over.pane<2 &&
         unsigned(ui.over.n)<bag.list[ui.over.pane].rows.size()) current=bag.list[ui.over.pane].rows[ui.over.n];
-    exchangeComparison({572,25,155,26},current,bag.who(),false);
+    if(multipleOwners() && (!current.it || current.kind!=weapon))
+        ui.keycap({572,25,155,26},{Verb::Owner},tr("Кому  ","To  ")+nameOf(bag.who()),
+            tr("Выбрать, кто забирает добычу","Choose who takes the loot"));
+    else exchangeComparison({572,25,155,26},current,bag.who(),false);
     inspect(current,bag.who(),inspectOffset);
     Str caption=bag.focus?tr("<  Забрать","<  Take"):isMember(contact())?tr("Отдать  >","Give  >"):tr("Положить  >","Store  >");
     ui.keycap({386,352,169,29},{Verb::Transfer},caption,tr("Один предмет. Shift: всё. Ctrl: часть.","One item. Shift for all, Ctrl for quantity."),false,selected.it);

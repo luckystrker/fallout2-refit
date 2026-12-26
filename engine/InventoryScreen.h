@@ -66,14 +66,14 @@ void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
     ui.add(r,{Verb::Scroll,0,pane},tr("Колесо прокручивает список","Use the wheel to scroll the list"));
     Str count=num(int(list.rows.size()));
     if(scrolling && !slim)count=num(list.start+1)+"-"+num(list.start+rows)+" / "+count;
-    c.text({x+4,y,w-margin-8-col,15},tr("ПРЕДМЕТЫ  ","ITEMS  ")+count,sand);
+    c.text({x+4,y,w-margin-8-col,15},tr("ПОЗИЦИЙ  ","STACKS  ")+count,sand);
     if(priced)c.text({right-margin-col,y,col-3,15},tr("$/ШТ.","$/EA"),sand,2);
     c.text({right-margin-1,y,margin/2,15},tr("ШТ.","QTY"),sand,2);
     c.text({right-margin/2,y,margin/2-3,15},tr("ВЕС","WT"),sand,2);
     y+=17;
     c.fill({x,y,w,1},87);
     if (list.rows.empty()) {
-        c.text({x+3,y+31,w-6,22},list.query.empty()?tr("Здесь пусто","Empty"):tr("Нет совпадений","No matches"),olive,1);
+        c.text({x+3,y+31,w-6,22},list.query.empty() && !list.cat && !list.show?tr("Здесь пусто","Empty"):tr("Нет совпадений","No matches"),olive,1);
         if (!list.query.empty() || list.cat || list.show)
             ui.keycap({x+8,y+64,w-16,24},{Verb::Clear,1,pane},tr("Сбросить фильтры","Reset filters"));
     }
@@ -141,15 +141,20 @@ void drawGear(int slot,Rect window,Obj* owner) {
 void drawRack() {
     auto& c=canvas();
     Obj* p=bag.who();
-    selector({28,25,248,26},bag.owner,Verb::Source,nameOf(p));
     if (bag.twoBags) {
+        Obj* other=bag.receiver();
+        // Names and capacities belong to the column immediately below them.
+        // When only two people are present, the central arrows swap packs.
+        if(party().size()>2 && !inFight())
+            ui.keycap({28,25,248,26},{Verb::Other,1},nameOf(other)+"    v",tr("Выбрать второй рюкзак","Choose the second pack"));
+        else ui.header({28,25,248,26},nameOf(other));
         c.metal({26,53,252,169});
-        c.glass({25,87,254,341});
-        ui.keycap({27,57,250,26},{Verb::Other,1},tr("Кому: ","To ")+nameOf(bag.receiver()),tr("Выберите получателя","Choose a recipient"));
-        listRowsView({25,87,254,341},1);
-        c.text({25,429,258,25},tr("Свободно   ","Free   ")+num(spare(bag.receiver())),sand,1,true);
+        c.glass({25,55,254,373});
+        listRowsView({25,55,254,373},1);
+        c.text({25,429,254,25},tr("Свободно   ","Free   ")+num(spare(other)),spare(other)<0?red:sand,1,true);
         return;
     }
+    selector({28,25,248,26},bag.owner,Verb::Source,nameOf(p));
     int hp=p->critter.health, maxHP=stat(p,7);
     auto body=game::art_id(1,p->artFid&0xfff,0,(p->artFid>>12)&15,0);
     if (p==world::inven_dude) body=world::i_fid;
@@ -189,6 +194,23 @@ void inspect(const Row& a,Obj* who,int dx=0) {
     fo::Proto* proto=nullptr;
     if (!util::GetProto(a.pid,&proto)) return;
     auto stats=proto->item;
+    const bool selected=bag.selected().it==a.it && !bag.details;
+    Str description=protoName(a.pid,1);
+    bool more=!description.empty();
+    if(selected)bag.detailLimit=0;
+    auto notes=[&](Rect rect,Byte tint){
+        auto lines=wrap(description,rect.w);
+        int step=fontHeight()+2,visible=rect.h/step;
+        int last=std::max(0,int(lines.size())-visible);
+        more=last>0;
+        int start=0;
+        if(selected){
+            bag.detailLimit=last;
+            start=bag.detailOffset=limit(bag.detailOffset,0,last);
+        }
+        for(int i=0;i<visible && start+i<int(lines.size());++i)
+            c.text({rect.x,rect.y+step*i,rect.w,step},lines[start+i],tint);
+    };
     int t=a.kind==armor?0:bag.hand;
     Obj* ref=gear(who,t);
     fo::Proto* b=nullptr;
@@ -239,11 +261,11 @@ void inspect(const Row& a,Obj* who,int dx=0) {
         attribute(dx,y,tr("КБ цели","Target AC"),signedNum(stats.ammo.acAdjust));
         attribute(dx,y,tr("Сопротивление","Resistance"),signedNum(stats.ammo.drAdjust)+"%");
     } else {
-        c.paragraph({dx+793,166,271,118},protoName(a.pid,1),soft,bag.detailOffset);
+        notes({dx+793,166,271,118},soft);
         y=285;
     }
     if (y<=270 && (a.kind==weapon || a.kind==ammo)) {
-        c.paragraph({dx+793,y+3,272,284-y},protoName(a.pid,1),olive,bag.detailOffset);
+        notes({dx+793,y+3,272,282-y},olive);
     }
     c.line(dx+793,285,dx+1066,285,88,true);
     Str weight=a.weight?tr("Вес ","Weight ")+num(a.weight):Str(tr("Без веса","Weightless"));
@@ -251,7 +273,11 @@ void inspect(const Row& a,Obj* who,int dx=0) {
     c.text({dx+792,287,275,17},weight,soft);
     Str price=trading()?tr("Цена $","Price $"):tr("Цена $","Value $");
     c.text({dx+792,304,275,17},price+num(a.unitPrice())+(a.qty>1?tr("   Стопка $","   Stack $")+num(a.totalPrice()):""),green);
-    ui.add({dx+778,70,303,263},{Verb::Inspect},protoName(a.pid,1));
+    Str tip;
+    if(more)tip=bag.detailLimit>0 && selected?
+        tr("Колесо прокручивает текст, щелчок открывает описание","Scroll to read or click for the full description"):
+        tr("Открыть полное описание","Read the full description");
+    ui.add({dx+778,70,303,263},{Verb::Inspect},tip);
 }
 Str defaultVerb(const Row& a) {
     if (bag.equip>=0) return tr("Снять","Unequip");
@@ -261,6 +287,20 @@ Str defaultVerb(const Row& a) {
     if(a.kind==armor) return tr("Надеть","Wear");
     if(a.kind==ammo) return tr("Зарядить","Reload");
     return tr("Применить","Use");
+}
+Str giveLabel(){
+    if(!bag.twoBags)return tr("Передать","Give");
+    return bag.focus?tr("Передать  >","Give  >"):tr("<  Передать","<  Give");
+}
+void inventoryHeading(Rect r){
+    if(!bag.list[0].path.empty()){
+        ui.keycap(r,{Verb::Back},tr("<  Назад","<  Back"),nameOf(bag.list[0].resolve(bag.who())));return;
+    }
+    if(bag.twoBags)selector(r,bag.owner,Verb::Source,nameOf(bag.who()));
+    else ui.header(r,tr("Инвентарь","Inventory"));
+}
+Str switchPackHint(){
+    return bag.twoBags?tr("Вернуться к экипировке","Return to equipment"):tr("Показать рюкзак получателя","Show the recipient's pack");
 }
 void drawInspector() {
     auto a=bag.selected();
@@ -274,7 +314,7 @@ void drawInspector() {
     bool canUse=(!inFight() || a.bag==player()) && (own || bag.equip>=0 || a.kind==container);
     bool give=!inFight() && bag.equip<0 && (bag.outgoing()!=a.bag);
     ui.keycap({771,352,153,29},{Verb::ItemUse},defaultVerb(a),canUse?tr("Действие с предметом","Use the selected item"):tr("В бою доступен только активный персонаж","Only the active character can act in combat"),false,canUse);
-    ui.keycap({929,352,159,29},{Verb::Transfer},tr("Передать","Give"),give?tr("Передать получателю. Ctrl: часть, Shift: всё","Give to the recipient. Ctrl for quantity, Shift for all"):inFight()?tr("В бою обмен недоступен","Cannot transfer items in combat"):tr("Нет второго получателя","No other recipient"),false,give);
+    ui.keycap({929,352,159,29},{Verb::Transfer},giveLabel(),give?tr("Передать получателю. Ctrl: часть, Shift: всё","Give to the recipient. Ctrl for quantity, Shift for all"):inFight()?tr("В бою обмен недоступен","Cannot transfer items in combat"):tr("Нет второго получателя","No other recipient"),false,give);
     ui.keycap({771,385,153,29},{Verb::Pin},a.fav?tr("В избранном","Favorite"):tr("Избранное","Favorites"),tr("Запомнить тип предмета","Keep this item type in favorites"),a.fav);
     ui.keycap({929,385,159,29},{Verb::Mark},tr("На продажу","For sale"),a.protectedItem?tr("Защищён от массовой продажи","Excluded from Sell Junk"):tr("Пометить одну стопку","Mark one stack for sale"),a.junk,!a.protectedItem && bag.equip<0);
     ui.keycap({771,418,153,29},{Verb::Shortcut},tr("Быстрый слот","Quick slot"),tr("Выберите слот или перетащите предмет на панель","Pick a slot or drag the item to the panel"),false,own || bag.equip>=0);
@@ -288,20 +328,23 @@ void drawInventory() {
         if(list.path.empty())ui.header({304,25,440,26},tr("Инвентарь","Inventory"));
         else ui.keycap({304,25,440,26},{Verb::Back},tr("<  Назад","<  Back"));
     } else {
-        ui.header({304,25,201,26},tr("Инвентарь","Inventory"));
+        inventoryHeading({304,25,201,26});
         ui.keycap({509,25,104,26},{Verb::Group},bag.group?tr("Весь отряд","Entire party"):tr("Отряд","Party"),tr("Общий список с указанием владельцев","List everyone's items by owner"),bag.group);
-        ui.keycap({617,25,127,26},{Verb::Display},bag.twoBags?tr("Экипировка","Equipment"):tr("Два рюкзака","Two packs"),tr("Показать рюкзак получателя","Show the recipient's pack"),bag.twoBags);
-        if (!list.path.empty()) ui.keycap({304,25,201,26},{Verb::Back},tr("<  Назад","<  Back"));
+        ui.keycap({617,25,127,26},{Verb::Display},bag.twoBags?tr("Экипировка","Equipment"):tr("Два рюкзака","Two packs"),switchPackHint(),bag.twoBags);
     }
     listControls({304,56,440,80},0);
     listRowsView({302,139,444,317},0,listRows,bag.group);
     drawInspector();
     Obj* who=bag.who();
-    int kg=burden(who), limitKg=stat(who,12);
-    c.text({34,474,96,19},tr("ВЕС","WT"),brass,0,true);
-    c.text({100,474,169,19},statsPair(kg,limitKg),kg>limitKg?red:cream,2,true);
-    gauge({33,494,238,15},kg,limitKg,kg>limitKg?red:green);
-    if(!inFight() && party().size()>1)
+    auto loadGauge=[&](int x,int width,Obj* person){
+        int amount=burden(person),capacity=stat(person,12);
+        c.text({x,474,60,19},tr("ВЕС","WT"),brass,0,true);
+        c.text({x+61,474,width-62,19},statsPair(amount,capacity),amount>capacity?red:cream,2,true);
+        gauge({x,494,width,15},amount,capacity,amount>capacity?red:green);
+    };
+    loadGauge(33,238,bag.twoBags?bag.receiver():who);
+    if(bag.twoBags)loadGauge(303,202,who);
+    else if(!inFight() && party().size()>1)
         ui.keycap({300,478,210,29},{Verb::Other,1},tr("Кому: ","To ")+nameOf(bag.outgoing()),
             tr("ЛКМ открывает список получателей, ПКМ переключает по кругу","Click to choose a recipient. Right-click to cycle"));
     else {

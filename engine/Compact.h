@@ -56,15 +56,16 @@ void slimInventory() {
         if(list.path.empty())ui.header({372,25,392,26},tr("Инвентарь","Inventory"));
         else ui.keycap({372,25,392,26},{Verb::Back},tr("< Назад","< Back"));
     }else{
-        if (list.path.empty()) ui.header({372,25,158,26},tr("Инвентарь","Inventory"));
-        else ui.keycap({372,25,158,26},{Verb::Back},tr("< Назад","< Back"));
-        ui.keycap({532,25,98,26},{Verb::Group},tr("Отряд","Party"),tr("Кто что несёт","Show items by owner"),bag.group);
-        ui.keycap({632,25,132,26},{Verb::Display},bag.twoBags?tr("Экипировка","Equipment"):tr("Два рюкзака","Two packs"),tr("Второй список","Second list"),bag.twoBags);
+        inventoryHeading({372,25,184,26});
+        ui.keycap({558,25,72,26},{Verb::Group},tr("Отряд","Party"),tr("Кто что несёт","Show items by owner"),bag.group);
+        ui.keycap({632,25,132,26},{Verb::Display},bag.twoBags?tr("Экипировка","Equipment"):tr("Два рюкзака","Two packs"),switchPackHint(),bag.twoBags);
     }
     listControls({372,56,392,80},0);
     listRowsView({370,139,396,317},0,listRows,bag.group);
-    ui.keycap({26,480,144,27},{Verb::Compact},bag.drawer?tr("Экипировка","Equipment"):tr("Осмотр","Inspect"),tr("Пробел","Space"),bag.drawer);
-    if(!inFight() && party().size()>1)ui.keycap({173,480,143,27},{Verb::Other,1},tr("Кому: ","To ")+nameOf(bag.outgoing()),tr("Список получателей","Choose recipient"));
+    ui.keycap({26,480,144,27},{Verb::Compact},bag.drawer?(bag.twoBags?tr("К рюкзакам","To packs"):tr("Экипировка","Equipment")):tr("Осмотр","Inspect"),tr("Пробел","Space"),bag.drawer);
+    if(bag.twoBags && !inFight() && !bag.drawer)
+        ui.keycap({173,480,143,27},{Verb::Transfer},giveLabel(),tr("Передать в другой рюкзак","Give to the other pack"),false,bag.selected().it);
+    else if(!inFight() && party().size()>1 && !bag.twoBags)ui.keycap({173,480,143,27},{Verb::Other,1},tr("Кому: ","To ")+nameOf(bag.outgoing()),tr("Список получателей","Choose recipient"));
     else if(bag.drawer)ui.keycap({173,480,143,27},{Verb::Inspect},tr("Описание","Description"),tr("Открыть полное описание предмета","Read the full item description"),false,bag.selected().it);
     else ui.keycap({173,480,143,27},{Verb::More},tr("Действия","Actions"),tr("Меню предмета","Item menu"),false,bag.selected().it);
     c.slit({320,479,314,29});

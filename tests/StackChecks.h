@@ -88,6 +88,28 @@ void distribution(){
     choose({Verb::Select,stockOf(ammo),1},false,true);show("shop-ammobox");
     check(!actionAvailable(Verb::Hand) && !actionAvailable(Verb::Compare) && actionAvailable(Verb::Inspect),
         "No equipment comparison for merchandise that cannot be equipped");
+    bagView.leave();beginView(Screen::Inventory);bag.twoBags=true;show("pack-team");
+    check(ui.hit(148,34).action.v==Verb::Other,"A third traveler enables a second pack selector");
+    choose({Verb::Other,1});show("pack-team-picker");
+    choose({Verb::TransferTo,2});show("pack-team-vic");
+    check(bag.who()==hero && bag.receiver()==vic && !bag.focus,"Only the selected side changes");
+    // A real, nested container must be the drag destination, while carrying
+    // capacity continues to be checked against the person holding it.
+    auto* backpack=item(hero,820,17,container,"Рюкзак",1,20);
+    backpack->owner=hero;
+    bag.list[0].path.emplace_back(backpack->id,backpack->protoId);
+    bag.rebuild();bag.focus=1;
+    check(bag.outgoing()==backpack,"A visible nested bag is the incoming destination");
+    auto* knife=findIn(vic,4);int maxWeight=preview::stats[hero][12];
+    preview::stats[hero][12]=burden(hero);
+    check(knife && !moveRow(describe(vic,knife),bag.outgoing(),1) && contains(vic,knife),
+        "A secondary container cannot bypass its owner's weight limit");
+    preview::stats[hero][12]=maxWeight;
+    check(moveRow(describe(vic,knife),bag.outgoing(),1) && contains(backpack,knife),
+        "Transfer into the open container without routing through the wrong inventory");
+    bag.rebuild();bag.focus=0;
+    check(bag.outgoing()==vic && moveRow(bag.selected(),bag.outgoing(),1) && contains(vic,knife) &&
+          !contains(backpack,knife),"Transfer from the nested view back into the second pack");
     bagView.leave();world::partyMemberList=previous;world::partyMemberCount=2;
     ui=Panel{};current=nullptr;
 }

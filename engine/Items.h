@@ -256,20 +256,21 @@ struct Inventory {
     bool group=false,twoBags=false,drawer=false,tradeCard=false;
     bool compact() const {return canvas().w<1100;}
     bool modal() const {return popup || bind || quantity || details || picker;}
-    int popupX=0,popupY=0,quantity=0,detailOffset=0;
+    int popupX=0,popupY=0,quantity=0,detailOffset=0,detailLimit=0;
     bool popup=false,bind=false,numberInput=false,details=false,picker=false;
     Act pending;
     int rotation=3;
     DWORD nextTurn=0;
     void resetModal() {popup=bind=numberInput=details=picker=false; quantity=0;pending={};}
-    void fresh() {equip=-1;detailOffset=0;resetModal();}
+    void fresh() {equip=-1;detailOffset=detailLimit=0;resetModal();}
     Obj* who() const {return person(owner);}
     Obj* receiver() const {return person(recipient);}
     Obj* sourceMember()const {
         auto* member=list[0].chosen().bag;
         return group && isMember(member)?member:who();
     }
-    Obj* outgoing()const {
+    Obj* outgoing() {
+        if(twoBags)return focus==1?list[0].resolve(who()):receiver();
         if(focus==1)return who();
         if(!list[0].path.empty())return who();
         if(group && receiver()==sourceMember() && who()!=sourceMember())return who();
