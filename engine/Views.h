@@ -68,7 +68,10 @@ struct BagView final:View {
     void click(Act a,Event e,bool twice)override {if(exchangeOpen())exchangeClick(a,e,twice);else itemClick(a,e,twice);}
     void scroll(Act a,int n)override {if(exchangeOpen())exchangeScroll(a,n);else itemScroll(a,n);}
     void drag(Act a,Act b,Event e)override{if(exchangeOpen())exchangeDrag(a,b,e);else itemDrag(a,b,e);}
-    void close()override{sfall::TapKey(ui.kind==Screen::Trade?DIK_T:DIK_ESCAPE);}
+    void close()override{
+        if(ui.kind==Screen::Trade)requestAction('t',DIK_T);
+        else sfall::TapKey(DIK_ESCAPE);
+    }
 };
 BagView bagView;
 } // namespace refit

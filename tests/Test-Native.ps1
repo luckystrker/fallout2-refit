@@ -24,7 +24,8 @@ foreach ($needle in 'rftside','rftlist','rfthud','rftcard') {
 }
 $bridges=@{
     'main.cpp'=@('refit::install()')
-    'WinProc.cpp'=@('refit::windowActivation')
+    'WinProc.cpp'=@('refit::windowActivation','refit::titleInput')
+    'Modules/BugFixes.cpp'=@('refit::barterInput')
     'InputFuncs.cpp'=@('refit::wheel','refit::key','refit::captureMouse')
     'Modules/HeroAppearance.cpp'=@('refit::editorInput()')
     'Modules/Perks.cpp'=@('RefitPerkInfo','RefitAwards')

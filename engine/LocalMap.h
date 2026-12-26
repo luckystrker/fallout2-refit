@@ -111,7 +111,7 @@ struct LocalView final:View {
             Obj* device=detector();
             if(!device || device->item.charges<=0)
                 ui.message(device?"У детектора кончился заряд":"Возьмите детектор движения в руку");
-            else sfall::TapKey(DIK_S);
+            else requestAction('s',DIK_S);
         }
     }
     void key(Event e)override {

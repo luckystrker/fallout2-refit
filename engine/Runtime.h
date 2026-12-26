@@ -454,6 +454,7 @@ void install() {
     diagnostics=GetPrivateProfileIntA("Diagnostics","ScreenLog",0,".\\Refit.ini")!=0;
     trace("Refit / native init");
     installFieldCamera();
+    installScreenActions();
     showGrowth=GetPrivateProfileIntA("Extras","GrowthPreview",0,".\\Refit.ini")!=0;
     installAutoEnd();
     installPassage();

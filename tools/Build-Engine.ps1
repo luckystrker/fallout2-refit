@@ -50,7 +50,14 @@ Edit-RefitSource 'Game/GUI/render.cpp' @(
 # application while holding a key. Use the existing sfall game window event.
 Edit-RefitSource WinProc.cpp @(
     @('#include "WinProc.h"', '#include "WinProc.h"' + $nl + '#include "Bridge.h"'),
+    @('(!reqGameQuit) ? fo::func::get_input() : VK_ESCAPE','(!reqGameQuit) ? refit::titleInput() : VK_ESCAPE'),
     @('case WM_ACTIVATEAPP:', 'case WM_ACTIVATEAPP:' + $nl + '        refit::windowActivation(wParam != 0);')
+)
+# Keep sfall's barter offset correction after reading the command.
+Edit-RefitSource Modules/BugFixes.cpp @(
+    @('#include "BugFixes.h"', '#include "BugFixes.h"' + $nl + '#include "../Bridge.h"'),
+    @('call fo::funcoffs::get_input_;', 'push ecx;' + $nl + '        push edx;' + $nl +
+      '        call refit::barterInput;' + $nl + '        pop edx;' + $nl + '        pop ecx;')
 )
 Edit-RefitSource InputFuncs.cpp @(
     @('if (middleMouseKey && MouseState.rgbButtons[2]) {', 'if (!refit::fieldMotion(MouseState.lX, MouseState.lY, (MouseState.rgbButtons[2] & 0x80) != 0) && middleMouseKey && MouseState.rgbButtons[2]) {'),

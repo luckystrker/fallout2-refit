@@ -105,6 +105,7 @@ struct Panel {
     std::vector<Hotspot> areas;
     std::deque<Event> events;
     std::vector<std::pair<int,fo::Window*>> hidden;
+    int reply=-1;
     int mx=-1,my=-1,downX=0,downY=0,downButton=-1,grabY=0;
     Act over,pressed,previous;
     bool dirty=false,dragging=false,lock=false,english=false;
@@ -186,6 +187,7 @@ struct Panel {
     }
 };
 Panel ui;
+void requestAction(int native,int fallbackScan);
 void closeScreen();
 void fallback();
 Canvas& canvas() {return ui.surface.raster;}

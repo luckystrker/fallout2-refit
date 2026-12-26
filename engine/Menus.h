@@ -70,7 +70,9 @@ struct MenuView final:View {
         if(title)session.resumeSlot=i==0?catalogue.resume()->number:0;
         clickSound(true);
         sent=nowMs();ui.lock=true;ui.events.clear();
-        sfall::TapKey(title?(i?mainKeys[i]:DIK_L):pauseKeys[i]);
+        static constexpr int home[]={'l','n','l','o','i','c','e'};
+        static constexpr int paused[]={27,'s','l','p','e'};
+        requestAction(title?home[i]:paused[i],title?(i?mainKeys[i]:DIK_L):pauseKeys[i]);
     }
     void close()override{choose(title?6:0);}
     void click(Act a,Event e,bool)override{

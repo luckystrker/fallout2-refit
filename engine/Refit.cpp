@@ -97,4 +97,5 @@
 #include "RecordBridge.h"
 #include "UseOn.h"
 #include "Guide.h"
+#include "ScreenActions.h"
 #include "Runtime.h"

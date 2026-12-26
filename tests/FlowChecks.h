@@ -116,11 +116,34 @@ void flows(){
     int src=ui.surface.id;game::win_delete(src);frame();
     check(!current && bypass && !hiddenWindow(world::i_wid),"Lost surface restores original");
     game::win_delete(world::i_wid);pollMode(0);
+    // Use the same return paths that sit between get_input and the
+    // original native loops. Modifiers must not rewrite a panel command.
+    routedPause=routedTrade=routedOptions=routedMenu=routedArea=true;
+    preview::tapped=0;
+    world::i_wid=sourceWindow();world::target_stack[0]=trader;
+    pollMode(sfall::DIALOG|sfall::BARTER);
+    check(current==&bagView && ui.kind==Screen::Trade && active(),"Trading owns the nested dialog");
+    refit::key(DIK_LSHIFT,true);button(DIK_ESCAPE);frame();
+    check(ui.lock && !preview::tapped && nativeAction(Screen::Title,'x')=='x' &&
+        barterInput()=='t' && nativeAction(Screen::Trade,111)==111,"Lowercase trade exit routed exactly once");
+    refit::key(DIK_LSHIFT,false);
+    game::win_delete(world::i_wid);pollMode(0);
     world::optnwin=sourceWindow();
     pollMode(sfall::ESCMENU);
     check(current==&pauseView && active(),"Pause");
-    button(DIK_L);frame();
-    check(preview::tapped==DIK_L && ui.lock,"Load command from pause");
+    refit::key(DIK_LCONTROL,true);
+    pointAt({Verb::Button,3});mouse(0,true);mouse(0,false);frame();
+    check(ui.lock && !preview::tapped && nativeAction(Screen::Pause,16)=='p',"Open settings even with Ctrl held");
+    int originalSettings=sourceWindow(640,480);
+    world::setInt(FO_VAR_prfwin)=originalSettings;
+    pollMode(sfall::ESCMENU|sfall::OPTIONS);
+    check(current==&settingsView && active() && hiddenWindow(originalSettings),"Settings within pause");
+    button(DIK_RETURN);frame();
+    check(settingsView.accepted && ui.lock && !preview::tapped &&
+        nativeAction(Screen::Settings,10)==13 && nativeAction(Screen::Settings,-1)==-1,"Ctrl+Enter applies preferences once");
+    refit::key(DIK_LCONTROL,false);game::win_delete(originalSettings);world::setInt(FO_VAR_prfwin)=0;
+    pollMode(sfall::ESCMENU);button(DIK_L);frame();
+    check(nativeAction(Screen::Pause,-1)=='l' && ui.lock && !preview::tapped,"Load command from pause");
     pollMode(sfall::ESCMENU|sfall::LOADGAME);
     check(!current && !hiddenWindow(world::optnwin),"Restore native pause source");
     world::lsgwin=sourceWindow();saveView.prepare(false,0);
@@ -138,6 +161,12 @@ void flows(){
     world::main_window=sourceWindow(640,480);
     world::setInt(0x519504)=1;pollMode(0);
     check(current==&titleView && hiddenWindow(world::main_window),"Main menu without loaded player");
+    refit::key(DIK_LMENU,true);
+    pointAt({Verb::Button,1});mouse(0,true);mouse(0,false);frame();
+    check(titleInput()=='n' && ui.lock && !preview::tapped,"Main menu never emits an Alt chord");
+    refit::key(DIK_LMENU,false);titleView.sent=nowMs()-401;frame();
+    check(active(),"Return to main menu after cancel");
+    routedPause=routedTrade=routedOptions=routedMenu=routedArea=false;
     button(DIK_F8);frame();frame();
     check(!current && !hiddenWindow(world::main_window),"Keep original title after F8");
     world::setInt(0x519504)=0;frame();

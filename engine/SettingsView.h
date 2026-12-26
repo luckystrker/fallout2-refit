@@ -70,7 +70,7 @@ struct SettingsView final:View {
         if(!draft.write(before)){ui.message("Не удалось записать настройки");return;}
         accepted=true;settings=draft;settings.apply();closeScreen();
     }
-    void close()override{sfall::TapKey(accepted?DIK_RETURN:DIK_ESCAPE);}
+    void close()override{requestAction(accepted?13:27,accepted?DIK_RETURN:DIK_ESCAPE);}
     void key(Event e)override{
         int k=e.code;
         if(capture){

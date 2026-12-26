@@ -10,6 +10,8 @@ unsigned char* fieldPixels(long id,unsigned char* surface,long& pitch,long x,lon
 void worldInput();
 long __stdcall editorInput();
 long __stdcall fieldInput(long native);
+long __stdcall titleInput();
+long __stdcall barterInput();
 long __stdcall skillResult(long original);
 long __stdcall vaultSave(long mode);
 long __stdcall vaultLoad(long mode);
