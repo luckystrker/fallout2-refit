@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([switch]$Refresh,[ValidateSet('play','game','native')][string]$Profile='play')
+param([switch]$Refresh,[ValidateSet('play','game','native')][string]$Profile='play',[int[]]$Inspect=@())
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $out=Join-Path $root '.local/visual'
@@ -24,10 +24,12 @@ $includes+=@('shared','um','ucrt','winrt') | ForEach-Object {"/I$sdk/Include/$v/
 $libs=@("/LIBPATH:$vc/lib/x86","/LIBPATH:$sdk/Lib/$v/ucrt/x86","/LIBPATH:$sdk/Lib/$v/um/x86")
 Push-Location $out
 try {
-    & $cl /nologo /std:c++17 /EHsc /W3 /O1 /Gy /Gw /Zc:strictStrings- /source-charset:utf-8 /execution-charset:.1251 /DREFIT_PREVIEW /DNDEBUG /wd4005 /wd5208 @includes "$PSScriptRoot/Render.cpp" /Fe:Render.exe /link @libs /OPT:REF user32.lib gdi32.lib *> build.log
+    if (!$Inspect.Count -or !(Test-Path "$out/Render.exe") -or (Get-Item "$out/Render.exe").LastWriteTimeUtc -lt (Get-Item "$PSScriptRoot/Render.cpp").LastWriteTimeUtc) {
+        & $cl /nologo /std:c++17 /EHsc /W3 /O1 /Gy /Gw /Zc:strictStrings- /source-charset:utf-8 /execution-charset:.1251 /DREFIT_PREVIEW /DNDEBUG /wd4005 /wd5208 @includes "$PSScriptRoot/Render.cpp" /Fe:Render.exe /link @libs /OPT:REF user32.lib gdi32.lib *> build.log
     if ($LASTEXITCODE) {
         Get-Content build.log | Select-Object -First 20
         throw 'Offline renderer build failed'
+    }
     }
     # Optional real map fixture. Inflate only the named map into a private
     # test directory, never into the save folder. A fresh checkout can use
@@ -46,10 +48,12 @@ try {
             } else {$inputFile.Position=0; $inputFile.CopyTo($mapFile)}
         } finally { $inputFile.Dispose(); $mapFile.Dispose() }
     }
-    & "$out/Render.exe" $art $game
+    & "$out/Render.exe" $art $game @Inspect
     if ($LASTEXITCODE) { throw "Renderer tests failed with $LASTEXITCODE" }
     Add-Type -AssemblyName System.Drawing
     foreach ($file in Get-ChildItem $out -Filter '*.bmp') {
+        if ($Inspect.Count -and !$file.Name.StartsWith('asset-')) {continue}
+        if (!$Inspect.Count -and $file.Name.StartsWith('asset-')) {continue}
         $bmp=[Drawing.Bitmap]::FromFile($file.FullName)
         if ($file.BaseName -match '^(map-quick|mask-)') {
             $pal=$bmp.Palette

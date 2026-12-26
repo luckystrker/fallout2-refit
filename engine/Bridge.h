@@ -4,6 +4,8 @@
 namespace refit {
 void install();
 void worldInput();
+long __stdcall fieldInput(long native);
+long __stdcall skillResult(long original);
 long __stdcall vaultSave(long mode);
 long __stdcall vaultLoad(long mode);
 void beforeTravel();
@@ -19,6 +21,7 @@ bool key(unsigned scanCode, bool down);
 
 namespace sfall {
 long RefitSaveNow();
+void RefitSpeed(int percent);
 void RefitPrice(long& pc, long& npc);
 bool RefitQuestFailed(long globalVarNum,long value);
 }

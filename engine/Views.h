@@ -6,6 +6,7 @@ namespace refit {
 struct View {
     virtual ~View()=default;
     virtual Rect layout()const{return {0,0,screenW()<1100?792:1088,556};}
+    virtual Rect placement(Rect r)const{return centerRect(r.w,r.h,uiScale);}
     virtual int source()const{return -1;}
     virtual bool available()const{return source()<0 || lookup(source())!=nullptr;}
     virtual bool exclusive()const{return true;}

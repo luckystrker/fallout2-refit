@@ -89,6 +89,7 @@ namespace var {
 #include "FalloutEngine/Variables_def.h"
 std::map<DWORD,long> variables={{FO_VAR_wmMaxMapNum,160}};
 long getInt(DWORD a) {return variables[a];}
+long& setInt(DWORD address){return variables[address];}
 }
 namespace util {
 using namespace fo::util;

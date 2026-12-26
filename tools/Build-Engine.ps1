@@ -62,6 +62,7 @@ long RefitSaveNow() {
 "@
 Edit-RefitSource Modules/LoadGameHook.cpp @(
     @('#include "LoadGameHook.h"','#include "LoadGameHook.h"' + $nl + '#include "../Bridge.h"'),
+    @('call fo::funcoffs::skilldex_select_;','call fo::funcoffs::skilldex_select_;' + $nl + '        push edx;' + $nl + '        push ecx;' + $nl + '        push eax;' + $nl + '        call refit::skillResult;' + $nl + '        pop ecx;' + $nl + '        pop edx;'),
     @('call fo::funcoffs::SaveGame_;','push eax;' + $nl + '        call refit::vaultSave;'),
     @('call fo::funcoffs::LoadGame_;','push eax;' + $nl + '        call refit::vaultLoad;'),
     @('call SaveGame2;','call SaveGame2;' + $nl + '        call refit::saveComplete;'),
@@ -74,6 +75,23 @@ Edit-RefitSource Modules/ExtraSaveSlots.cpp @(
     @('if (quickSavePageCount > 0) {','if (refit::nativeSlots()) quickSavePageCount = 1;' + $nl + '    if (quickSavePageCount > 0) {'),
     @('CreateSaveComment(saveData[currSlot].comment, dontCheckSlot != 0);',
       'if (!refit::customTitle(saveData[currSlot].comment)) CreateSaveComment(saveData[currSlot].comment, dontCheckSlot != 0);')
+)
+$speedSetter=@"
+void RefitSpeed(int percent) {
+    multi = percent / 100.0f;
+    SetKeyboardDelay();
+}
+"@
+Edit-RefitSource Modules/SpeedPatch.cpp @(
+    @('#include "SpeedPatch.h"','#include "SpeedPatch.h"' + $nl + '#include "../Bridge.h"'),
+    @('void TimerInit() {', $speedSetter + $nl + 'void TimerInit() {')
+)
+# Dispatch Refit actions after the engine's mouse and keyboard poll, before
+# the main/combat handler. All other input loops keep their own key codes.
+Edit-RefitSource Modules/MainLoopHook.cpp @(
+    @('#include "MainLoopHook.h"','#include "MainLoopHook.h"' + $nl + '#include "../Bridge.h"'),
+    @('call fo::funcoffs::get_input_;','call fo::funcoffs::get_input_;' + $nl +
+      '        push edx;' + $nl + '        push eax;' + $nl + '        call refit::fieldInput;' + $nl + '        pop edx;')
 )
 # Only the outer map loop should handle a town entry. The town selector and
 # encounter dialogs call get_input recursively and must receive normal input.

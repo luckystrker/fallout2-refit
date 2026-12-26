@@ -12,6 +12,10 @@ View* viewFor(Screen k) {
     if(k==Screen::Area)return &localView;
     if(k==Screen::Map)return &worldView;
     if(k==Screen::Saves)return &saveView;
+    if(k==Screen::Skills)return &skillView;
+    if(k==Screen::Title)return &titleView;
+    if(k==Screen::Settings)return &settingsView;
+    if(k==Screen::Pause)return &pauseView;
     return nullptr;
 }
 bool otherWindow(){
@@ -24,6 +28,7 @@ bool otherWindow(){
     }
     return false;
 }
+bool MenuView::otherModal()const{return otherWindow();}
 bool active() { return enabled && ui.kind!=Screen::None && !ui.lock && !otherWindow(); }
 bool captureMouse() {return active();}
 void enqueue(int type,int code) {
@@ -40,7 +45,7 @@ bool wheel(int delta) {
 }
 bool key(unsigned scanCode,bool down) {
     static bool swallowed[256]={};
-    if (scanCode>=256) return false;
+    if (!enabled || scanCode>=256) return false;
     heldKeys[scanCode]=down;
     // A native key-down can open one of our screens before the key-up arrives.
     // Return each release to the same side that received its corresponding press.
@@ -52,13 +57,10 @@ bool key(unsigned scanCode,bool down) {
     }
     swallowed[scanCode]=false;
     if (!active()) {
-        if (scanCode==DIK_M && !ctrl() && !alt() && !shift() && sfall::IsGameLoaded() &&
-            !(sfall::GetLoopFlags() & ~(sfall::COMBAT|sfall::PCOMBAT))) {
-            quickMap.key=scanCode;quickMap.held=true;swallowed[scanCode]=true;return true;
-        }
-        if (scanCode==DIK_Z && !ctrl() && !alt() && !inFight() && !sfall::GetLoopFlags()) requestedRest=true;
-        else if(scanCode==DIK_P)requestedRest=false;
-        return false;
+        return swallowed[scanCode]=field.press(scanCode);
+    }
+    if (active() && current==&settingsView && settingsView.capture && !(alt() && scanCode==DIK_F4)){
+        swallowed[scanCode]=true;enqueue(0,scanCode);return true;
     }
     if (scanCode==DIK_LCONTROL || scanCode==DIK_RCONTROL || scanCode==DIK_LSHIFT ||
         scanCode==DIK_RSHIFT || scanCode==DIK_LMENU || scanCode==DIK_RMENU ||
@@ -91,12 +93,17 @@ void detach(bool restore) {
 Screen mode() {
     if(saveView.picking)return Screen::Saves;
     auto m=sfall::GetLoopFlags();
+    if (m&sfall::SKILLDEX)return Screen::Skills;
     if (m&sfall::AUTOMAP)return Screen::Area;
     if (m&sfall::PIPBOY) return Screen::Journal;
     if (m&sfall::BARTER) return Screen::Trade;
     if (m&sfall::INTFACELOOT) return Screen::Loot;
     if ((m&sfall::INVENTORY) && !(m&(sfall::INTFACEUSE|sfall::INTFACELOOT|sfall::BARTER))) return Screen::Inventory;
     if (m&sfall::WORLDMAP) return Screen::Map;
+    if (m&sfall::OPTIONS)return Screen::Settings;
+    if (m&(sfall::SAVEGAME|sfall::LOADGAME))return Screen::None;
+    if ((m&sfall::ESCMENU) && sfall::IsGameLoaded())return Screen::Pause;
+    if (atMainMenu())return Screen::Title;
     return Screen::None;
 }
 void changeMode(DWORD state) {
@@ -107,13 +114,13 @@ void changeMode(DWORD state) {
     if (k!=Screen::None) {quickMap.held=false;quickMap.hide();}
 }
 void startScreen(Screen k) {
-    if (k==Screen::None || (k!=Screen::Saves && !player()) || screenW()<800 || screenH()<480) return;
+    if (k==Screen::None || (k!=Screen::Saves && k!=Screen::Title && k!=Screen::Settings && !player()) || screenW()<800 || screenH()<480) return;
     auto* view=viewFor(k);
     if(!view)return;
     ui.kind=k;
     if(!view->available()){ui.kind=Screen::None;return;}
     auto r=view->layout();
-    auto target=centerRect(r.w,r.h,uiScale);
+    auto target=view->placement(r);
     int flags=fo::WinFlags::MoveOnTop|(view->exclusive()?fo::WinFlags::Exclusive:0);
     if (!ui.surface.create(r.w,r.h,target,flags)) {ui.kind=Screen::None;bypass=true;return;}
     current=view;
@@ -177,7 +184,8 @@ void process(Event e) {
     if(!current)return;
     if (!e.type) {
         if (e.code==DIK_F8 && !current->editing() && !current->modal()) {fallback();return;}
-        current->key(e);ui.dirty=true;
+        if(!screenCommand(e))current->key(e);
+        ui.dirty=true;
         return;
     }
     // sfall reports buttons before the engine applies this frame's mouse delta.
@@ -208,7 +216,11 @@ void process(Event e) {
     ui.dirty=true;
 }
 void frame() {
-    if(!enabled || bypass)return;
+    if(!enabled)return;
+    if(bypass){
+        if(mode()==Screen::None)bypass=false;
+        return;
+    }
     if(inFrame) {
         if (pipView.waiting && current==&pipView && nowMs()-pipView.lastClock>75) {
             pipView.lastClock=nowMs();
@@ -216,19 +228,22 @@ void frame() {
         }
         return;
     }
+    if(current==&titleView && !atMainMenu())detach(false);
+    if(current==&titleView)titleView.resume();
+    if(current==&pauseView)pauseView.resume();
     if(ui.lock) {
         if (closeAt && nowMs()-closeAt>1250) {nextScreenKey=0;fallback();}
         return;
     }
-    if (!sfall::IsGameLoaded() && !saveView.picking)return;
+    if (!sfall::IsGameLoaded() && !saveView.picking && !atMainMenu() && !(sfall::GetLoopFlags()&sfall::OPTIONS))return;
     if (otherWindow()) {
         ui.events.clear();ui.pressed={};ui.dragging=false;ui.dirty=true;
         return;
     }
     inFrame=true;
-    if(player() && !saveView.picking)quests.scan();
+    if(sfall::IsGameLoaded() && player() && !saveView.picking)quests.scan();
     Screen desired=mode();
-    bool inField=(sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))==0;
+    bool inField=sfall::IsGameLoaded() && (sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))==0;
     if (inField)survey.visit();
     session.tick(nowMs());
     quickMap.update(inField);
@@ -298,6 +313,7 @@ void install() {
     diagnostics=GetPrivateProfileIntA("Diagnostics","ScreenLog",0,".\\Refit.ini")!=0;
     trace("Refit / native init");
     sfall::LoadGameHook::OnAfterGameInit() += fitGameWindow;
+    sfall::LoadGameHook::OnAfterGameInit() += [](){settings.read();settings.apply();};
     sfall::LoadGameHook::OnGameModeChange() += changeMode;
     sfall::LoadGameHook::OnAfterNewGame() += [](){session.begin(0);};
     sfall::LoadGameHook::OnCombatEnd() += [](){session.time.request(EndCombat,nowMs());};
@@ -305,7 +321,7 @@ void install() {
     sfall::LoadGameHook::OnGameReset() += []() {
         quickMap.held=false;quickMap.hide();survey=Survey{};
         detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};
-        session.reset();saveView=SaveView{};
+        field.reset();session.reset();saveView=SaveView{};
         requestedRest=false;nextScreenKey=0;
     };
     sfall::OnMouseClick() += mouse;

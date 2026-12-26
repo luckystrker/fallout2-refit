@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace refit {
+// Translate user bindings into native *game events* at the outer Fallout loop.
+// No synthetic system keys and no recursive call to the main input handler.
+bool worldInputAllowed(){
+    unsigned m=sfall::GetLoopFlags();
+    return enabled && !bypass && sfall::IsGameLoaded() && ui.kind==Screen::None &&
+        !(m&~(sfall::COMBAT|sfall::PCOMBAT)) && (!(m&sfall::COMBAT) || (m&sfall::PCOMBAT)) &&
+        !world::game_user_wants_to_quit && inLocation() && !game::game_ui_is_disabled();
+}
+int engineEvent(int scan){
+    switch(scan){
+        case DIK_TAB:return 9;case DIK_SPACE:return 32;case DIK_RETURN:return 13;
+        case DIK_HOME:return 327;case DIK_ESCAPE:return 27;
+        case DIK_F4:case DIK_F5:case DIK_F6:case DIK_F7:return 318+scan-DIK_F4;
+    }
+    auto s=scanName(scan);
+    if(s.size()==1 && s[0]>='A' && s[0]<='Z')return 'a'+s[0]-'A';
+    if(s.size()==1 && s[0]>='0' && s[0]<='9')return s[0];
+    return -1;
+}
+bool screenCommand(Event e){
+    if(!current || current->editing() || current->modal() || (e.ctrl && e.code==DIK_F))return false;
+    int active=ui.kind==Screen::Inventory?Bag:ui.kind==Screen::Journal?Pip:
+        ui.kind==Screen::Area?AreaMap:ui.kind==Screen::Skills?Skills:ui.kind==Screen::Record?Character:0;
+    if(!active || (e.code>=DIK_1 && e.code<=DIK_0 && !e.ctrl))return false;
+    auto id=keys.find(chord(e.code,e.ctrl,e.shift,e.alt));
+    if(id==active){closeScreen();return true;}
+    if(id==Wait && active==Pip){pipView.key({0,DIK_Z});return true;}
+    if(id==Bag || id==Pip || id==AreaMap || id==Skills || id==Wait || id==Character){
+        fieldAfterClose(commands[id].original);return true;
+    }
+    // Do not let an old native letter close an unrelated remapped screen.
+    return e.code==commands[active].original && !modifier(e.code) && !e.ctrl && !e.alt;
+}
+struct FieldControls {
+    struct Pending {Command id;DWORD at;};
+    std::deque<Pending> queue;
+    void reset(){queue.clear();}
+    bool queueCommand(Command id){
+        if(queue.size()>=6)return false;
+        queue.push_back({id,nowMs()});return true;
+    }
+    bool press(int scan){
+        if(!worldInputAllowed() || (scan==DIK_F4 && alt()))return false;
+        auto code=chord(scan,ctrl(),shift(),alt());
+        auto id=keys.find(code);
+        if(id==Glance){quickMap.key=scan;quickMap.held=true;return true;}
+        if(id==Outline || id==Labels)return !modifier(scan);
+        if(id>=North && id<=East || id==Range)return true;
+        if(id!=NoCommand){queueCommand(id);return true;}
+        if(modifier(scan))return false;
+        if(!alt() && !ctrl()){
+            for(int i=1;i<CommandCount;++i)if(commands[i].original==scan && keys.get(i)!=scan)return true;
+        }
+        return false;
+    }
+    int execute(Command command){
+        if(command==Pip || command==Wait)requestedRest=command==Wait;
+        if(command>=Slot1 && command<=Slot10){
+            auto h=shortcut(player(),command-Slot1);
+            if(h.skill>=0)return '1'+h.skill;
+            if(!h.count)logbook.add(h.pid?h.title+"   /   Нет в запасе":"Слот не назначен",amber);
+            return -1;
+        }
+        if(command==EndTurn || command==EndFight)if(!inFight())return -1;
+        return engineEvent(commands[command].original);
+    }
+    long input(long native){
+        if(!worldInputAllowed()){reset();return native;}
+        while(!queue.empty()){
+            auto request=queue.front();queue.pop_front();
+            if(nowMs()-request.at>450)continue;
+            auto result=execute(request.id);
+            return result>0?result:native;
+        }
+        return native;
+    }
+};
+FieldControls field;
+long __stdcall fieldInput(long native){return field.input(native);}
+} // namespace refit

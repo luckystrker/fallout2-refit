@@ -7,12 +7,25 @@
 #include "WorldChecks.h"
 #include "SaveChecks.h"
 #include "CheckpointChecks.h"
+#include "MenuChecks.h"
+#include "SettingsChecks.h"
+#include "ShortcutChecks.h"
 
 int main(int argc,char** argv) {
     try {
-        if(argc!=3) throw std::runtime_error("Pass locally generated art and game directory");
+        if(argc<3) throw std::runtime_error("Pass locally generated art and game directory");
         preview::path=argv[2];
         preview::read(argv[1]);
+        if(argc>3){
+            for(int i=3;i<argc;++i){
+                auto id=std::atoi(argv[i]);
+                auto& frame=refit::sprites.get(refit::artBase+id);
+                if(frame.width>0 && frame.height>0)
+                    preview::dump("asset-"+refit::num(id),frame.data,frame.width,frame.height);
+                std::cout<<id<<"  "<<frame.width<<" x "<<frame.height<<"\n";
+            }
+            return 0;
+        }
         scene::setup();
         scene::inventory();
         scene::exchange();
@@ -22,6 +35,9 @@ int main(int argc,char** argv) {
         scene::worldMap();
         scene::records();
         scene::checkpoints();
+        scene::menus();
+        scene::prefs();
+        scene::hotkeys();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {
