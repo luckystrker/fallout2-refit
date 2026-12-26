@@ -27,6 +27,36 @@ void worldMap(){
     beginView(Screen::Map);
     auto& v=worldView;
     show("world");check(v.map.towns.size()==5 && !v.map.find(5),"Known towns only");
+    {
+        auto known=v.map.towns;auto cells=v.map.cells;
+        v.map.towns={{0,204,138,1,tr("Арройо","Arroyo")},{2,405,138,2,tr("Кламат","Klamath")},
+                     {23,344,104,0,tr("Ядовитые пещеры","Toxic Caves")}};
+        for(int y=0;y<v.map.height()/50;++y)for(int x=0;x<v.map.width()/50;++x){
+            auto& tile=v.map.cells[y*v.map.cols*7+x];
+            tile.state=y==2 && x>=4 && x<9?2:y>=1 && y<=3 && x>=3 && x<10?1:0;
+        }
+        v.select({344,104},23);
+        for(int z:{50,75,100,125,150,175,200}){
+            v.zoom=z;v.center();
+            show(z==100?"world-caves":"world-caves-"+num(z));
+            int px=v.sx(388)+v.chart.x,py=v.sy(138)+v.chart.y;
+            std::vector<Rect> names;
+            for(auto& a:ui.areas)if(a.action.v==Verb::Select && !a.action.pane && a.box.h==18){
+                auto r=a.box;
+                check(!ChartLabels::overlaps({px-19,py-15,38,30},r),"Caption clear of party");
+                check(!ChartLabels::crosses(r,{px,py},{v.sx(344)+v.chart.x,v.sy(104)+v.chart.y}),
+                    "Caption leaves the short route visible");
+                check(ui.hit(r.cx(),r.cy()).action==a.action,"Caption remains a clickable destination");
+                for(auto b:names)check(!ChartLabels::overlaps(r,b),"Town labels never overlap");
+                names.push_back(r);
+            }
+            check(names.size()==3,"All three labels fit at zoom "+num(z));
+            int x=v.sx(525),y=v.sy(225);
+            check(v.land.px[y*v.land.w+x]==100 && v.land.px[v.sy(200)*v.land.w+v.sx(500)]==94,
+                "Only the blank instrument grid can appear in unknown territory");
+        }
+        v.map.towns=known;v.map.cells=cells;v.clearPlan();v.zoom=100;v.center();
+    }
     check(v.map.ids[19]==358 && v.map.difficulty.size()>=4,"Read game terrain");
     check(v.map.cell(1250,85).state==0,"Unseen sectors");
     auto h=v.map.forecast({900,100});check(h.unknown,"Hidden terrain estimate");

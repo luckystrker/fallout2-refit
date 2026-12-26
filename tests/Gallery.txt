@@ -29,6 +29,7 @@ quests|Журнал заданий|Quest log
 alarm|Отдых|Rest
 town|Карта локации|Local map
 world-route|Маршрут пешком|Route on foot
+world-caves|Первые маршруты|Early routes
 world-car|Поездка на машине|Route by car
 world-town|Входы в город|Town entrances
 +|Система|System

@@ -1,9 +1,72 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 namespace refit {
+// Reserve space for known markers and place each caption once. At minimum
+// zoom the map may not fit every name. The symbol and the list stay active.
+struct ChartLabels {
+    std::vector<Rect> reserved;
+    Rect bounds;
+    Point party,goal,previous;
+    static bool overlaps(Rect a,Rect b){
+        return a.x<b.right() && b.x<a.right() && a.y<b.bottom() && b.y<a.bottom();
+    }
+    static bool crosses(Rect r,Point a,Point b){
+        if(std::max(a.x,b.x)<r.x || std::min(a.x,b.x)>=r.right() ||
+           std::max(a.y,b.y)<r.y || std::min(a.y,b.y)>=r.bottom())return false;
+        auto side=[&](int x,int y){return (x-a.x)*(b.y-a.y)-(y-a.y)*(b.x-a.x);};
+        int d[]={side(r.x,r.y),side(r.right(),r.y),side(r.right(),r.bottom()),side(r.x,r.bottom())};
+        return *std::min_element(d,d+4)<=0 && *std::max_element(d,d+4)>=0;
+    }
+    bool free(Rect r)const{
+        if(r.x<bounds.x || r.right()>bounds.right() || r.y<bounds.y || r.bottom()>bounds.bottom())return false;
+        for(auto b:reserved)if(overlaps(r,b))return false;
+        return true;
+    }
+    Rect assign(int x,int y,int radius,int width){
+        int left=limit(x-width/2,bounds.x,bounds.right()-width);
+        int top=limit(y-9,bounds.y,bounds.bottom()-18);
+        int gap=radius+3;
+        Point options[]={{left,y+gap},{left,y-gap-18},{x+gap,top},{x-gap-width,top},
+                         {x+gap,y+gap},{x-gap-width,y+gap},{x+gap,y-gap-18},{x-gap-width,y-gap-18}};
+        Rect fallback{};
+        for(auto p:options){
+            Rect r{p.x,p.y,width,18};
+            if(!free(r))continue;
+            if(crosses(r.inner(-2),party,goal) || crosses(r.inner(-2),party,previous)){
+                if(!fallback.w)fallback=r;
+                continue;
+            }
+            reserved.push_back(r.inner(-2));
+            return r;
+        }
+        if(fallback.w)reserved.push_back(fallback.inner(-2));
+        return fallback;
+    }
+};
 void WorldView::drawChart(){
     auto& c=canvas();
+    // An uncharted cell is an empty instrument grid. Draw it without
+    // sampling a single pixel of the underlying terrain.
     land.fill({0,0,land.w,land.h},black);
+    int mapLeft=std::max(0,sx(0)),mapTop=std::max(0,sy(0));
+    int mapRight=std::min(land.w,sx(map.width())),mapBottom=std::min(land.h,sy(map.height()));
+    land.fill({mapLeft,mapTop,mapRight-mapLeft,mapBottom-mapTop},100);
+    for(int j=0;j<=map.height();j+=50){
+        int y=sy(j);
+        if(y<mapTop || y>=mapBottom)continue;
+        land.line(mapLeft,y,mapRight-1,y,j%300?99:98);
+    }
+    for(int i=0;i<=map.width();i+=50){
+        int x=sx(i);
+        if(x<mapLeft || x>=mapRight)continue;
+        land.line(x,mapTop,x,mapBottom-1,i%350?99:98);
+        for(int j=0;j<=map.height();j+=50){
+            int y=sy(j);
+            if(y<mapTop || y>=mapBottom)continue;
+            land.line(x-2,y,x+2,y,94);
+            land.line(x,y-2,x,y+2,94);
+        }
+    }
     ui.add(chart,{Verb::Display});
     // Clip to each 50x50 engine cell so unexplored pixels never reach the frame.
     for(int y=0;y<map.height();y+=50)for(int x=0;x<map.width();x+=50) {
@@ -16,6 +79,14 @@ void WorldView::drawChart(){
         if(state==1)land.dim(box);
     }
     int px=sx(pos().x),py=sy(pos().y);
+    bool planned=goal.x>=0 && !here();
+    bool ongoing=pending.x>=0 && (goal.x!=pending.x || goal.y!=pending.y);
+    Point marker{px,py};
+    ChartLabels labels{{{px-19,py-15,38,30}},{3,3,land.w-6,land.h-6},marker,
+        planned?Point{sx(goal.x),sy(goal.y)}:marker,ongoing?Point{sx(pending.x),sy(pending.y)}:marker};
+    if(planned)labels.reserved.push_back({labels.goal.x-13,labels.goal.y-13,26,26});
+    struct Caption {const Town* town;int x,y,radius;bool highlighted;};
+    std::vector<Caption> markers;
     for(auto& t:map.towns) {
         int x=sx(t.x),y=sy(t.y);
         if(x<0 || y<0 || x>=land.w || y>=land.h)continue;
@@ -27,22 +98,30 @@ void WorldView::drawChart(){
             for(int i=-edge;i<=edge;++i)
                 if(std::abs(i)==edge || !((x+i+y+j)%4))land.pixel(x+i,y+j,highlight?amber:olive);
         }
-        int w=std::min(160,widthOf(t.title)+12);
-        Rect name{limit(x-w/2,1,land.w-w-1),limit(y+radius+1,0,land.h-19),w,18};
-        land.dim(name);
-        land.text(name,t.title,highlight?cream:green,1,true);
-        ui.add({chart.x+name.x,chart.y+name.y,w,name.h},a,t.title);
+        labels.reserved.push_back({x-radius,y-radius,radius*2+1,radius*2+1});
+        markers.push_back({&t,x,y,radius,highlight});
         int left=std::max(0,x-radius),top=std::max(0,y-radius);
         ui.add({chart.x+left,chart.y+top,std::min(land.w,x+radius+1)-left,std::min(land.h,y+radius+1)-top},a,t.title);
     }
-    if(pending.x>=0 && (goal.x!=pending.x || goal.y!=pending.y)){
+    if(ongoing){
         land.line(px,py,sx(pending.x),sy(pending.y),olive,true);
     }
-    if(goal.x>=0 && !here()){
+    if(planned){
         int x=sx(goal.x),y=sy(goal.y);
         land.line(px,py,x,y,black);
         land.line(px,py-1,x,y-1,cream,true);
         land.fit(artBase+139,{x-15,y-15,30,30},125);
+    }
+    // A selected destination has priority in a dense cluster. Hover never
+    // moves a caption, so its hit area cannot slip out from under the pointer.
+    std::stable_partition(markers.begin(),markers.end(),[&](auto& m){return m.town->id==selected;});
+    for(auto& m:markers){
+        auto& t=*m.town;
+        Rect name=labels.assign(m.x,m.y,m.radius,std::min(176,widthOf(t.title)+12));
+        if(!name.w)continue;
+        land.dim(name);land.dim(name);
+        land.text(name,t.title,m.highlighted?cream:green,1,true);
+        ui.add({chart.x+name.x,chart.y+name.y,name.w,name.h},{Verb::Select,t.id},t.title);
     }
     land.fit(artBase+(world::getInt(FO_VAR_wmEncounterIconShow)?438:(moving()?138:168)),
              {px-19,py-19,38,38},150);
