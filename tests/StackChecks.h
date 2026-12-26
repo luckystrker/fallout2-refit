@@ -126,6 +126,23 @@ void combatBags(){
         auto& list=bag.list[0].rows;
         return int(std::find_if(list.begin(),list.end(),[&](auto& r){return r.it==it;})-list.begin());
     };
+    bag.list[0].select(pos(med));bag.popup=true;bag.popupX=700;bag.popupY=503;
+    drawItemModal();
+    check(std::none_of(ui.areas.begin(),ui.areas.end(),[](auto& area){return area.action.v==Verb::Unload;}) &&
+          std::any_of(ui.areas.begin(),ui.areas.end(),[](auto& area){return area.action.v==Verb::Shortcut;}),
+          "Drug actions include quick slots and never offer unloading");
+    bag.list[0].select(pos(hisGun));drawItemModal();
+    check(std::any_of(ui.areas.begin(),ui.areas.end(),[](auto& area){return area.action.v==Verb::Unload && !area.enabled;}),
+          "Companion firearms keep the action disabled out of turn");
+    bag.popup=false;
+    auto hp=hero->critter.health;
+    for(int result:{-1,0}){
+        preview::doseResult=result;
+        useThing(describe(hero,med,4));
+        check(contains(hero,med,4) && hero->critter.health==hp,"Do not remove a rejected dose in inventory");
+    }
+    preview::doseResult=1;
+    ui.status.clear();
     itemDrag({Verb::Select,pos(mine)},{Verb::Select,pos(hisGun)},{2,0});
     check(hisGun->item.charges==had && mine->item.charges==24 && !ui.status.empty(),"Group view cannot reload a teammate from another backpack");
     check(!reload(friend1,hisGun,stock) && !moveRow(describe(hero,med,4),friend1,2),"Combat locks transfers and non-active equipment");

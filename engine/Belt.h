@@ -44,15 +44,22 @@ struct QuickBelt {
         auto cmd=Act{Verb::HotSlot,i};
         bool active=field.targetSlot==i;
         drawSlot(p.surface.raster,slot,h,i,p.over==cmd,p.pressed==cmd || active);
-        Str hint=h.title.empty()?tr("Предмет из инвентаря или навык","Inventory item or skill"):h.title;
+        Str hint=h.title.empty()?tr("Свободный слот","Free slot"):h.title;
         hint+=keys.hint(Slot1+i);
-        if(h.pid)hint+=h.count?"   x"+num(h.count):tr("   Нет в запасе","   Out of stock");
-        if(h.kind==weapon)hint+=tr("    ПКМ   Во вторую руку","    Right-click for the other hand");
-        if(h.kind==drug)hint+=tr("    ПКМ   Выбрать цель","    Right-click to choose a target");
-        if(h.pid || h.skill>=0)hint+=tr("    Ctrl + ПКМ    Убрать","    Ctrl + right-click    Clear");
+        if(h.pid)hint+=h.count?"   x"+num(h.count):tr("   /   Нет в запасе","   /   Out of stock");
         int cost=quickCost(h);
+        hint=priceHint(hint,cost);
         if(!affordable(cost))p.surface.raster.dim(slot.inner(4));
-        p.add(slot,cmd,priceHint(hint,cost));
+        if(!h.pid && h.skill<0){
+            hint+=tr("\nНазначьте предмет из инвентаря","\nAssign an inventory item")+keys.hint(Bag);
+            hint+=tr("\nИли перетащите навык","\nOr drag a skill")+keys.hint(Skills);
+        }else{
+            if(h.count && h.kind==weapon)hint+=tr("\nПКМ  /  Во вторую руку","\nRight-click  /  Other hand");
+            if(h.count && h.kind==drug)hint+=active?tr("\nEsc  /  Отменить выбор цели","\nEsc  /  Cancel targeting"):
+                tr("\nПКМ  /  Выбрать цель","\nRight-click  /  Choose a target");
+            hint+=tr("\nCtrl + ПКМ  /  Убрать","\nCtrl + right-click  /  Clear");
+        }
+        p.add(slot,cmd,hint);
     }
     void paint(Panel& p,int columns,int step){
         auto& c=p.surface.raster;int w=c.w,h=c.h;

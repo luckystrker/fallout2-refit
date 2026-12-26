@@ -197,6 +197,15 @@ void barActions(){
     settings.value[BeltMode]=0;deck.update(true);
     tapAt(Dock::Belt,{Verb::HotSlot,8},true);
     check(field.targetSlot==8 && key(DIK_ESCAPE,true) && key(DIK_ESCAPE,false) && field.targetSlot==-1,"Begin and cancel target selection");
+    tapAt(Dock::Belt,{Verb::HotSlot,8},true);
+    check(field.targetSlot==8 && deck.command(Command(Slot1+2))=='5' && field.targetSlot==-1,"A new shortcut ends portrait targeting");
+    preview::movingHero=true;
+    auto lines=logbook.entries.size();
+    auto stockBefore=quantityOf(hero,40);
+    tapAt(Dock::Belt,{Verb::HotSlot,8});
+    check(quantityOf(hero,40)==stockBefore && logbook.entries.size()==lines+1 &&
+          logbook.entries.front().tone==amber,"A click on a busy actor is explained just like a shortcut");
+    preview::movingHero=false;
     check(key(DIK_F8,true) && key(DIK_F8,false) && deck.off && !deck.live,"Native field fallback");
     check(!key(DIK_I,true) && !key(DIK_I,false),"Release native keys to the game");
     Obj* participants[]={hero,friend1};

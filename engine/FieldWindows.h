@@ -151,17 +151,32 @@ struct FieldWindows {
         }
         if(tooltip.ready())return;
         Font f;
-        int z=fieldZoom(),w=limit(widthOf(tip)+36,136,std::min(414,screenW()*1000/z-12));
-        int h=std::min(170,28+int(wrap(tip,w-34).size())*(fontHeight()+2));
+        int z=fieldZoom(),maxW=std::min(414,screenW()*1000/z-12);
+        auto lines=wrap(tip,maxW-34);
+        int w=136,step=fontHeight()+2;
+        for(const auto& line:lines)w=std::max(w,widthOf(line)+34);
+        w=std::min(w,maxW);
+        int h=std::min(screenH()*1000/z-12,28+int(lines.size())*step);
         int tw=w*z/1000,th=h*z/1000;
         int tx=limit(x-tw/2,2,screenW()-2-tw);
         int ty=y-th-22>0?y-th-22:y+24;
         if(hover==Dock::Bar)ty=box(hover).y-th-5;
+        if((hover==Dock::Belt || hover==Dock::Crew) && exists(hover)){
+            auto side=box(hover);
+            int beside=hover==Dock::Belt?side.x-tw-4:side.right()+4;
+            if(beside>=2 && beside+tw<=screenW()-2){
+                tx=beside;
+                int bottom=exists(Dock::Bar)?box(Dock::Bar).y:screenH();
+                ty=limit(y-th/2,2,std::max(2,bottom-4-th));
+            }
+        }
         Rect where{tx,limit(ty,0,screenH()-th),tw,th};
         if(!prepare(tooltip,where,w,h))return;
         auto& c=tooltip.raster;
         c.glass({0,0,w,h});
-        c.paragraph({17,14,w-34,h-26},tip,green,0,fontHeight()+2);
+        bool heading=tip.find('\n')!=Str::npos;
+        for(int i=0;i<int(lines.size()) && 14+(i+1)*step<=h-12;++i)
+            c.text({17,14+i*step,w-34,step},lines[i],heading && i==0?brass:green);
         tooltip.show();
     }
     void showDrag(){

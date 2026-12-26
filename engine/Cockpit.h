@@ -154,7 +154,9 @@ struct Cockpit {
         if((a.v>=Verb::Portrait && a.v<=Verb::Growth) || (g.drag && g.b.v==Verb::Portrait))
             return crew.action(pane,g);
         if(g.drag){
-            if(a.v==Verb::HotSlot && g.b.v==Verb::HotSlot)swapAssignment(player(),a.n,g.b.n);
+            if(a.v==Verb::HotSlot && g.b.v==Verb::HotSlot){
+                field.targetSlot=-1;swapAssignment(player(),a.n,g.b.n);
+            }
             return -1;
         }
         if(a.v==Verb::BeltLatch){command(ToggleBelt);return -1;}
@@ -174,18 +176,20 @@ struct Cockpit {
         if(a.v==Verb::Cancel){closePopup();return -1;}
         if(a.v==Verb::Trigger && a.n==0)return 27;
         if(a.v==Verb::Trigger)return command(Command(a.n));
-        if(!canAct())return -1;
         if(a.v==Verb::HotSlot){
             if(g.right && g.ctrl){assign(player(),a.n,0);field.targetSlot=-1;return -1;}
             auto quick=shortcut(player(),a.n);
             if(g.right && quick.kind==drug && quick.count){
+                if(field.targetSlot!=a.n && !quickReady())return -1;
                 bool cancel=field.targetSlot==a.n;makeRoom();field.targetSlot=cancel?-1:a.n;
                 if(field.targetSlot>=0)logbook.add(quick.title+tr("   /   Выберите портрет или нажмите Esc","   /   Choose a portrait or press Esc"),amber);
                 return -1;
             }
+            field.targetSlot=-1;
             if(g.right && quick.kind==weapon){useQuick(a.n,true);return -1;}
             return field.execute(Command(Slot1+a.n));
         }
+        if(!canAct())return -1;
         if(a.v==Verb::Hand){
             Arm arm;arm.read(a.n);
             if(arm.blocked)return -1;
@@ -209,7 +213,7 @@ struct Cockpit {
     }
     int command(Command id){
         if(id==ToggleBelt){
-            foldButtons();field.ammoMenu=-1;pane.hide(Dock::Ammo);
+            field.targetSlot=-1;foldButtons();field.ammoMenu=-1;pane.hide(Dock::Ammo);
             belt.toggle();pane.changed=true;clickSound();return -1;
         }
         if(id==Expand)makeRoom(true);

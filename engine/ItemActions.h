@@ -167,7 +167,14 @@ void useThing(const Row& r) {
     Obj* p=r.bag;
     int used=0;
     if (r.kind==drug) {
-        if (game::item_d_take_drug(p,r.it)==0) {ui.message(tr("Нет эффекта","No effect"));return;}
+        // Consult the same script veto as sfall before consuming a dose.
+        // A robot or an invalid target can return -1, not merely zero.
+#ifdef REFIT_PREVIEW
+        long applied=game::item_d_take_drug(p,r.it);
+#else
+        long applied=::game::Items::item_d_take_drug(p,r.it);
+#endif
+        if (applied<=0) {ui.message(tr("Нельзя применить","Cannot use"));return;}
         if (game::item_remove_mult(p,r.it,1)!=0) return;
         used=1;
     } else if (game::obj_action_can_use(r.it)) {
@@ -254,25 +261,34 @@ void drawItemModal() {
         ui.push({x+278,y+270,166,28},{Verb::Cancel},tr("Готово","Done"));return;
     }
     if (bag.popup) {
-        int x=limit(bag.popupX,5,c.w-278),y=limit(bag.popupY,5,c.h-338);
-        c.body({x,y,273,333});
-        auto menu=[&](int n,Verb v,Str s,int icon,bool enabled=true,Str msg=""){
-            if(!enabled && msg.empty()) msg=inFight()?tr("В бою действие недоступно","Unavailable in combat"):tr("Сначала переместите предмет в рюкзак","Move the item to your pack first");
-            ui.action({x+20,y+17+n*30,232,29},{v},s,icon,msg,enabled);
+        const bool carried=isMember(r.bag),equipped=bag.equip>=0,active=!inFight() || r.bag==player();
+        const bool cash=r.pid==moneyPid;
+        const bool usable=!cash && (carried || r.kind==container);
+        const bool transfer=!equipped && (party().size()>1 || !carried);
+        const bool sale=!r.protectedItem && !equipped;
+        const bool shortcut=carried && !cash && r.kind!=container;
+        const bool firearm=carried && r.kind==weapon && game::item_w_max_ammo(r.it)>0;
+        const bool drop=carried && !cash && !equipped;
+        const int count=3+usable+transfer+sale+(sale && r.id)+shortcut+firearm+drop;
+        int height=33+count*30;
+        int x=limit(bag.popupX,5,c.w-278),y=limit(bag.popupY,5,c.h-height-5),i=0;
+        c.body({x,y,273,height});
+        auto menu=[&](Verb v,Str s,int icon,bool enabled=true,Str msg=""){
+            if(!enabled && (msg.empty() || inFight()))msg=tr("В бою действие недоступно","Unavailable in combat");
+            ui.action({x+20,y+17+(i++)*30,232,29},{v},s,icon,msg,enabled);
         };
-        bool active=!inFight() || r.bag==player(), carried=isMember(r.bag);
-        bool sale=!r.protectedItem && bag.equip<0;
-        Str why=sale?tr("Пометка для следующей торговли","Mark for your next trade"):tr("Экипировка, деньги, контейнеры, избранное и квестовые вещи защищены","Equipped gear, cash, containers, favorites and quest items are protected");
-        menu(0,Verb::ItemUse,defaultVerb(r),265,active && (carried || r.kind==container));
-        menu(1,Verb::Transfer,tr("Передать","Give"),257,!inFight() && bag.equip<0 && (party().size()>1 || !carried));
-        menu(2,Verb::Pin,r.fav?tr("Убрать из избранного","Remove from favorites"):tr("В избранное","Add to favorites"),83);
-        menu(3,Verb::Mark,r.junk?tr("Снять отметку","Unmark"):tr("Отметить на продажу","Mark for sale"),84,sale,why);
-        menu(4,Verb::MarkType,pref('J',r.pid)?tr("Снять со всего типа","Unmark this type"):tr("Отметить весь тип","Mark this type"),261,sale,why);
-        menu(5,Verb::Shortcut,tr("Быстрый слот","Quick slot"),304,carried);
-        menu(6,Verb::Unload,tr("Разрядить","Unload"),302,active && carried && r.kind==weapon && r.it->item.charges>0,tr("Доступно для заряженного оружия владельца","Requires a loaded weapon in this character's pack"));
-        menu(7,Verb::Drop,tr("Выбросить","Drop"),255,carried && bag.equip<0 && r.pid!=moneyPid && !inFight());
-        menu(8,Verb::Inspect,tr("Описание","Description"),259);
-        menu(9,Verb::Cancel,tr("Закрыть","Close"),253);
+        if(usable)menu(Verb::ItemUse,defaultVerb(r),265,active);
+        if(transfer)menu(Verb::Transfer,giveLabel(),257,!inFight());
+        menu(Verb::Pin,r.fav?tr("Убрать из избранного","Remove from favorites"):tr("В избранное","Add to favorites"),83);
+        if(sale){
+            if(r.id)menu(Verb::Mark,r.junk?tr("Снять отметку","Unmark"):tr("Отметить на продажу","Mark for sale"),84,true,tr("Пометить одну стопку","Mark one stack for sale"));
+            menu(Verb::MarkType,pref('J',r.pid)?tr("Снять со всего типа","Unmark this type"):tr("Отметить весь тип","Mark this type"),261,true,tr("Для всех предметов этого типа","For all items of this type"));
+        }
+        if(shortcut)menu(Verb::Shortcut,tr("Быстрый слот","Quick slot"),304);
+        if(firearm)menu(Verb::Unload,tr("Разрядить","Unload"),302,active && game::item_w_can_unload(r.it),tr("Для оружия со съёмными боеприпасами","Requires removable ammunition"));
+        if(drop)menu(Verb::Drop,tr("Выбросить","Drop"),255,!inFight());
+        menu(Verb::Inspect,tr("Описание","Description"),259);
+        menu(Verb::Cancel,tr("Закрыть","Close"),253);
     } else {
         Rect m{c.w/2-207,c.h/2-94,414,188};
         int x=m.x,y=m.y;

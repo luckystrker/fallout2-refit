@@ -104,6 +104,7 @@ struct FieldControls {
     int execute(Command command){
         if(command==Pip || command==Wait)requestedRest=command==Wait;
         if(command>=Slot1 && command<=Slot10){
+            targetSlot=-1;
             auto h=shortcut(player(),command-Slot1);
             if(h.skill>=0)return '1'+h.skill;
             if(h.count)useQuick(command-Slot1);

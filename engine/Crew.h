@@ -23,12 +23,16 @@ Str issues(Obj* who,bool brief){
     return state;
 }
 Str companionHint(Obj* who){
-    Str info=nameOf(who)+tr("    ОЗ ","    HP ")+statsPair(who->critter.health,stat(who,7))+"    "+equipment(who)+
-        tr("    Вес ","    Weight ")+statsPair(burden(who),stat(who,12));
+    Str info=nameOf(who)+tr("  /  ОЗ ","  /  HP ")+statsPair(who->critter.health,stat(who,7));
+    if(field.targetSlot>=0){
+        auto reach=medicineReach(who);
+        info+="\n"+shortcut(player(),field.targetSlot).title;
+        return info+"\n"+(reach==Reach::Ready?tr("ЛКМ  /  Применить","Click  /  Use"):reachNotice(reach));
+    }
+    info+="\n"+equipment(who)+tr("\nВес ","\nWeight ")+statsPair(burden(who),stat(who,12));
     auto warning=issues(who,false);
-    if(!warning.empty())info+="    "+warning;
-    if(field.targetSlot>=0)return info+tr("    Применить ","    Use ")+shortcut(player(),field.targetSlot).title;
-    return info+tr("    ЛКМ    Инвентарь    ПКМ    Карточка","    Click for inventory    Right-click for character sheet");
+    if(!warning.empty())info+="\n"+warning;
+    return info+tr("\nЛКМ  /  Инвентарь\nПКМ  /  Карточка","\nClick  /  Inventory\nRight-click  /  Character sheet");
 }
 // Read a still from the game's neutral fidget, never from the live dialogue
 // surface. The same party prototype survives changes to the armor and weapon.
@@ -141,8 +145,12 @@ struct CrewPanel {
         segments(c,{x-2,r.y+19,w+4,13},hp,max);
         c.text({x,r.y+32,w,13},statsPair(hp,max),cream,0,true);
         if(inFight())c.text({x,r.y+32,w,13},num(std::max(0L,who->critter.movePoints))+tr(" ОД"," AP"),active?green:sand,2,true);
-        if(!warnings.empty())c.text({x,r.y+45,w,13},warnings,amber,0,true);
-        else if(field.targetSlot>=0)c.text({x,r.y+45,w,13},game::obj_dist(player(),who)>1?tr("ДАЛЕКО","TOO FAR"):tr("ЛЕЧИТЬ","HEAL"),green,0,true);
+        if(field.targetSlot>=0){
+            auto reach=medicineReach(who);
+            const char* label=reach==Reach::Ready?tr("ПРИМЕНИТЬ","USE"):
+                reach==Reach::Distant?tr("ДАЛЕКО","TOO FAR"):tr("НЕДОСТУПНО","BLOCKED");
+            c.text({x,r.y+45,w,13},label,reach==Reach::Ready?green:amber,0,true);
+        }else if(!warnings.empty())c.text({x,r.y+45,w,13},warnings,amber,0,true);
         else if(active)c.decal(83,x+2,r.y+48);
         else c.text({x,r.y+45,w,13},tr("Вес  ","Weight  ")+statsPair(burden(who),stat(who,12)),sand,0,true);
         p.add(r,id,companionHint(who));
@@ -284,6 +292,7 @@ struct CrewPanel {
         Act a=g.a;
         if(g.drag){
             if(a.v==Verb::HotSlot && g.b.v==Verb::Portrait){
+                field.targetSlot=-1;
                 Obj* target=memberById(g.b.n);
                 if(target && shortcut(player(),a.n).kind==drug)useQuick(a.n,false,target);
             }

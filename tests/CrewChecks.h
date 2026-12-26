@@ -71,9 +71,15 @@ void squad(){
     check(friend1->critter.health==hp+4 && quantityOf(friend1,40)==1,"Spend ordinary stimpak from companion");
     assign(hero,8,40);
     int count=quantityOf(hero,40);
+    tapAt(Dock::Belt,{Verb::HotSlot,8},true);
+    check(field.targetSlot==8 && companionHint(another).find(reachNotice(Reach::Distant))!=Str::npos,
+          "Distant target gives the same reason on the portrait and in the log");
+    aimAt(Dock::Belt,{Verb::HotSlot,8});deck.pane.hoverAt=nowMs()-2000;deck.pane.hint();
+    check(deck.pane.tooltip.ready() && deck.pane.tooltip.rect.right()<deck.pane.box(Dock::Belt).x,
+          "A multiline slot hint never hides another button");
     aimAt(Dock::Belt,{Verb::HotSlot,8});mouse(0,true);
     aimAt(Dock::Crew,{Verb::Portrait,friend1->id});mouse(0,false);fieldInput(-1);deck.update(true);
-    check(friend1->critter.health==hp+8 && quantityOf(hero,40)==count-1,"Drop medicine onto nearby party portrait");
+    check(field.targetSlot<0 && friend1->critter.health==hp+8 && quantityOf(hero,40)==count-1,"Drop medicine onto nearby party portrait");
     preview::orderTile=-1;
     check(partyCommand(Spread)>0 && preview::orderTile>=0,"Group uses reachable destinations");
     check(keys.find(DIK_R)==Reload && keys.find(Ctrl+DIK_R)==Gather &&

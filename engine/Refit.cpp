@@ -6,6 +6,7 @@
 #include "FalloutEngine/Fallout2.h"
 #ifndef REFIT_PREVIEW
 #include "SafeWrite.h"
+#include "Game/items.h"
 #endif
 #include "Modules/LoadGameHook.h"
 #include "Modules/ScriptExtender.h"

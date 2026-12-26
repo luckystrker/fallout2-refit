@@ -23,14 +23,14 @@ Str handHint(const Arm& arm){
         fo::Proto* def=nullptr;
         if(util::GetProto(arm.it->protoId,&def) && def){
             auto& w=def->item.weapon;
-            result+=tr("    Урон ","    Damage ")+num(w.minDamage)+"-"+num(w.maxDamage)+tr("    Дальность ","    Range ")+num(w.maxRange[0]);
-            if(arm.cap)result+="    "+arm.round+"    "+statsPair(arm.loaded,arm.cap)+tr("    В запасе ","    In reserve ")+num(arm.reserve);
+            result+=tr("\nУрон ","\nDamage ")+num(w.minDamage)+"-"+num(w.maxDamage)+tr("   /   Дальность ","   /   Range ")+num(w.maxRange[0]);
+            if(arm.cap)result+="\n"+arm.round+"    "+statsPair(arm.loaded,arm.cap)+tr("   /   В запасе ","   /   In reserve ")+num(arm.reserve);
         }
     }
-    if(arm.blocked)return result+tr("    Рука недоступна","    Hand disabled");
-    if(!arm.active)return result+tr("    Выбрать руку","    Select hand");
+    if(arm.blocked)return result+tr("\nРука недоступна","\nHand disabled");
+    if(!arm.active)return result+tr("\nЛКМ  /  Выбрать руку","\nClick  /  Select hand");
     auto mode=arm.current();
-    return priceHint(result+"    "+mode.name,mode.cost)+tr("    ПКМ    Сменить режим","    Right-click to change mode");
+    return priceHint(result+"\n"+mode.name,mode.cost)+tr("\nПКМ  /  Сменить режим","\nRight-click  /  Change mode");
 }
 constexpr int dashboardHeight=99;
 Str roundLabel(const Str& name,int width){
@@ -159,7 +159,7 @@ struct Dashboard {
                 for(int y=0;y<4;++y)c.fill({dx+y,meter.cy()-2+y,7-2*y,1},brass);
             }
         }
-        Str hint=valid?priceHint(selected.name+"    "+hand.name,cost)+tr("    ЛКМ   Режимы    ПКМ   Сменить","    Click for modes    Right-click to cycle")+keys.hint(ChangeMode):tr("Рука недоступна","Hand disabled");
+        Str hint=valid?priceHint(selected.name+"   /   "+hand.name,cost)+tr("\nЛКМ  /  Режимы\nПКМ  /  Сменить","\nClick  /  All modes\nRight-click  /  Cycle")+keys.hint(ChangeMode):tr("Рука недоступна","Hand disabled");
         p.add(knob,trigger,hint,valid && hand.modes.size()>1);
         if(refill){
             int price=game::item_mp_cost(player(),6+hand.side,0);

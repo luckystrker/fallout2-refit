@@ -41,11 +41,21 @@ void gunTests(){
     assign(hero,1,40);item(hero,40,29,drug,"Стимулятор",0,175,3);
     int health=hero->critter.health;
     check(useQuick(1) && hero->critter.health==health+4 && ap()==3 && quantityOf(hero,40)==2,"One dose and adjusted inventory cost");
-    preview::denyUse=true;check(!useQuick(1) && ap()==3 && quantityOf(hero,40)==2,"Rejected use is free");
+    preview::movingHero=true;
+    auto lines=logbook.entries.size();
+    check(!useQuick(1) && ap()==3 && quantityOf(hero,40)==2 && field.queue.empty() &&
+          logbook.entries.size()==lines+1 && logbook.entries.front().tone==amber,"Busy actors give feedback and never defer a dose");
+    preview::movingHero=false;
+    preview::denyUse=true;check(!useQuick(1) && ap()==3 && quantityOf(hero,40)==2 &&
+        logbook.entries.size()==lines+2 && logbook.entries.front().tone==amber,"Rejected use is free and explained");
     preview::denyUse=false;hero->critter.movePoints=2;
     check(!useQuick(1) && ap()==2 && quantityOf(hero,40)==2,"Insufficient action points");
     friend1->tile=20105;hero->critter.movePoints=5;
-    check(!useQuick(1,false,friend1) && quantityOf(hero,40)==2,"Out-of-range party target");
+    check(medicineReach(friend1)==Reach::Distant && !useQuick(1,false,friend1) && quantityOf(hero,40)==2,"Out-of-range party target");
+    friend1->elevation=1;
+    check(medicineReach(hero)==Reach::Ready && medicineReach(friend1)==Reach::Blocked &&
+        !useQuick(1,false,friend1) && quantityOf(hero,40)==2 && ap()==5,"An inaccessible portrait never consumes a dose");
+    friend1->elevation=0;
     check(!refillTeam(),"Never reload automatically during combat");
     hero->critter.movePoints=8;friend1->tile=20101;
     preview::flags=0;enabled=false;

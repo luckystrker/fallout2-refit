@@ -210,31 +210,56 @@ int quickCost(const HotItem& item){
     if(hand<0)return inventoryCost();
     return item.kind==weapon?0:game::item_mp_cost(player(),hand*2,0);
 }
+// Show why a quick use failed instead of leaving an apparently live button
+// silent. Never replay a consumable after an animation or a change of turn.
+bool quickReady(){
+    if(canAct())return true;
+    if(worldInputAllowed())logbook.add(tr("Персонаж занят. Повторите действие позже.","Character busy. Try again in a moment."),amber);
+    return false;
+}
+enum class Reach { Ready, Distant, Blocked };
+Reach medicineReach(Obj* who){
+    if(!who || !shown(who) || who->critter.IsDead())return Reach::Blocked;
+    if(who==player())return Reach::Ready;
+    if(!player() || game::obj_dist(player(),who)>1)return Reach::Distant;
+    return lineVisible(who)?Reach::Ready:Reach::Blocked;
+}
+Str reachNotice(Reach state){
+    return state==Reach::Distant?tr("Для применения подойдите ближе","Move closer to use"):
+        tr("Цель недоступна","Target unavailable");
+}
 bool useQuick(int n,bool offhand=false,Obj* target=nullptr){
-    if(!canAct())return false;
+    if(!quickReady())return false;
     Obj* actor=player();
     auto h=shortcut(actor,n);
-    if(!h.pid || !h.item || !h.count || !contains(actor,h.item))return false;
+    if(!h.pid || !h.item || !h.count || !contains(actor,h.item)){
+        if(h.pid)logbook.add(h.title+tr("   /   Нет в запасе","   /   Out of stock"),amber);
+        return false;
+    }
+    if(target && h.kind!=drug)return false;
+    auto unavailable=[&](){
+        logbook.add(h.title+tr("   /   Нельзя применить","   /   Cannot use"),amber);
+        return false;
+    };
     int cost=quickCost(h);
     if(!affordable(cost)){logbook.add(tr("Не хватает ОД   /   ","Not enough AP   /   ")+h.title,amber);return false;}
     if(h.kind==weapon || h.kind==armor){
-        if(target)return false;
         int which=heldIn(actor,h.item);
         if(which>=0)return activateHand(which);
         if(h.kind==armor && gear(actor,0)==h.item)return false;
         int right=offhand?!activeHand():activeHand();
-        if(!wieldSingle(actor,h.item,right!=0))return false;
+        if(!wieldSingle(actor,h.item,right!=0))return unavailable();
     }else if(h.kind==ammo){
         return explicitLoad(activeHand(),h.pid);
-    }else if(h.kind==drug || target){
+    }else if(h.kind==drug){
         Obj* recipient=target?target:actor;
-        if(!isMember(recipient) || !shown(recipient) || recipient->critter.IsDead())return false;
-        if(recipient!=actor && (game::obj_dist(actor,recipient)>1 || !lineVisible(recipient))){
-            logbook.add(tr("Для применения подойдите ближе","Move closer to use"),amber);return false;
+        auto reach=isMember(recipient)?medicineReach(recipient):Reach::Blocked;
+        if(reach!=Reach::Ready){
+            logbook.add(reachNotice(reach),amber);return false;
         }
-        if(game::obj_use_item_on(actor,recipient,h.item)<0)return false;
+        if(game::obj_use_item_on(actor,recipient,h.item)<0)return unavailable();
     }else{
-        if(!game::obj_action_can_use(h.item) || game::obj_use_item(actor,h.item)<0)return false;
+        if(!game::obj_action_can_use(h.item) || game::obj_use_item(actor,h.item)<0)return unavailable();
     }
     pay(cost);refreshHands();game::intface_update_hit_points(0);
     return true;

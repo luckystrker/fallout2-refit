@@ -7,6 +7,7 @@ int refusedAt=-1,moved=0,failTransaction=0;
 long mx=0,my=0;
 int tapped=0;
 bool loaded=true,rejectWield=false;
+int doseResult=1;
 void sync(Obj* p) {
     auto& b=bags[p];
     p->invenTable=b.empty()?nullptr:b.data();
@@ -83,7 +84,7 @@ void switch_hand(Obj* o,Obj** dst,Obj** src,long) {
 }
 long obj_connect(Obj*,long,long,RECT*){return 0;}
 void gsound_play_sfx_file(const char*) {}
-long item_d_take_drug(Obj* p,Obj*) {p->critter.health+=5;return 1;}
+long item_d_take_drug(Obj* p,Obj*) {if(doseResult>0)p->critter.health+=5;return doseResult;}
 long item_w_can_reload(Obj* w,Obj* a) {
     return w && a && item_get_type(w)==3 && item_get_type(a)==4 &&
         proto[w->protoId].item.weapon.maxAmmo>0 && (!w->item.charges || w->item.ammoPid==a->protoId);
