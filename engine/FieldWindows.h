@@ -5,6 +5,9 @@ namespace refit {
 // own mouse events, including held buttons while dragging a path.
 enum class Dock { None, Bar, Belt, Log, Ammo, Modes, Tools, Crew, Orders, Member, Turns, List, Menu, Labels, Count };
 constexpr int docks=int(Dock::Count);
+// Keep the entire top band available to the initiative cards. This also
+// applies on the first combat frame, before those cards have been painted.
+int turnMargin(int scale){return inFight() && option(Initiative)?77*scale/1000:0;}
 struct FieldWindows {
     Panel windows[docks];
     Surface tooltip,dragged;

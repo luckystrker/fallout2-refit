@@ -190,7 +190,7 @@ struct CrewPanel {
         if(!inFight() && field.targetSlot<0)
             members.erase(std::remove(members.begin(),members.end(),player()),members.end());
         int z=fieldZoom(),w=162;
-        int top=inFight() && option(Initiative)?77*z/1000:7;
+        int top=std::max(7,turnMargin(z));
         int count=limit((bottom-top-38*z/1000)*1000/z/60,1,7);
         int visible=std::min(count,int(members.size()));
         bool open=option(Portraits) || field.targetSlot>=0 || commandsOpen || member!=-1;
@@ -207,7 +207,7 @@ struct CrewPanel {
         auto* whom=memberById(member);
         if(whom){
             int dw=366,dh=331;
-            int s=std::min(z,(bottom-8)*1000/dh);
+            int s=std::min(z,(bottom-top-4)*1000/dh);
             p.paint(Dock::Member,{left,limit(top,4,bottom-dh*s/1000),dw*s/1000,dh*s/1000},dw,dh,
                 [&](Panel& l){details(l,whom);});
         }else closeDetails(p);

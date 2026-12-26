@@ -78,6 +78,69 @@ struct Sample {
         deck.pane.changed=true;deck.update(true);examine(Dock::Orders);
         preview::viewport=id+"-log";deck.crew.close(deck.pane);logbook.expanded=true;
         deck.pane.changed=true;deck.update(true);examine(Dock::Log);
+        // Fill the order strip, including a second page, and open the drawers
+        // one by one. Rectangles must be reachable in screen space, not just
+        // inside their own bitmaps.
+        auto separate=[&](){
+            auto& p=deck.pane;
+            for(int i=1;i<docks;++i)if(p.exists(Dock(i))){
+                examine(Dock(i));
+                for(int j=1;j<i;++j)if(p.exists(Dock(j))){
+                    check(!intersects(p.box(Dock(i)),p.box(Dock(j))),
+                        "Obscured field controls "+preview::viewport+" "+statsPair(i,j));
+                }
+            }
+        };
+        logbook.expanded=false;
+        preview::viewport=id+"-fight";
+        auto oldFlags=preview::flags;
+        auto* oldTurn=world::combat_turn_obj;auto* oldLine=world::combat_list;
+        auto previousBlock=preview::blockAt;
+        int total=world::list_total,combat=world::list_com;
+        preview::blockAt=-1;
+        int oldHero=hero->tile,oldFriend=friend1->tile;
+        if(id=="small"){hero->tile=20100-200*12+2;friend1->tile=hero->tile+203;}
+        Obj* line[14]={};
+        for(int i=0;i<14;++i){
+            if(i==9){line[i]=hero;continue;}
+            if(i==1){line[i]=friend1;continue;}
+            line[i]=personAt(770+i,i%2?5:14,i%2?"Бандит":"Стрелок",19);
+            int flank=i%2?-5:5;
+            line[i]->tile=hero->tile+flank+200*(2*(i/2)-6);
+            line[i]->critter.teamNum=1;
+        }
+        world::combat_turn_obj=hero;world::combat_list=line;
+        world::list_total=world::list_com=14;
+        hero->critter.movePoints=9;preview::flags=sfall::COMBAT|sfall::PCOMBAT;
+        if(!deck.belt.expanded)deck.command(ToggleBelt);
+        deck.pane.changed=true;deck.update(true);
+        auto& order=tactics.order;
+        check(order.visible>=5 && order.visible<=7 && deck.pane.box(Dock::Turns).w<=width*3/4 && order.offset>0 && order.selected>=order.offset &&
+            order.selected<order.offset+order.visible,"Long turn list follows actor "+id);
+        separate();
+        if(id=="small"){
+            fieldBackdrop(-342,-203);
+            for(auto* fighter:line)placeActor(fighter);
+            dumpField("field-small-party");
+        }
+        int prev=order.offset;tapAt(Dock::Turns,{Verb::TurnPage,-1});
+        check(order.offset==prev-1,"Long turn list pages "+id);
+        tapAt(Dock::Crew,{Verb::Portrait,friend1->id},true);
+        check(deck.pane.exists(Dock::Member),"Member details in combat");
+        separate();
+        tapAt(Dock::Bar,{Verb::LogSize});
+        check(deck.pane.exists(Dock::Log) && !deck.pane.exists(Dock::Member),"Expand log over a member card");
+        separate();
+        tapAt(Dock::Bar,{Verb::ShowTools});
+        check(deck.pane.exists(Dock::Tools) && !logbook.expanded,"Menus fold the log");
+        separate();
+        preview::mx=width/2;preview::my=deck.barY()/3;
+        mouse(0,true);check(captureMouse(),"No movement while dismissing field menu");
+        mouse(0,false);fieldInput(-1);deck.update(true);
+        check(!deck.board.tools,"First click dismisses field menu");
+        hero->tile=oldHero;friend1->tile=oldFriend;
+        preview::flags=oldFlags;world::combat_turn_obj=oldTurn;world::combat_list=oldLine;
+        world::list_total=total;world::list_com=combat;preview::blockAt=previousBlock;
         preview::viewport.clear();logbook.expanded=false;
         leaveField();
     }

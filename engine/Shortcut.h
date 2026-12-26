@@ -3,11 +3,13 @@
 namespace refit {
 struct SkillView final:View {
     int selected=0,chosen=0;
+    bool byKeyboard=false;
+    void hover(Act)override{byKeyboard=false;}
     int source()const override{return int(world::getInt(FO_VAR_skldxwin));}
     bool available()const override{return source()>0 && lookup(source());}
     Rect layout()const override{return {0,0,764,492};}
     void init()override{
-        selected=chosen=0;
+        selected=chosen=0;byKeyboard=false;
         auto& c=ui.background;c.body({0,0,c.w,c.h});
         c.metal({22,23,354,344});c.metal({379,23,362,344});
         c.plate({40,35,318,30});
@@ -21,17 +23,23 @@ struct SkillView final:View {
             int y=72+i*35;
             Act a{Verb::Select,i};
             Rect r{37,y,323,34};
-            bool hot=ui.over==a;
-            c.panel(ui.pressed==a?120:119,{0,0,86,32},{r.x,y,238,33},8,7);
-            c.decal(selected==i?83:85,r.x+10,y+14);
-            c.text({r.x+22,y,139,32},skillTitle(i),hot || selected==i?cream:brass,0,true);
-            c.text({r.x+159,y,71,32},keys.badge(Skill1+i,71),hot?cream:sand,2,true);
+            bool hot=!byKeyboard && ui.over==a;
+            // A skill has the same silhouette on the selector, on a world
+            // target and on the quick rail. The full illustration stays on
+            // the paper dossier, with enough room for the paper margins.
+            c.panel(74,{0,0,94,67},{r.x,y,35,34},5,5);
+            stampSkill(c,{r.x+1,y+1,32,32},i);
+            c.panel(ui.pressed==a?120:119,{0,0,86,32},{r.x+36,y,202,33},8,7);
+            if(selected==i || hot)c.rim({r.x,y,35,34},hot?cream:brass,hot?brass:amber);
+            c.text({r.x+44,y,120,32},skillTitle(i),hot || selected==i?cream:brass,0,true);
+            c.text({r.x+166,y,64,32},keys.badge(Skill1+i,64),hot?cream:sand,2,true);
             c.slit({279,y+3,77,27});
-            c.text({280,y+3,75,27},num(game::skill_level(player(),skillIds[i]))+"%",selected==i?green:soft,1);
-            ui.add(r,a,"Выбрать навык или перетащить в быстрый слот");
+            if(selected==i)c.decal(83,284,y+14);
+            c.text({290,y+3,61,27},num(game::skill_level(player(),skillIds[i]))+"%",selected==i?green:soft,2);
+            ui.add(r,a,skillTitle(i)+keys.hint(Skill1+i)+"    Выбрать или перетащить в быстрый слот");
         }
-        int n=ui.over.v==Verb::Select?ui.over.n:selected;
-        c.fit(skillArt(n),{407,49,303,117});
+        int n=!byKeyboard && ui.over.v==Verb::Select?ui.over.n:selected;
+        c.fit(skillArt(n),{415,63,287,99});
         {Font f(103);c.text({405,171,305,26},upper(skillTitle(n)),ink,1);}
         c.line(417,198,698,198,ink);
         c.paragraph({417,206,284,89},label(game::skill_description(skillIds[n])),ink);
@@ -56,7 +64,10 @@ struct SkillView final:View {
     void key(Event e)override{
         int k=e.code;
         if(k==DIK_ESCAPE){closeScreen();return;}
-        if(k==DIK_UP || k==DIK_DOWN)selected=(selected+(k==DIK_UP?7:1))%8;
+        if(k==DIK_UP || k==DIK_DOWN){
+            selected=(selected+(k==DIK_UP?7:1))%8;
+            byKeyboard=true;
+        }
         if(k==DIK_RETURN)use(selected);
         auto a=keys.find(chord(k,e.ctrl,e.shift,e.alt));
         if(a>=Skill1 && a<=Skill8)use(a-Skill1);
@@ -64,7 +75,7 @@ struct SkillView final:View {
     }
     void click(Act a,Event e,bool twice)override{
         if(a.v==Verb::Select){
-            selected=a.n;
+            selected=a.n;byKeyboard=false;
             if(twice)use(selected);
         }
         if(a.v==Verb::Confirm)use(selected);
@@ -73,7 +84,7 @@ struct SkillView final:View {
             else put(a.n,selected);
         }
     }
-    void scroll(Act,int by)override{selected=limit(selected+by,0,7);}
+    void scroll(Act,int by)override{byKeyboard=true;selected=limit(selected+by,0,7);}
     void drag(Act a,Act b,Event)override{
         if(b.v!=Verb::Shortcut)return;
         if(a.v==Verb::Select)put(b.n,a.n);

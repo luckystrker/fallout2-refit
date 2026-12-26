@@ -71,13 +71,14 @@ struct QuickBelt {
     }
     void show(FieldWindows& pane,int bottom,bool obstructed){
         if(obstructed && pane.capture!=Dock::Belt){pane.hide(Dock::Belt);return;}
-        int z=fieldZoom(),room=(bottom-12)*1000/z;
+        int z=fieldZoom();
+        int top=turnMargin(z),room=(bottom-top-12)*1000/z;
         int cols=room>=472?1:2;
         int step=limit((room-33)/(10/cols),43,51);
         expanded=open();
         int w=expanded?cellW*cols+10:26,h=expanded?step*(10/cols)+33:64;
         int sw=w*z/1000,sh=h*z/1000;
-        Rect r{screenW()-sw-3,(bottom-sh)/2,sw,sh};
+        Rect r{screenW()-sw-3,top+(bottom-top-sh)/2,sw,sh};
         pane.paint(Dock::Belt,r,w,h,[&](Panel& p){paint(p,cols,step);});
     }
 };

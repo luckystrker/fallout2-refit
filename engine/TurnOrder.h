@@ -48,7 +48,8 @@ struct InitiativeLine {
         collect();
         if(entries.empty()){p.hide(Dock::Turns);return;}
         int z=fieldZoom(),count=int(entries.size());
-        int step=103,cap=std::max(2,(screenW()*1000/z-70)/step);
+        // A long fight must not turn into a second full-width dashboard.
+        int step=103,cap=limit((screenW()*750/z-70)/step,2,7);
         visible=std::min(cap,count);
         int active=selected<0?-1:int(entries[selected].who->id);
         if(last!=active){offset=std::max(0,selected-visible/2);last=active;}

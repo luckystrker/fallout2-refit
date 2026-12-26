@@ -103,12 +103,12 @@ struct ObjectMenu {
             }
         }else if(skills){
             skillPage=limit(skillPage,0,std::max(0,7-visible));
-            for(int i=1+skillPage;i<=visible+skillPage;++i,y+=32){
+            for(int i=1+skillPage;i<=visible+skillPage;++i,y+=38){
                 Act a{Verb::WorldSkill,i};
-                p.keycap({13,y,w-26,31},a,"",skillTitle(i));
-                c.fit(skillArt(i),{17,y+3,29,25});
-                c.text({52,y,w-135,31},skillTitle(i),p.over==a?cream:brass,0,true);
-                c.text({w-77,y,51,31},num(game::skill_level(player(),skillIds[i]))+"%",green,2,true);
+                p.keycap({13,y,w-26,37},a,"",skillTitle(i)+keys.hint(Skill1+i));
+                stampSkill(c,{17,y+2,32,32},i);
+                c.text({56,y,w-139,37},skillTitle(i),p.over==a?cream:brass,0,true);
+                c.text({w-77,y,51,37},num(game::skill_level(player(),skillIds[i]))+"%",green,2,true);
             }
         }else{
             for(int i=0;i<int(actions.size());++i,y+=32){
@@ -126,7 +126,7 @@ struct ObjectMenu {
         if(obj && !skills)choices(obj);
         int count=!obj?int(list.size()):skills?7:int(actions.size());
         int visible=std::min(count,7);
-        int h=60+visible*32+(visible<count?24:0);
+        int h=60+visible*(skills?38:32)+(visible<count?24:0);
         int z=std::min(fieldZoom(),(bottom-8)*1000/h);
         Rect at{limit(left,4,screenW()-w*z/1000-4),limit(top,4,bottom-h*z/1000-4),w*z/1000,h*z/1000};
         TextSize fit(std::min(textPercent,115));

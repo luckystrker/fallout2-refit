@@ -34,6 +34,16 @@ struct Cockpit {
         pending.clear();field.ammoMenu=field.targetSlot=-1;
     }
     void reset(){leave();off=hidden=false;board=Dashboard{};crew=CrewPanel{};inventoryMember=-1;feed={};}
+    // A player who opens a second small menu expects to reach every row of
+    // that menu. Keep the hands and the rail, and fold the previous popup.
+    void makeRoom(bool keepHistory=false){
+        foldButtons();crew.close(pane);
+        if(!keepHistory && logbook.expanded){logbook.expanded=false;pane.hide(Dock::Log);}
+        if(field.ammoMenu!=-1){field.ammoMenu=-1;pane.hide(Dock::Ammo);}
+        field.targetSlot=-1;
+        if(objectsMenu.open())objectsMenu.clear(pane);
+        pane.changed=true;
+    }
     bool closePopup(){
         if(objectsMenu.back(pane))return true;
         if(board.modesOpen || board.tools){foldButtons();pane.changed=true;return true;}
@@ -81,6 +91,9 @@ struct Cockpit {
                 foldButtons();pane.changed=true;
                 if(pane.hover==Dock::None){own=true;return;}
             }
+            if(pane.hover==Dock::None && (crew.member!=-1 || crew.commandsOpen || field.targetSlot!=-1 || logbook.expanded)){
+                makeRoom();own=true;return;
+            }
             if(field.ammoMenu<0 && objectsMenu.press(pane,button!=0)){
                 if(objectsMenu.open())crew.close(pane);
                 own=true;return;
@@ -120,6 +133,7 @@ struct Cockpit {
     }
     long run(Gesture g){
         auto a=g.a;
+        if(a.v==Verb::WorldLabel && g.right)makeRoom();
         if(objectsMenu.action(pane,g))return -1;
         if(a.v==Verb::Turn || a.v==Verb::TurnPage){tactics.order.click(a);return -1;}
         if((a.v>=Verb::Portrait && a.v<=Verb::Growth) || (g.drag && g.b.v==Verb::Portrait))
@@ -130,17 +144,17 @@ struct Cockpit {
         }
         if(a.v==Verb::BeltLatch){command(ToggleBelt);return -1;}
         if(a.v==Verb::ShowTools){
-            bool open=!board.tools;foldButtons();board.tools=open;clickSound();
+            bool open=!board.tools;makeRoom();board.tools=open;clickSound();
             return -1;
         }
         if(a.v==Verb::ShowModes){
-            bool open=!board.modesOpen;foldButtons();
+            bool open=!board.modesOpen;makeRoom();
             if(g.right)return command(ChangeMode);
             board.modesOpen=open;board.modeSide=activeHand();clickSound();
             return -1;
         }
         if(a.v==Verb::Trigger || a.v==Verb::Attack)foldButtons();
-        if(a.v==Verb::LogSize){logbook.expanded=!logbook.expanded;logbook.changed=true;return -1;}
+        if(a.v==Verb::LogSize)return command(Expand);
         if(a.v==Verb::Bottom){logbook.offset=0;logbook.changed=true;return -1;}
         if(a.v==Verb::Cancel){closePopup();return -1;}
         if(a.v==Verb::Trigger && a.n==0)return 27;
@@ -150,7 +164,7 @@ struct Cockpit {
             if(g.right && g.ctrl){assign(player(),a.n,0);field.targetSlot=-1;return -1;}
             auto quick=shortcut(player(),a.n);
             if(g.right && quick.kind==drug && quick.count){
-                field.targetSlot=field.targetSlot==a.n?-1:a.n;
+                bool cancel=field.targetSlot==a.n;makeRoom();field.targetSlot=cancel?-1:a.n;
                 if(field.targetSlot>=0)logbook.add(quick.title+"   /   Выберите портрет или нажмите Esc",amber);
                 return -1;
             }
@@ -162,7 +176,7 @@ struct Cockpit {
             if(arm.blocked)return -1;
             if(!arm.active){activateHand(a.n);if(!g.right)return -1;}
             if(g.right){game::intface_toggle_item_state();return -1;}
-            if(arm.mode==5){field.load(a.n);return -1;}
+            if(arm.mode==5){makeRoom();field.load(a.n);return -1;}
             if(affordable(arm.current().cost))game::intface_use_item();
         }
         if(a.v==Verb::Attack){
@@ -173,7 +187,7 @@ struct Cockpit {
         }
         if(a.v==Verb::Magazine){
             if(field.ammoMenu==a.n)closePopup();
-            else{field.ammoMenu=a.n;board.offset=0;}
+            else{makeRoom();field.ammoMenu=a.n;board.offset=0;}
         }
         if(a.v==Verb::Rounds && field.ammoMenu==a.pane && explicitLoad(a.pane,a.n))closePopup();
         return -1;
@@ -183,11 +197,16 @@ struct Cockpit {
             foldButtons();field.ammoMenu=-1;pane.hide(Dock::Ammo);
             belt.toggle();pane.changed=true;clickSound();return -1;
         }
-        if(id==Orders){crew.toggle(pane);return -1;}
+        if(id==Expand)makeRoom(true);
+        if(id==Reload)makeRoom();
+        if(id==Orders){
+            if(!crew.commandsOpen)makeRoom();
+            crew.toggle(pane);return -1;
+        }
         if(id>=Gather && id<=HealTeam){partyCommand(id);crew.pauseUntil=nowMs()+9000;return -1;}
         if(id==HideHud){
             hidden=!hidden;
-            if(hidden){objectsMenu.reset(pane);pane.clear();field.ammoMenu=field.targetSlot=-1;}
+            if(hidden){makeRoom();objectsMenu.reset(pane);pane.clear();}
             else pane.changed=true;
             return -1;
         }
@@ -223,7 +242,7 @@ struct Cockpit {
         if(!pane.paint(Dock::Bar,r,w,h,[&](Panel& p){board.draw(p,pane.over);}))return false;
         hideOriginal();
         if(logbook.expanded){
-            int lw=limit(w/2,395,560),lh=limit(r.y*1000/z-22,140,350);
+            int lw=limit(w/2,395,560),lh=limit((r.y-turnMargin(z))*1000/z-12,140,350);
             auto where=Rect{r.x,r.y-lh*z/1000,lw*z/1000,lh*z/1000};
             pane.paint(Dock::Log,where,lw,lh,[&](Panel& p){
                 board.monitor.draw(p,{0,0,lw,lh});
@@ -257,7 +276,7 @@ struct Cockpit {
             return;
         }
         if(!live || owner!=player()->id){
-            foldButtons();live=true;owner=player()->id;
+            makeRoom();live=true;owner=player()->id;
             pane.changed=true;field.targetSlot=field.ammoMenu=-1;
             pane.hide(Dock::Ammo);
         }
