@@ -11,6 +11,7 @@ bool routesAction(Screen k){
         (k==Screen::Area && routedArea);
 }
 void requestAction(int native,int fallbackScan){
+    if(diagnostics)trace("command "+statsPair(int(ui.kind),native)+" routed="+num(routesAction(ui.kind)));
     if(routesAction(ui.kind))ui.reply=native;
     else sfall::TapKey(fallbackScan);
 }
@@ -19,6 +20,7 @@ long nativeAction(Screen expected,long original){
     if(world::game_user_wants_to_quit){ui.reply=-1;return original;}
     if(ui.reply<0)return original;
     int out=ui.reply;
+    if(diagnostics)trace("handled "+statsPair(int(expected),out));
     ui.reply=-1;
     return out;
 }
@@ -59,8 +61,14 @@ static __declspec(naked) void locationPoll(){
     }
 }
 void installScreenActions(){
-    // sfall's own main-menu and barter wrappers call us directly.
-    routedMenu=routedTrade=true;
+    // sfall skips WinProc::init with Mash's external HRP. Reuse its menu
+    // callback in that case without changing the active window procedure.
+    // Never overwrite an existing third-party input handler.
+    DWORD menuHook=sfall::RefitMenuHook();
+    if(atCall(0x481B2A,fo::funcoffs::get_input_))
+        sfall::HookCall(0x481B2A,reinterpret_cast<void*>(menuHook));
+    routedMenu=atCall(0x481B2A,menuHook);
+    routedTrade=true;
     if(atCall(0x4907C8,fo::funcoffs::get_input_)){
         sfall::HookCall(0x4907C8,prefsPoll);routedOptions=true;
     }
@@ -70,6 +78,8 @@ void installScreenActions(){
     if(atCall(0x41BAC3,fo::funcoffs::get_input_)){
         sfall::HookCall(0x41BAC3,locationPoll);routedArea=true;
     }
+    if(diagnostics)trace("routes menu="+num(routedMenu)+" pause="+num(routedPause)+
+                         " options="+num(routedOptions)+" map="+num(routedArea));
 }
 #endif
 } // namespace refit

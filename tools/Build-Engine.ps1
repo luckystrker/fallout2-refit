@@ -51,6 +51,7 @@ Edit-RefitSource 'Game/GUI/render.cpp' @(
 Edit-RefitSource WinProc.cpp @(
     @('#include "WinProc.h"', '#include "WinProc.h"' + $nl + '#include "Bridge.h"'),
     @('(!reqGameQuit) ? fo::func::get_input() : VK_ESCAPE','(!reqGameQuit) ? refit::titleInput() : VK_ESCAPE'),
+    @('void WinProc::SetWindowProc() {', 'unsigned long RefitMenuHook() { return (unsigned long)&main_menu_loop_hook; }' + $nl + 'void WinProc::SetWindowProc() {'),
     @('case WM_ACTIVATEAPP:', 'case WM_ACTIVATEAPP:' + $nl + '        refit::windowActivation(wParam != 0);')
 )
 # Keep sfall's barter offset correction after reading the command.

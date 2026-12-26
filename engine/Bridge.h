@@ -27,6 +27,7 @@ bool key(unsigned scanCode, bool down);
 }
 
 namespace sfall {
+unsigned long RefitMenuHook();
 long RefitSaveNow();
 void RefitSpeed(int percent);
 double RefitTravelTime();
