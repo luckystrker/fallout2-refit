@@ -61,10 +61,21 @@ void flows(){
         !camera.held && !quickMap.held && !worldInputAllowed(),"Switch away cancels all held input");
     windowActivation(true);frame();
     mouse(0,false);check(fieldInput(-1)==-1,"No delayed inventory after focus returns");
+    int beforeSave=deck.pane[Dock::Bar].surface.id;
     preview::flags=sfall::SAVEGAME;changeMode(preview::flags);
-    check(!deck.live && !lens.live && !hiddenWindow(world::interfaceWindow),"Hide field before a save without a menu poll");
+    check(!deck.live && !lens.live && deck.frozen && hiddenWindow(world::interfaceWindow) &&
+        deck.pane[Dock::Bar].areas.empty() && !deck.pane.exists(Dock::Crew),
+        "Only the passive dashboard remains during an immediate save");
+    frame();
+    check(deck.frozen && deck.pane[Dock::Bar].surface.id==beforeSave && !deck.captured(),"Input poll during the save");
     pollMode(0);
-    check(deck.live && hiddenWindow(world::interfaceWindow),"Restore field once after quick save");
+    check(deck.live && !deck.frozen && hiddenWindow(world::interfaceWindow) &&
+        deck.pane[Dock::Bar].surface.id==beforeSave && !deck.pane[Dock::Bar].areas.empty(),
+        "Reactivate the same field strip once after a quick save");
+    pollMode(sfall::SAVEGAME);pollMode(sfall::LOADGAME);
+    check(!deck.frozen && !deck.pane.exists(Dock::Bar) && !hiddenWindow(world::interfaceWindow),
+        "A load fully releases the previous field");
+    pollMode(0);
     guide.open=true;pollMode(sfall::HELP);
     check(current==&guide && !deck.live && active(),"Help loop replaces the field");
     check(button(DIK_7),"Choose skill bindings in help");

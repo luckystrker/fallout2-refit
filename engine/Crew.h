@@ -187,7 +187,7 @@ struct CrewPanel {
     void show(FieldWindows& p,int bottom){
         auto members=formation();
         if(inFight() && commandsOpen){commandsOpen=false;p.hide(Dock::Orders);}
-        if(!inFight() && field.targetSlot<0)
+        if((!inFight() || members.size()==1) && field.targetSlot<0)
             members.erase(std::remove(members.begin(),members.end(),player()),members.end());
         int z=fieldZoom(),w=162;
         int top=std::max(7,turnMargin(z));

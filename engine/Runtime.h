@@ -177,16 +177,17 @@ void changeMode(DWORD state) {
     auto k=mode();
     if (k==Screen::None) bypass=false;
     if (ui.kind!=Screen::None && k!=ui.kind) detach(false);
-    // A quick save or a native-only modal may never draw a Refit panel.
-    // Unbind the map immediately, even when there will be no intervening
-    // keyboard poll before the engine takes a snapshot or frees the map.
-    if (k!=Screen::None || (sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))) {
-        if(deck.live || deck.original!=-1)deck.leave();
+    // Release the map even if the engine changes modes between input polls.
+    // During a field save, keep the unclickable instrument strip in view.
+    auto flags=sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT);
+    if (k!=Screen::None || flags) {
+        if(deck.live || deck.original!=-1)deck.leave(flags==sfall::SAVEGAME && k==Screen::None);
         quickMap.held=false;quickMap.hide();
     }
 }
 void startScreen(Screen k) {
     if (k==Screen::None || (k!=Screen::Saves && k!=Screen::Title && k!=Screen::Settings && !player()) || screenW()<800 || screenH()<480) return;
+    if(deck.frozen)deck.leave();
     auto* view=viewFor(k);
     if(!view)return;
     ui.kind=k;

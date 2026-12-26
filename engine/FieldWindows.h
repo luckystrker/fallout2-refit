@@ -80,9 +80,15 @@ struct FieldWindows {
         // Leave the button latch in place. Its release is ours even after
         // the player changes character, equipment or overlay.
     }
-    void clear(){
-        for(int i=1;i<docks;++i)hide(Dock(i));
+    void clear(bool keepBar=false){
+        for(int i=1;i<docks;++i){
+            if(keepBar && Dock(i)==Dock::Bar){
+                auto& bar=windows[i];
+                bar.areas.clear();bar.over=bar.pressed={};
+            }else hide(Dock(i));
+        }
         tooltip.destroy();dragged.destroy();left=right=moved=false;
+        capture=hover=Dock::None;
         press=over={};tip.clear();changed=true;
     }
     Dock at(int sx,int sy){

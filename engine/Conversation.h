@@ -257,9 +257,9 @@ struct Conversation final:View {
                 ui.keycap({x+w-34,214,38,24},{Verb::Next,0,1},">",tr("Листать реплику дальше","Next part"),false,speech.top<speech.end());
                 c.text({col+43,215,w-98,21},statsPair(speech.top+speech.rows,int(speech.lines.size())),brass,1);
             }
-            ui.keycap({50,246,164,28},{Verb::History},record?tr("К ответам","Replies"):tr("История  [R]","History  [R]"),tr("Только текущий разговор","Current conversation only"),record);
-            if(ally && !record)ui.keycap({219,246,142,28},{Verb::Order},tr("Тактика","Tactics"),tr("Тактика спутника","Companion tactics"));
-            if(!record)ui.push({right-231,245,202,30},{Verb::Deal},ally?tr("Обмен  [B]","Trade  [B]"):tr("Торговля  [B]","Barter  [B]"),barter?tr("Обмен вещами","Exchange items"):tr("Недоступно у собеседника","Unavailable for this character"),barter);
+            ui.keycap({50,246,164,28},{Verb::History},record?tr("К ответам","Replies"):tr("История  [R]","History  [R]"),{},record);
+            if(ally && !record)ui.keycap({219,246,142,28},{Verb::Order},tr("Тактика","Tactics"));
+            if(!record)ui.push({right-231,245,202,30},{Verb::Deal},ally?tr("Обмен  [B]","Trade  [B]"):tr("Торговля  [B]","Barter  [B]"),barter?"":tr("Недоступно у собеседника","Unavailable for this character"),barter);
             int offset=record?review.top:first,max=record?review.end():shown;
             ui.keycap({c.w-58,255,39,34},{Verb::Prev},"^",tr("Прокрутить вверх","Scroll up"),false,offset>0);
             ui.keycap({c.w-58,c.h-58,39,34},{Verb::Next},"v",tr("Прокрутить вниз","Scroll down"),false,offset<max);

@@ -46,7 +46,9 @@ struct InitiativeLine {
             entries.clear();last=-1;p.hide(Dock::Turns);return;
         }
         collect();
-        if(entries.empty()){p.hide(Dock::Turns);return;}
+        if(entries.empty() || (entries.size()==1 && entries.front().who==player())){
+            last=-1;visible=offset=0;p.hide(Dock::Turns);return;
+        }
         int z=fieldZoom(),count=int(entries.size());
         // A long fight must not turn into a second full-width dashboard.
         int step=103,cap=limit((screenW()*750/z-70)/step,2,7);

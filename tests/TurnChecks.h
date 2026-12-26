@@ -106,6 +106,11 @@ void tacticsChecks(){
     tapAt(Dock::Turns,{Verb::Turn,enemy->id});
     check(preview::focused==enemy->tile,"Center on initiative");
     world::combat_list=nullptr;world::list_com=world::list_total=0;
+    world::partyMemberCount=1;
+    deck.pane.changed=true;deck.update(true);
+    check(!deck.pane.exists(Dock::Turns) && !deck.pane.exists(Dock::Crew),
+        "Do not cover the map with two extra portraits of a lone player");
+    world::partyMemberCount=2;
     world::combat_free_move=0;world::combat_turn_obj=nullptr;preview::flags=0;
     preview::obstacles.clear();
     leaveField();

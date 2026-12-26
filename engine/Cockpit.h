@@ -14,7 +14,7 @@ struct Cockpit {
     int original=-1;
     FieldOwner owner;
     fo::Window* saved=nullptr;
-    bool live=false,off=false,hidden=false,busy=false,swallow=false;
+    bool live=false,off=false,hidden=false,busy=false,swallow=false,frozen=false;
     DWORD drawn=0;
     int barY() {return pane.exists(Dock::Bar)?pane.box(Dock::Bar).y:screenH();}
     void hideOriginal(){
@@ -29,10 +29,15 @@ struct Cockpit {
             game::win_show(original);
         original=-1;saved=nullptr;
     }
-    void leave(){
+    void leave(bool snapshot=false){
+        // Quick saves can run synchronously between polls. Keep just the
+        // passive bar until play resumes, without input, map or actor handles.
+        frozen=snapshot && (live || frozen) && !off && !hidden && original>0 && pane.exists(Dock::Bar);
         if(live && !off)backdrop.remember(pane,hidden);
         trail.reset();objectsMenu.reset(pane);tactics.reset();camera.cancel();
-        foldButtons();crew.close(pane);pane.clear();restore();live=false;owner={};swallow=false;
+        foldButtons();crew.close(pane);pane.clear(frozen);
+        if(!frozen)restore();
+        live=false;owner={};swallow=false;
         pending.clear();field.queue.clear();field.ammoMenu=field.targetSlot=-1;
     }
     void reset(){leave();backdrop.clear();off=hidden=false;board=Dashboard{};crew=CrewPanel{};inventoryMember=-1;feed={};}
@@ -281,6 +286,11 @@ struct Cockpit {
     }
     void update(bool inField){
         swallow=false;
+        if(frozen){
+            if(!inField && !saveView.picking &&
+                (sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))==sfall::SAVEGAME)return;
+            frozen=false;
+        }
         if(inField && sfall::IsGameLoaded())feed.read();
         if(!inField || off || screenW()<800 || screenH()<480 || !inLocation() || game::intface_is_hidden() ||
             world::interfaceWindow<=0 || !lookup(world::interfaceWindow) || blockedByGame()){

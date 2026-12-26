@@ -149,9 +149,12 @@ void barActions(){
     check(field.targetSlot==8 && key(DIK_ESCAPE,true) && key(DIK_ESCAPE,false) && field.targetSlot==-1,"Begin and cancel target selection");
     check(key(DIK_F8,true) && key(DIK_F8,false) && deck.off && !deck.live,"Native field fallback");
     check(!key(DIK_I,true) && !key(DIK_I,false),"Release native keys to the game");
+    Obj* participants[]={hero,friend1};
+    world::combat_list=participants;world::list_total=world::list_com=2;
     key(DIK_F8,true);key(DIK_F8,false);deck.update(true);
     check(deck.live && !deck.off && world::num_windows==7 && deck.pane.exists(Dock::Crew) &&
         deck.pane.exists(Dock::Turns) && deck.pane.exists(Dock::Bar),"Resume once");
+    world::combat_list=nullptr;world::list_total=world::list_com=0;
     preview::flags=0;
     leaveField();
 }
