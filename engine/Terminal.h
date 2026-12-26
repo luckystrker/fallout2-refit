@@ -39,24 +39,26 @@ void tubeSearch(Rect r,int pane,const Str& text,bool focus,const Str& empty=tr("
     auto& c=canvas();
     Rect box{r.x,r.y,r.w-87,r.h};
     c.fill(box,100);c.rim(box,focus?217:90,93);
-    c.text({box.x+9,box.y,box.w-18,box.h},text.empty()&&!focus?empty+"  [Ctrl+F]":text+(focus?"_":""),focus?green:(text.empty()?olive:soft));
+    ui.editor.draw(c,{box.x+9,box.y,box.w-18,box.h},text.empty()&&!focus?empty+"  [Ctrl+F]":text,focus,pane,focus?green:text.empty()?olive:soft);
     ui.add(box,{Verb::Find,0,pane},tr("Начать поиск   [Ctrl+F]","Start search   [Ctrl+F]"));
     tubeKey({box.right()+4,r.y,45,r.h},{Verb::Language,0,pane},ui.english?"EN":tr("РУ","RU"),false,tr("Tab меняет раскладку","Tab switches the keyboard layout"));
     tubeKey({r.right()-34,r.y,34,r.h},{Verb::Clear,0,pane},"X",false,tr("Очистить поиск","Clear search"));
 }
 bool filterKey(Event e,Str& query,bool& typing) {
     int k=e.code;
-    if (e.ctrl && k==DIK_F) {typing=true;return true;}
+    if (e.ctrl && k==DIK_F) {ui.editor.focus(query,true);typing=true;return true;}
     if(!typing) return false;
     if (k==DIK_TAB) ui.english=!ui.english;
     else if(k==DIK_RETURN || k==DIK_ESCAPE)typing=false;
-    else if(k==DIK_BACK && e.ctrl)query.clear();
-    else textKey(query,k,ui.english);
+    else ui.editor.key(query,e,ui.english);
     return true;
 }
 bool filterClick(Act a,Str& query,bool& typing) {
     if (a.v==Verb::Find || a.v==Verb::Language) {
-        if (a.v==Verb::Language)ui.english=!ui.english;
+        if(a.v==Verb::Language){
+            if(!typing)ui.editor.focus(query);
+            ui.english=!ui.english;
+        }else ui.editor.point(query,a.pane,ui.mx,typing,shift());
         typing=true;return true;
     }
     typing=false;

@@ -18,7 +18,7 @@ struct Journal {
     void collect(bool reveal=false) {
         int here=currentArea(),previous=-1,header=-1,first=-1;
         bool found=false;
-        auto needle=normalized(query);
+        auto needle=searchKey(query);
         list.clear();
         for(int i=0;i<int(quests.entries.size());++i) {
             auto& q=quests.entries[i];

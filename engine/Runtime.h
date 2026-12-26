@@ -115,11 +115,6 @@ bool key(unsigned scanCode,bool down) {
         scanCode==DIK_RSHIFT || scanCode==DIK_LMENU || scanCode==DIK_RMENU ||
         (scanCode==DIK_F4 && alt())) return false;
     swallowed[scanCode]=true;
-    if (scanCode==DIK_NUMPAD8) scanCode=DIK_UP;
-    if (scanCode==DIK_NUMPAD2) scanCode=DIK_DOWN;
-    if (scanCode==DIK_NUMPAD6) scanCode=DIK_RIGHT;
-    if (scanCode==DIK_NUMPAD4) scanCode=DIK_LEFT;
-    if (scanCode==DIK_NUMPADENTER) scanCode=DIK_RETURN;
     enqueue(0,scanCode);
     return true;
 }
@@ -278,6 +273,17 @@ void process(Event e) {
     if(!current)return;
     if (!e.type) {
         ui.previous={};ui.lastClick=0;
+        // Decide after any earlier event in this frame has opened a text or
+        // quantity field. A key binding still captures the physical scan code.
+        if(current!=&settingsView || !settingsView.capture){
+            bool numbers=current->editing() || (current==&bagView && (bag.quantity || offer.amount));
+            if(e.code==DIK_NUMPADENTER)e.code=DIK_RETURN;
+            else if(numbers)e.code=keypadDigit(e.code);
+            else if(e.code==DIK_NUMPAD8)e.code=DIK_UP;
+            else if(e.code==DIK_NUMPAD2)e.code=DIK_DOWN;
+            else if(e.code==DIK_NUMPAD6)e.code=DIK_RIGHT;
+            else if(e.code==DIK_NUMPAD4)e.code=DIK_LEFT;
+        }
         if (e.code==DIK_F8 && !current->editing() && !current->modal()) {fallback();return;}
         if(!screenCommand(e))current->key(e);
         ui.dirty=true;

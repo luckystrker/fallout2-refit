@@ -3,6 +3,7 @@
 #include "Checks.h"
 #include "BookChecks.h"
 #include "JournalChecks.h"
+#include "InputChecks.h"
 #include "MapChecks.h"
 #include "SavedTown.h"
 #include "WorldChecks.h"
@@ -70,6 +71,7 @@ int main(int argc,char** argv) {
         scene::stacks();
         scene::distribution();
         scene::combatBags();
+        scene::inputChecks();
         scene::screens();
         scene::languages();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "

@@ -214,14 +214,14 @@ struct BagList {
     }
     void add(Obj* owner) {
         if (!owner) return;
-        Str filter=normalized(query);
+        Str filter=searchKey(query);
         for (int i=0;i<owner->invenSize;++i) {
             auto cell=owner->invenTable[i];
             auto* it=cell.object;
             if (!it || it->flags&1 || cell.count<=0 || it->Type()!=fo::OBJ_TYPE_ITEM) continue;
             auto row=describe(owner,it,cell.count);
             if (!row.it || row.locked || (cat && cat!=row.cat) || (show==1 && !row.fav) || (show==2 && !row.junk)) continue;
-            if (!filter.empty() && normalized(row.title).find(filter)==Str::npos) continue;
+            if (!filter.empty() && searchKey(row.title).find(filter)==Str::npos) continue;
             rows.push_back(std::move(row));
         }
     }

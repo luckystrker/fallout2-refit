@@ -48,7 +48,7 @@ void journalChecks(){
         q.state=0;
         check(q.title().empty() && !q.matches(0,"",q.place),"No spoilers before discovery");
         q.state=1;
-        check(!q.title().empty() && q.matches(1,normalized(q.title()),q.place),"Exposed quest searchable "+num(q.textId));
+        check(!q.title().empty() && q.matches(1,searchKey(q.title()),q.place),"Exposed quest searchable "+num(q.textId));
     }
     auto all=quests.entries;
     // Last page begins with the final quest of the preceding town.

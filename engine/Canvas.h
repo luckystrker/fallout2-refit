@@ -43,6 +43,25 @@ Str normalized(const Str& text) {
     }
     return ret;
 }
+// Search only. Keep punctuation intact in names, messages and comparisons.
+// Equivalent ammunition labels include 10-мм, 10 мм, 10мм and 10mm.
+Str searchKey(const Str& input){
+    auto s=normalized(input);
+    Str key;key.reserve(s.size());
+    auto digit=[](char c){return c>='0' && c<='9';};
+    for(size_t i=0;i<s.size();++i){
+        char c=s[i];
+        if(c=='-' || Byte(c)==150 || Byte(c)==151 || Byte(c)==173)continue;
+        if(!key.empty() && digit(key.back()) && i+1<s.size()){
+            if((c=='M' || Byte(c)==204) && (s[i+1]=='M' || Byte(s[i+1])==204)){
+                key+="MM";++i;continue;
+            }
+            if(c==',' && digit(s[i+1]))c='.';
+        }
+        key+=c;
+    }
+    return key;
+}
 struct Rect {
     int x=0,y=0,w=0,h=0;
     int right() const {return x+w;}

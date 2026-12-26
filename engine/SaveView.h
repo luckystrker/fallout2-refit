@@ -55,7 +55,7 @@ struct SaveView final:View {
     void accept(){
         if(items.empty())return;
         if(writing){
-            if(!stage){stage=1;auto* s=catalogue.get(number());description=s?s->comment:"";return;}
+            if(!stage){stage=1;auto* s=catalogue.get(number());description=s?s->comment:"";ui.editor.focus(description,true);return;}
             if(stage==1 && number()>0){stage=2;return;}
             choice=number()?number():catalogue.next(run,Manual);
             if(!choice){stage=0;ui.message(tr("Нет свободной ячейки","No empty slots"));return;}
@@ -88,11 +88,7 @@ struct SaveView final:View {
         if(k==DIK_RETURN){accept();return;}
         if(stage==1) {
             if(k==DIK_TAB)ui.english=!ui.english;
-            else if(e.ctrl && k==DIK_BACK)description.clear();
-            else if(description.size()<29 || k==DIK_BACK) {
-                auto size=description.size();textKey(description,k,ui.english);
-                if(e.shift && description.size()>size)description.back()=upper(description.substr(size))[0];
-            }
+            else ui.editor.key(description,e,ui.english,29);
             return;
         }
         if(stage)return;
@@ -108,6 +104,7 @@ struct SaveView final:View {
         if(e.code || a.v==Verb::Cancel){cancel();return;}
         if(a.v==Verb::Confirm){accept();return;}
         if(stage==1 && a.v==Verb::Language)ui.english=!ui.english;
+        if(stage==1 && a.v==Verb::Find)ui.editor.point(description,0,e.x,true,e.shift);
         if(stage)return;
         if(a.v==Verb::Group && !writing){tab=a.n;collect();}
         if(a.v==Verb::Select){selected=a.n;if(twice)accept();}
@@ -196,7 +193,10 @@ void SaveView::draw(){
     c.part(238,{24,5,230,21},box.inner(12),false,true);
     c.text({box.x+14,box.y+10,424,26},stage==1?tr("Название сохранения","Save name"):tr("Заменить запись в ячейке ","Overwrite save in slot ")+num(number())+"?",cream,1,true);
     c.slit({box.x+21,box.y+47,stage==1?350:410,30});
-    c.text({box.x+27,box.y+47,stage==1?334:397,30},stage==1?description+"_":selectedSave->title(),green,0);
+    if(stage==1){
+        ui.editor.draw(c,{box.x+27,box.y+47,334,30},description,true,0,green);
+        ui.add({box.x+21,box.y+47,350,30},{Verb::Find});
+    }else c.text({box.x+27,box.y+47,397,30},selectedSave->title(),green);
     if(stage==1)ui.keycap({box.x+376,box.y+45,54,34},{Verb::Language},ui.english?"EN":tr("РУ","RU"),tr("Сменить раскладку   [Tab]","Switch layout   [Tab]"));
     ui.keycap({box.x+18,box.y+96,185,36},{Verb::Cancel},tr("Отмена","Cancel"));
     ui.keycap({box.x+213,box.y+96,219,36},{Verb::Confirm},stage==1?tr("Сохранить","Save"):tr("Заменить","Overwrite"));

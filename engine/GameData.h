@@ -136,7 +136,7 @@ struct Mission {
         if (filter==4 && !favorite())return false;
         if (filter==5 && !recent())return false;
         if (filter==6 && place!=here)return false;
-        return query.empty() || normalized(areaName(place)+" "+title()).find(query)!=Str::npos;
+        return query.empty() || searchKey(areaName(place)+" "+title()).find(query)!=Str::npos;
     }
 };
 constexpr Captions<4> states={{"",Phrase{"Активно","Active"},Phrase{"Выполнено","Completed"},Phrase{"Провалено","Failed"}}};

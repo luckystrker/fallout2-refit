@@ -32,6 +32,9 @@ struct Event {
     int x=0,y=0;
     bool ctrl=false,shift=false,alt=false;
 };
+} // namespace refit
+#include "TextEntry.h"
+namespace refit {
 // Track modifiers at the same point DirectInput reports each key. Polling the
 // Windows state afterwards loses short chords between consecutive engine frames.
 bool heldKeys[256]={};
@@ -103,6 +106,7 @@ struct Panel {
     Screen kind=Screen::None;
     Surface surface;
     Canvas background;
+    TextEntry editor;
     std::vector<Hotspot> areas;
     std::deque<Event> events;
     std::vector<std::pair<int,fo::Window*>> hidden;
@@ -186,7 +190,7 @@ struct Panel {
     void search(Rect r,int pane,Str query,bool edit,const Str& caption=tr("Поиск","Search")) {
         auto& c=surface.raster;
         c.slit({r.x,r.y,r.w-74,r.h});
-        c.text({r.x+10,r.y,r.w-93,r.h},query.empty()&&!edit?caption+"  [Ctrl+F]":query+(edit?"_":""),edit?green:query.empty()?olive:soft);
+        editor.draw(c,{r.x+10,r.y,r.w-93,r.h},query.empty()&&!edit?caption+"  [Ctrl+F]":query,edit,pane,edit?green:query.empty()?olive:soft);
         add({r.x,r.y,r.w-74,r.h},{Verb::Find,0,pane},tr("Найти по названию в этом списке","Find an item in this list"));
         keycap({r.right()-72,r.y,40,r.h},{Verb::Language,0,pane},english?"EN":tr("РУ","RU"),tr("Tab меняет раскладку","Tab switches the keyboard layout"));
         keycap({r.right()-30,r.y,30,r.h},{Verb::Clear,0,pane},"X",tr("Очистить строку","Clear search"));
@@ -197,19 +201,4 @@ void requestAction(int native,int fallbackScan);
 void closeScreen();
 void fallback();
 Canvas& canvas() {return ui.surface.raster;}
-bool textKey(Str& dest,int key,bool english) {
-    if (key==DIK_BACK) {if(!dest.empty()) dest.pop_back(); return true;}
-    if (dest.size()>=30) return false;
-    char ch=0;
-    const char* map=english?"qwertyuiop[]asdfghjkl;'zxcvbnm,.":"йцукенгшщзхъфывапролджэячсмитьбю";
-    if (key>=2 && key<=11) ch="1234567890"[key-2];
-    if (key>=16 && key<=27) ch=map[key-16];
-    if (key>=30 && key<=40) ch=map[key-18];
-    if (key>=44 && key<=52) ch=map[key-21];
-    if (key==DIK_GRAVE && !english) ch=char(184);
-    if (key==DIK_SPACE) ch=' ';
-    if (key==DIK_MINUS) ch='-';
-    if (ch) dest+=ch;
-    return ch!=0;
-}
 } // namespace refit

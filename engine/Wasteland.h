@@ -69,9 +69,9 @@ struct WorldView final:View {
     void leave()override{*this=WorldView{};}
     std::vector<const Town*> list()const{
         std::vector<const Town*> result;
-        auto keyword=normalized(query);
+        auto keyword=searchKey(query);
         for(auto& t:map.towns)
-            if(keyword.empty() || normalized(t.title).find(keyword)!=Str::npos)result.push_back(&t);
+            if(keyword.empty() || searchKey(t.title).find(keyword)!=Str::npos)result.push_back(&t);
         return result;
     }
     void select(Point p,int id){

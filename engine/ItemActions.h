@@ -352,7 +352,10 @@ void itemClick(Act a,Event e,bool twice) {
         }
         break;
     case Verb::Find:case Verb::Language:
-        if(a.v==Verb::Language) ui.english=!ui.english;
+        if(a.v==Verb::Language){
+            if(bag.edit!=a.pane)ui.editor.focus(list.query);
+            ui.english=!ui.english;
+        }else ui.editor.point(list.query,a.pane,e.x,bag.edit==a.pane,e.shift);
         bag.edit=a.pane;bag.focus=a.pane;bag.fresh();break;
     case Verb::Clear:
         if (n) list.clearFilters();else list.query.clear();
@@ -473,11 +476,11 @@ void itemKey(Event e) {
         auto& edit=bag.list[bag.edit];
         if (k==DIK_TAB) ui.english=!ui.english;
         else if (k==DIK_RETURN) bag.edit=-1;
-        else if (textKey(edit.query,k,ui.english)) edit.reset();
+        else if (ui.editor.key(edit.query,e,ui.english)) edit.reset();
         return;
     }
     auto& list=bag.list[bag.focus];
-    if(k==DIK_F && e.ctrl) {bag.edit=bag.focus;bag.fresh();}
+    if(k==DIK_F && e.ctrl) {bag.edit=bag.focus;ui.editor.focus(list.query,true);bag.fresh();}
     else if(k>=2 && k<=8) {list.cat=k-2;list.reset();bag.fresh();}
     else if(k==DIK_HOME || k==DIK_END) {list.select(k==DIK_HOME?0:int(list.rows.size())-1);bag.fresh();}
     else if(k==DIK_SPACE && bag.compact()) bag.drawer=!bag.drawer;
