@@ -37,6 +37,10 @@ void dashboards(){
     assign(hero,5,36);assign(hero,6,-7);assign(hero,7,0);assign(hero,8,0);assign(hero,9,-1);
     check(roundLabel("10-мм бронебойные",31)=="ББ" && roundLabel("10-мм экспансивные",31)=="ЭКС",
         "Keep the ammunition type when only the suffix fits");
+    Canvas critical;critical.reset(27,17,0);
+    counter(critical,0,0,4,3,2);
+    check(std::count_if(critical.px.begin(),critical.px.end(),[](Byte p){return p>=126 && p<=130;})>=12,
+          "Critical health has bright strokes on the mechanical dial");
     Dashboard layout;Panel panel;
     int widths[]={800,960,1120,1280};
     for(int w:widths){

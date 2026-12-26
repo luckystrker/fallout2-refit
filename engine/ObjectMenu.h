@@ -70,7 +70,7 @@ struct ObjectMenu {
         }
         add(Interaction::Look,tr("Осмотреть","Examine"),255);
         if(!exitTile(obj)){
-            add(Interaction::Item,tr("Предмет на цель","Use item on"),261,affordable(inventoryCost()),priceHint(tr("Выбрать в инвентаре","Select an item from inventory"),inventoryCost()));
+            add(Interaction::Item,tr("Применить предмет","Use item on"),261,affordable(inventoryCost()),priceHint(tr("Выбрать в инвентаре","Select an item from inventory"),inventoryCost()));
             add(Interaction::Skills,tr("Навыки","Skills"),257);
         }
     }
@@ -113,7 +113,9 @@ struct ObjectMenu {
         }else{
             for(int i=0;i<int(actions.size());++i,y+=32){
                 auto& a=actions[i];
-                p.action({13,y,w-26,31},{Verb::WorldAction,i},a.text,a.icon,a.why,a.enabled);
+                bool lock=a.code==Interaction::Lock;
+                p.action({13,y,w-26,31},{Verb::WorldAction,i},a.text,lock?0:a.icon,a.why,a.enabled);
+                if(lock)stampSkill(c,{17,y+1,28,28},1);
             }
         }
     }

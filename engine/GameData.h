@@ -96,6 +96,20 @@ void counter(Canvas& c,int x,int y,int value,int length,int row=0) {
         c.part(82,{9*(std::max(0,value)%10)+120*row,0,9,17},{x+9*i,y,9,17});
         value/=10;
     }
+    if(row==2){
+        // Preserve the engraved digit shapes and shadow. Saturated dark red
+        // nearly disappears in a recessed counter at low health.
+        static const auto bright=[]{
+            std::array<Byte,256> lut{};
+            for(int i=0;i<256;++i)lut[i]=Byte(i);
+            const Byte light[]={126,127,129,130,131,132,134,136};
+            for(int i=0;i<8;++i)lut[133+i]=light[i];
+            lut[177]=132;lut[178]=134;lut[179]=135;lut[180]=137;
+            lut[192]=130;lut[193]=133;lut[194]=135;lut[195]=138;
+            return lut;
+        }();
+        c.tint({x,y,9*length,17},bright);
+    }
 }
 struct LogLine {Str text;Byte tone;};
 struct EventLog {

@@ -53,6 +53,21 @@ void tacticsChecks(){
     for(int i=0;i<10;++i){bound[i]=assignment(hero,i);assign(hero,i,0);}
     assign(hero,0,-2);assign(hero,6,-5);
     deck.pane.changed=true;deck.update(true);dumpField("field-compact");
+    auto savedHP=hero->critter.health;
+    hero->critter.health=4;
+    auto* door=object((2<<24)|222,(2<<24)|4,tr("Дверь","Door"));
+    auto& proto=preview::proto[door->protoId].scenery;
+    proto.type=fo::ScenerySubType::DOOR;
+    auto* previous=world::objectTable[20096];
+    preview::locate(door,20096);preview::shut=true;
+    objectsMenu.start(deck.pane,{ObjectRef(door)},912,320);
+    deck.pane.changed=true;deck.update(true);
+    check(deck.pane.exists(Dock::Menu) && !deck.pane.exists(Dock::Belt) &&
+        std::any_of(objectsMenu.actions.begin(),objectsMenu.actions.end(),[](auto& a){return a.code==Interaction::Lock;}),
+        "The same lock icon appears in place of the quick belt in a locked door menu");
+    dumpField("field-door");
+    objectsMenu.clear(deck.pane);
+    hero->critter.health=savedHP;world::objectTable[20096]=previous;preview::shut=false;
     for(int i=0;i<10;++i)assign(hero,i,bound[i]);
     deck.pane.changed=true;deck.update(true);dumpField("field-explore");
     tapAt(Dock::Belt,{Verb::BeltLatch});dumpField("field-folded");

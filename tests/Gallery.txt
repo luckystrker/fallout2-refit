@@ -2,6 +2,7 @@
 field-compact|Два навыка на панели|Two assigned skills
 field-explore|Основной экран|Exploration
 field-folded|Панель свёрнута|Folded quick slots
+field-door|Запертая дверь и низкое здоровье|Locked door and low health
 abilities|Навыки|Skills
 emblems|Значки навыков|Skill icons
 field-combat|Бой и зона движения|Combat and movement
