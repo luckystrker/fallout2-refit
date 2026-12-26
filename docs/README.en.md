@@ -24,6 +24,8 @@ Once the copy is ready, double-click [Play-Refit.cmd](../Play-Refit.cmd). It sta
 
 **Quick slots.** Each party member has separate bindings. Left-click a Stimpak to treat the character you control. Right-click to choose a target or drag it onto a portrait. If a companion is out of reach, the log explains why and you keep the dose. Empty slots remember the item until you restock. To clear a slot in the field, hold `Ctrl` and right-click it. In the assignment window, just right-click.
 
+**In the field.** Outside combat, right-click a door or a container to open its actions in the modern and custom profiles. If several objects overlap, choose one from the list. From the movement cursor in combat or in the classic profile, use `Alt` + right-click.
+
 ### Modern defaults
 
 | Keys | Action |
@@ -34,6 +36,7 @@ Once the copy is ready, double-click [Play-Refit.cmd](../Play-Refit.cmd). It sta
 | `Tab` then Space · hold `M` | Local map, full screen and quick view |
 | `WASD`, wheel, `Home` | Pan, zoom at the cursor from 100 to 200%, center on the character |
 | `Shift`, `Alt` | Object outlines and item labels |
+| Right-click ground or `Y` | Cycle the cursor mode |
 | `1–0` · `Ctrl+1–8` | Quick slots and eight field skills |
 | `Q`, `H`, `J` | Fold the quick slots, hide panels, expand the log |
 | `F` or right-click in the quest log | Toggle a favorite |

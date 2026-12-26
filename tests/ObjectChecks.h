@@ -111,6 +111,54 @@ void contextChecks(){
     auto ref=ObjectRef(pack);pack->flags|=fo::ObjectFlag::Hidden;
     check(!ref.find(),"Menu item stale before release");pack->flags=0;
     menu.clear(deck.pane);
+    // Match one visible pixel instead of clicking the whole bounding box.
+    auto single=actorRect(cache);
+    int sx=-1,sy=-1;
+    for(int y=single.y;sy==-1 && y<single.bottom();++y)
+        for(int x=single.x;x<single.right();++x)
+            if(spriteHit(cache,x,y) && glow.hits(x,y).size()==1){sx=x;sy=y;break;}
+    check(sx>=0 && sy>=0,"Find an exposed container pixel");
+    auto previousProfile=keys.profile;
+    auto previousMode=world::gmouse_3d_current_mode;
+    keys.profile=0;
+    world::gmouse_3d_current_mode=0;
+    preview::mx=sx;preview::my=sy;deck.update(true);
+    check(deck.pane.hover==Dock::None && !alt(),"Movement cursor over a single object");
+    mouse(1,true);mouse(1,false);deck.update(true);
+    check(menu.target()==cache && menu.list.size()==1 && deck.pane.exists(Dock::Menu),
+        "Modern exploration opens actions for one container on the first right-click");
+    menu.clear(deck.pane);
+    deck.pane.point(sx,sy);
+    check(!menu.press(deck.pane,false),"Left click still walks");
+    keys.profile=1;
+    check(!menu.press(deck.pane,true) && !menu.open(),"Classic movement keeps native cursor cycling");
+    heldKeys[DIK_LMENU]=true;
+    check(menu.press(deck.pane,true) && menu.target()==cache,"Alt opens the classic movement cursor context");
+    heldKeys[DIK_LMENU]=false;
+    menu.clear(deck.pane);
+    world::gmouse_3d_current_mode=1;
+    check(menu.press(deck.pane,true) && menu.target()==cache,"Classic action cursor still opens the menu");
+    menu.clear(deck.pane);
+    keys.profile=2;
+    world::gmouse_3d_current_mode=0;
+    check(menu.press(deck.pane,true) && menu.target()==cache,"Custom bindings retain direct interaction");
+    menu.clear(deck.pane);
+    keys.profile=0;
+    preview::flags=sfall::COMBAT|sfall::PCOMBAT;
+    check(!menu.press(deck.pane,true) && !menu.open(),"Single combat target still cycles cursors");
+    preview::flags=0;
+    for(int m:{2,3}){
+        world::gmouse_3d_current_mode=m;
+        check(!menu.press(deck.pane,true) && !menu.open(),"Keep native attacks and targeting");
+    }
+    world::gmouse_3d_current_mode=0;
+    auto was=cache->flags;cache->flags|=fo::ObjectFlag::Hidden;
+    check(!menu.press(deck.pane,true) && !menu.open(),"Hidden container behaves like empty ground");
+    cache->flags=was;
+    deck.pane.point(screenW()/3,screenH()/3);
+    check(glow.hits(deck.pane.x,deck.pane.y).empty() && !menu.press(deck.pane,true),
+          "Right click on vacant ground still cycles the cursor");
+    keys.profile=previousProfile;world::gmouse_3d_current_mode=previousMode;
     int max=preview::stats[hero][12];preview::stats[hero][12]=0;
     check(!interact(pistol,Interaction::Pick),"Reject overweight pickup");preview::stats[hero][12]=max;
     auto* door=object((2<<24)|222,(2<<24)|4,"Дверь");door->scriptId=-1;

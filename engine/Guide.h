@@ -37,7 +37,8 @@ struct GuideView final:View {
             break;
         case Objects:
             list({Outline,Labels});
-            note(tr("Действия с объектом","Object actions"),tr("ПКМ","Right-click"));
+            note(tr("Действия с объектом","Object actions"),
+                directObjectMenu()?tr("ПКМ","Right-click"):tr("Alt + ПКМ","Alt + right-click"));
             note(tr("Поиск в текущем списке","Search current list"),"Ctrl+F");
             note(tr("Сменить раскладку","Change keyboard layout"),tr("Tab при поиске","Tab in search"));
             note(tr("Сменить категорию","Switch category"),"1 - 7");

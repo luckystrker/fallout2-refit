@@ -41,6 +41,10 @@ void stampObject(Canvas& c,Rect area,Obj* obj,Kind type){
         else if(sample(i-1,j) || sample(i,j-1))c.pixel(x+i,y+j,black);
     }
 }
+// In the modern and custom profiles a single object should take no more
+// clicks than overlapping objects. Leave the original movement-to-action
+// cursor change in combat and for the classic layout.
+bool directObjectMenu(){return keys.profile!=1 && !inFight();}
 struct ObjectMenu {
     GroundLabels labels;
     std::vector<ObjectRef> list;
@@ -77,7 +81,8 @@ struct ObjectMenu {
             world::gmouse_3d_current_mode>=2 || !worldInputAllowed())return false;
         auto rows=labels.hits(p.x,p.y);
         // A right click on empty ground still changes the original mouse mode.
-        if(rows.empty() || (rows.size()==1 && world::gmouse_3d_current_mode==0 && !alt()))return false;
+        if(rows.empty())return false;
+        if(rows.size()==1 && world::gmouse_3d_current_mode==0 && !directObjectMenu() && !alt())return false;
         start(p,std::move(rows),p.x,p.y);
         return true;
     }
