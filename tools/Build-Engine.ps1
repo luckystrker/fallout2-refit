@@ -101,6 +101,36 @@ Edit-RefitSource Modules/MainLoopHook.cpp @(
 )
 # Only the outer map loop should handle a town entry. The town selector and
 # encounter dialogs call get_input recursively and must receive normal input.
+# Preserve the native appearance module's button logic in creation mode.
+Edit-RefitSource Modules/HeroAppearance.cpp @(
+    @('#include "HeroAppearance.h"', '#include "HeroAppearance.h"'+$nl+'#include "../Bridge.h"'),
+    @('int button = fo::func::get_input();', 'int button = refit::editorInput();')
+)
+$info = @"
+const void* RefitPerkInfo(int id) {
+    return (id>=0 && id<fo::PERK_count && (perksEnable || perksReInit)) ? &perks[id] : nullptr;
+}
+void RefitAwards(void* object,AwardVisitor visit) {
+    for (const auto& p:fakeTraits) if (IsOwnedFake(p.ownerId))
+        visit(object,true,p.Level,p.Image,p.Name,p.Desc);
+    for (const auto& p:fakePerks) if (p.Level && IsOwnedFake(p.ownerId))
+        visit(object,false,p.Level,p.Image,p.Name,p.Desc);
+}
+"@
+Edit-RefitSource Modules/Perks.cpp @(
+    @('#include "Perks.h"', '#include "Perks.h"'+$nl+'#include "../Bridge.h"'),
+    @('static DWORD __stdcall HaveFakePerks() {',$info+$nl+'static DWORD __stdcall HaveFakePerks() {')
+)
+$xp = @"
+int RefitXP(int level,int vanilla) {
+    if (!xpTable[1]) return vanilla;
+    return level>0 && level<PC_LEVEL_MAX ? int(xpTable[level]) : -1;
+}
+"@
+Edit-RefitSource Modules/Stats.cpp @(
+    @('#include "Stats.h"', '#include "Stats.h"'+$nl+'#include "../Bridge.h"'),
+    @('static DWORD xpTable[PC_LEVEL_MAX];','static DWORD xpTable[PC_LEVEL_MAX];'+$nl+$xp)
+)
 Edit-RefitSource Modules/Worldmap.cpp @(
     @('#include "Worldmap.h"', '#include "Worldmap.h"' + $nl + '#include "../Bridge.h"'),
     @('jmp  fo::funcoffs::get_input_;', 'call fo::funcoffs::get_input_;' + $nl +

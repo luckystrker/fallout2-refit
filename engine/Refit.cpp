@@ -86,4 +86,7 @@
 #include "AimView.h"
 #include "Conversation.h"
 #include "DialogBridge.h"
+#include "PlayerFile.h"
+#include "RecordView.h"
+#include "RecordBridge.h"
 #include "Runtime.h"

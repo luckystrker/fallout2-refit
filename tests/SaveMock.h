@@ -7,7 +7,7 @@ Str saveSandbox;
 namespace func {
 const char* skill_name(long index){return messages[{20,100+index}].c_str();}
 const char* skill_description(long index){return messages[{20,200+index}].c_str();}
-long skill_level(Obj*,long n){return n*7+10;}
+long skill_level(Obj*,long n){return skillValue[n]?skillValue[n]:n*7+10;}
 long game_ui_is_disabled(){return 0;}
 long anim_busy(Obj*){return movingHero?-1:0;}
 long map_bk_processes_are_disabled(){return 0;}

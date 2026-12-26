@@ -6,6 +6,7 @@ void install();
 bool fieldMotion(long dx,long dy,bool middle);
 unsigned char* fieldPixels(long id,unsigned char* surface,long& pitch,long x,long y,long w,long h);
 void worldInput();
+long __stdcall editorInput();
 long __stdcall fieldInput(long native);
 long __stdcall skillResult(long original);
 long __stdcall vaultSave(long mode);
@@ -24,6 +25,10 @@ bool key(unsigned scanCode, bool down);
 namespace sfall {
 long RefitSaveNow();
 void RefitSpeed(int percent);
+int RefitXP(int level,int vanilla);
+const void* RefitPerkInfo(int id);
+using AwardVisitor=void(*)(void*,bool,int,int,const char*,const char*);
+void RefitAwards(void* object,AwardVisitor visit);
 void RefitPrice(long& pc, long& npc);
 bool RefitQuestFailed(long globalVarNum,long value);
 }

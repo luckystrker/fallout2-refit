@@ -21,7 +21,7 @@ void wmPartyInitWalking(long x,long y){
 }
 long wmInterfaceCenterOnParty(){var::wmWorldOffsetX=205;var::wmWorldOffsetY=0;return 0;}
 long wmCarGasAmount(){return 32000;}
-long perk_level(Obj*,long n) {return n==43?pathfinder:n==0 && awareness;}
+long perk_level(Obj*,long n) {return ranks[n]?ranks[n]:n==43?pathfinder:n==0 && awareness;}
 void mouse_set_position(long x,long y){mx=x;my=y;}
 }
 }
