@@ -50,16 +50,24 @@ HotItem shortcut(Obj* who,int slot){
     return h;
 }
 void drawSlot(Canvas& c,Rect r,const HotItem& h,int n,bool hot,bool pressed,bool markKey=true){
-    c.panel(119,{0,0,86,32},r,7,7,false);
-    c.fill(r.inner(4),228);
-    int margin=markKey?10:2;
-    if(h.fid>0)c.fit(h.fid,{r.x+4,r.y+margin,r.w-8,r.h-margin-4},120);
-    if(h.pid && !h.count)c.dim(r.inner(3));
-    if(pressed || hot)c.rim(r.inner(2),pressed?amber:soft,olive);
+    c.panel(119,{0,0,86,32},r,6,6);
+    // A recessed, aged metal keywell keeps dark items visible, with a
+    // separate number strip so the glyph and the icon never overlap.
+    c.panel(74,{0,0,94,67},r.inner(3),5,5);
+    c.rim(r.inner(3),ink,76);
+    if(!h.fid && h.skill<0)c.dim(r.inner(4));
     TextSize normal(100);
+    int keyW=markKey?widthOf(keys.badge(Slot1+n,r.w-11)):0;
+    int margin=markKey?(keyW<13?4:12):2;
+    Rect area{r.x+4,r.y+margin,r.w-8,r.h-margin-4};
+    if(markKey && keyW<13){area.x+=4;area.w-=4;}
+    if(h.skill>=0)stampSkill(c,area,h.skill);
+    else if(h.fid>0)c.fit(h.fid,area,128);
+    if(h.pid && !h.count)c.dim(r.inner(3));
+    if(pressed || hot)c.rim(r.inner(2),pressed?amber:cream,223);
     if(markKey){
         auto key=keys.badge(Slot1+n,r.w-11);
-        c.text({r.x+5,r.y+2,r.w-11,14},key,hot?green:brass,0,true);
+        c.text({r.x+5,r.y+2,r.w-11,14},key,hot?green:h.pid || h.skill>=0?sand:209,0,true);
     }
     if(h.pid && (h.count!=1 || h.kind==drug || h.kind==ammo))
         c.text({r.x+3,r.bottom()-18,r.w-8,14},num(h.count),h.count?cream:red,2,true);

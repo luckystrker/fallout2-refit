@@ -61,7 +61,15 @@ struct Sample {
                 check(p.hit(s.localX(x),s.localY(y)).action==h.action,"Field action after scale "+preview::viewport);
             }
         };
-        examine(Dock::Bar);examine(Dock::Crew);
+        examine(Dock::Bar);examine(Dock::Crew);examine(Dock::Belt);
+        int initialCount=world::num_windows;
+        deck.command(ToggleBelt);deck.update(true);examine(Dock::Belt);
+        deck.command(ToggleBelt);deck.update(true);examine(Dock::Belt);
+        check(int(world::num_windows)==initialCount,"Recycling the rail does not accumulate windows");
+        auto rail=deck.pane.box(Dock::Belt);
+        check(rail.bottom()<deck.barY() && rail.right()<width,"Belt leaves the edge and instruments free");
+        deck.board.tools=true;deck.pane.changed=true;deck.update(true);examine(Dock::Tools);
+        deck.foldButtons();deck.pane.changed=true;deck.update(true);
         if(capture)exportPanel(preview::viewport.c_str(),deck.pane[Dock::Bar]);
         preview::viewport=id+"-member";
         deck.crew.member=friend1->id;deck.pane.changed=true;deck.update(true);

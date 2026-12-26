@@ -25,10 +25,12 @@ void dashboards(){
     field.reset();
     assign(hero,0,9);assign(hero,1,40);assign(hero,2,-5);assign(hero,3,-2);assign(hero,4,29);
     assign(hero,5,36);assign(hero,6,-7);assign(hero,7,0);assign(hero,8,0);assign(hero,9,-1);
+    check(roundLabel("10-мм бронебойные",31)=="ББ" && roundLabel("10-мм экспансивные",31)=="ЭКС",
+        "Keep the ammunition type when only the suffix fits");
     Dashboard layout;Panel panel;
     int widths[]={800,960,1120,1280};
     for(int w:widths){
-        panel.surface.raster.reset(w,156);
+        panel.surface.raster.reset(w,dashboardHeight);
         layout.draw(panel);
         auto name="hud-"+num(w);exportPanel(name.c_str(),panel);
     }
@@ -92,6 +94,23 @@ void barActions(){
     mouse(0,true);check(!captureMouse(),"No field input grabbed outside a surface");mouse(0,false);
     check(tapAt(Dock::Bar,{Verb::Trigger,Bag})=='i',"Inventory button");
     check(tapAt(Dock::Bar,{Verb::Trigger,Skills})=='s',"Skills button");
+    check(deck.pane.box(Dock::Bar).h==99 && deck.pane.box(Dock::Bar).w<screenW(),"Shorter centered instrument cluster");
+    check(deck.pane.exists(Dock::Belt) && deck.belt.expanded,"Separate belt");
+    exportPanel("belt",deck.pane[Dock::Belt]);
+    tapAt(Dock::Belt,{Verb::BeltLatch});
+    check(!deck.belt.expanded && deck.pane.box(Dock::Belt).w==26,"Fold to latch");
+    check(key(DIK_3,true) && key(DIK_3,false) && fieldInput(-1)=='5',"Folded slots retain shortcuts");
+    check(key(DIK_Q,true) && key(DIK_Q,false) && fieldInput(-1)==-1,"Expand by key");
+    deck.update(true);check(deck.belt.expanded,"Keyboard restores belt");
+    tapAt(Dock::Bar,{Verb::ShowTools});
+    check(deck.pane.exists(Dock::Tools) && !deck.pane.exists(Dock::Belt),"Menu clears the right side");
+    exportPanel("hud-menu",deck.pane[Dock::Tools]);
+    check(tapAt(Dock::Tools,{Verb::Trigger,Character})=='c' && !deck.board.tools,"Menu to status");
+    tapAt(Dock::Bar,{Verb::ShowModes});
+    check(deck.pane.exists(Dock::Modes) && !deck.pane.exists(Dock::Belt),"Expanded mode switch");
+    exportPanel("hud-modes",deck.pane[Dock::Modes]);
+    tapAt(Dock::Modes,{Verb::Attack,2,1});
+    check(world::itemButtonItems[1].mode==2 && !deck.board.modesOpen,"Pick aimed mode");
     tapAt(Dock::Bar,{Verb::LogSize});
     check(deck.pane.exists(Dock::Log),"Expanded log");
     aimAt(Dock::Log,{Verb::History});check(wheel(120) && logbook.offset==1,"Wheel scroll");
@@ -106,15 +125,15 @@ void barActions(){
         oldAmount>0 && handItem(hero,1)->item.charges==other,"Explicit swap replaces magazine and spends one reload");
     tapAt(Dock::Bar,{Verb::Hand,0});check(activeHand()==0,"Switch to left hand");
     tapAt(Dock::Bar,{Verb::Hand,1});check(activeHand()==1,"Switch to right hand");
-    aimAt(Dock::Bar,{Verb::HotSlot,1});mouse(0,true);
-    aimAt(Dock::Bar,{Verb::HotSlot,8});mouse(0,false);fieldInput(-1);deck.update(true);
+    aimAt(Dock::Belt,{Verb::HotSlot,1});mouse(0,true);
+    aimAt(Dock::Belt,{Verb::HotSlot,8});mouse(0,false);fieldInput(-1);deck.update(true);
     check(assignment(hero,8)==40 && !assignment(hero,1),"Move slot without using it");
-    tapAt(Dock::Bar,{Verb::HotSlot,8},true);
+    tapAt(Dock::Belt,{Verb::HotSlot,8},true);
     check(field.targetSlot==8 && key(DIK_ESCAPE,true) && key(DIK_ESCAPE,false) && field.targetSlot==-1,"Begin and cancel target selection");
     check(key(DIK_F8,true) && key(DIK_F8,false) && deck.off && !deck.live,"Native field fallback");
     check(!key(DIK_I,true) && !key(DIK_I,false),"Release native keys to the game");
     key(DIK_F8,true);key(DIK_F8,false);deck.update(true);
-    check(deck.live && !deck.off && world::num_windows==6 && deck.pane.exists(Dock::Crew) &&
+    check(deck.live && !deck.off && world::num_windows==7 && deck.pane.exists(Dock::Crew) &&
         deck.pane.exists(Dock::Turns) && deck.pane.exists(Dock::Bar),"Resume once");
     preview::flags=0;
     leaveField();

@@ -10,7 +10,7 @@ enum Command {
     Outline, Labels, Expand, Orders, HideHud,
     Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Slot9, Slot10,
     Skill1, Skill2, Skill3, Skill4, Skill5, Skill6, Skill7, Skill8,
-    Gather, Spread, Holster, HealTeam,
+    ToggleBelt, Gather, Spread, Holster, HealTeam,
     CommandCount
 };
 struct CommandInfo {const char* ini;const char* label;int modern;int classic;int original;};
@@ -62,6 +62,7 @@ constexpr CommandInfo commands[]={
     {"Skill6","Доктор",Ctrl+DIK_6,DIK_6,DIK_6},
     {"Skill7","Наука",Ctrl+DIK_7,DIK_7,DIK_7},
     {"Skill8","Ремонт",Ctrl+DIK_8,DIK_8,DIK_8},
+    {"ToggleBelt","Быстрые слоты",DIK_Q,0,0},
     {"Regroup","Собраться",Ctrl+DIK_R,DIK_R,0},
     {"Spread","Рассредоточиться",Ctrl+DIK_X,DIK_X,0},
     {"Holster","Убрать оружие",Ctrl+DIK_H,DIK_H,0},

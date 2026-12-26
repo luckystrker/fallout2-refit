@@ -54,17 +54,28 @@ struct DisplayLog {
     }
     void draw(Panel& p,Rect r,Act expand={Verb::LogSize}){
         auto& c=p.surface.raster;
-        c.glass(r);
-        c.part(16,{0,39,19,45},{r.x,r.cy()-22,19,45},true);
-        c.part(16,{192,39,19,45},{r.right()-19,r.cy()-22,19,45},true);
+        bool compactLog=r.h<=100;
         Rect box{r.x+21,r.y+13,r.w-42,r.h-26};
-        c.text({box.x,box.y,box.w-65,20},logbook.offset?"ИСТОРИЯ  /  "+num(logbook.offset):"СОБЫТИЯ",brass);
         p.add(r,{Verb::History},"Колесо мыши   /   Прокрутить журнал");
-        p.keycap({box.right()-62,box.y,30,20},{Verb::Bottom},"v","Вернуться к событиям",false,logbook.offset>0);
-        p.keycap({box.right()-30,box.y,30,20},expand,logbook.expanded?"-":"+",
-            (logbook.expanded?"Свернуть журнал    ":"Раскрыть журнал    ")+keys.name(Expand));
-        box.y+=25;box.h-=25;
-        c.line(box.x,box.y-4,box.right()-1,box.y-4,olive,true);
+        if(compactLog){
+            // Preserve the rounded monitor, its retaining screws and lip.
+            c.panel(16,{0,0,212,99},r,28,27,false);
+            box={r.x+23,r.y+24,r.w-46,r.h-36};
+            c.dim({box.x,box.y,box.w,box.h});
+            Rect tab{r.right()-61,r.y+2,33,19};
+            p.keycap(tab,expand,logbook.expanded?"-":"+",(logbook.expanded?"Свернуть":"Раскрыть")+keys.hint(Expand));
+            if(logbook.offset)p.keycap({tab.x-34,tab.y,33,19},{Verb::Bottom},"v","К последним событиям");
+        }else{
+            c.glass(r);
+            c.part(16,{0,39,19,45},{r.x,r.cy()-22,19,45},true);
+            c.part(16,{192,39,19,45},{r.right()-19,r.cy()-22,19,45},true);
+            c.text({box.x,box.y,box.w-65,20},logbook.offset?"ИСТОРИЯ  /  "+num(logbook.offset):"СОБЫТИЯ",brass);
+            p.keycap({box.right()-62,box.y,30,20},{Verb::Bottom},"v","Вернуться к событиям",false,logbook.offset>0);
+            p.keycap({box.right()-30,box.y,30,20},expand,logbook.expanded?"-":"+",
+                (logbook.expanded?"Свернуть журнал":"Раскрыть журнал")+keys.hint(Expand));
+            box.y+=25;box.h-=25;
+            c.line(box.x,box.y-4,box.right()-1,box.y-4,olive,true);
+        }
         int step=std::max(13,fontHeight()+1),count=int(logbook.entries.size());
         int index=logbook.offset=limit(logbook.offset,0,std::max(0,count-1));
         int n=0,free=box.h/step;
@@ -80,7 +91,7 @@ struct DisplayLog {
             c.decal(entry.tone==red?85:entry.tone==amber || entry.tone==sand?84:83,box.x,y+step/2-2);
             for(int j=0;j<rowsToPrint;++j){
                 Str line=rows[j];
-                if(j==rowsToPrint-1 && clipped && !logbook.expanded)line+="...";
+                if(j==rowsToPrint-1 && clipped)line=ellipsis(line+"...",box.w-10);
                 c.text({box.x+10,y+step*j,box.w-10,step},line,entry.tone);
             }
             ++n;
@@ -120,50 +131,65 @@ void vitals(Panel& p,Rect r,int cost,int moveOnly=0){
     int bonus=inFight()?limit(int(world::combat_free_move),0,99):0;
     auto injury=injuries(who),habit=addictions(who);
     int x=r.x,y=r.y,w=r.w;
-    c.metal(r);
+    // Health and action points occupy the same positions in every turn.
+    // Keep the four status lamps. Their labels appear on hover or on illness.
     int row=hp*4<=maxHp?2:hp*2<=maxHp?1:0;
-    c.text({x+9,y+5,29,21},"ОЗ",cream,0,true);
-    c.slit({x+w-89,y+4,83,23});
-    counter(c,x+w-82,y+7,hp,3,row);
-    c.text({x+w-52,y+4,10,21},"/",brass,1);
-    counter(c,x+w-39,y+7,maxHp,3);
-    segments(c,{x+6,y+29,w-12,15},hp,maxHp);
-    p.add({x,y,w,44},{Verb::Indicator,0},"Здоровье    "+statsPair(hp,maxHp));
+    c.text({x+7,y+3,28,22},"ОЗ",cream,0,true);
+    c.slit({x+w-92,y+3,84,22});
+    counter(c,x+w-85,y+6,hp,3,row);
+    c.text({x+w-56,y+3,13,21},"/",sand,1);
+    counter(c,x+w-41,y+6,maxHp,3);
+    segments(c,{x+5,y+26,w-11,13},hp,maxHp);
     int poison=who->critter.poison,rads=who->critter.rads;
     const bool lit[]={poison>0,rads>=100,!habit.empty(),!injury.empty()};
     const Str info[]={"Отравление    "+num(poison),"Облучение    "+num(rads),
         habit.empty()?"Зависимостей нет":"Зависимость    "+habit,injury.empty()?"Травм нет":injury};
     const char* tags[]={"ЯД","РД","ЗВ","ТР"};
+    Str health=nameOf(who)+"   /   Здоровье   "+statsPair(hp,maxHp)+
+        "    Класс брони   "+num(stat(who,9))+"    Инициатива   "+num(stat(who,13));
+    p.add({x,y,w,39},{Verb::Trigger,Character},health+"    Открыть карточку"+keys.hint(Character));
     for(int i=0;i<4;++i){
         int step=(w-10)/4,sx=x+5+i*step;
-        Rect lamp{sx,y+47,step,25};
-        c.text({sx,y+46,step,13},tags[i],lit[i]?amber:sand,1,true);
-        c.rim({lamp.cx()-4,y+60,9,9},ink,ash);
-        c.fill({lamp.cx()-3,y+61,7,7},black);
-        if(lit[i])c.decal(i<2?84:85,lamp.cx()-2,y+62);
+        Rect lamp{sx,y+39,step,16};
+        int mx=lit[i]?sx+5:lamp.cx(),my=lamp.cy();
+        c.rim({mx-4,my-4,9,9},ink,ash);
+        c.fill({mx-3,my-3,7,7},black);
+        c.pixel(mx-1,my-1,ash);
+        if(lit[i]){
+            c.decal(i<2?84:85,mx-2,my-2);
+            c.text({sx+10,y+39,step-9,16},tags[i],i<2?amber:red,1,true);
+        }
         p.add(lamp,{Verb::Indicator,i+1},info[i]);
     }
-    c.text({x+8,y+73,w/2-4,17},"КБ  "+num(stat(who,9)),cream,0,true);
-    c.text({x+w/2,y+73,w/2-7,17},"ИНИЦ.  "+num(stat(who,13)),sand,2,true);
-    p.add({x+4,y+72,w-8,20},{Verb::Indicator,5},"Класс брони   /   Порядок хода");
-    c.slit({x+5,y+94,w-10,23});
-    c.text({x+11,y+96,26,18},"ОД",points?green:amber);
-    c.text({x+34,y+96,w-45,18},statsPair(points,maxAP)+(bonus?" +"+num(bonus):""),
+    if(!inFight()){
+        Rect rest{x+4,y+57,w-9,r.h-60};
+        c.slit(rest);
+        c.text(rest.inner(2),nameOf(who),p.over==Act{Verb::Trigger,Character}?cream:soft,1);
+        p.add(rest,{Verb::Trigger,Character},health+keys.hint(Character));
+        return;
+    }
+    Rect charge{x+3,y+55,w-6,r.h-55};
+    c.slit(charge);
+    c.text({x+10,y+56,24,17},"ОД",green);
+    c.text({x+34,y+56,w-45,17},statsPair(points,maxAP)+(bonus?" +"+num(bonus):""),
         cost>points?red:cost>0?amber:green,2);
     int lights=std::min(32,std::max(points,maxAP)+bonus);
-    int perRow=lights>13?(lights+1)/2:lights;
+    int step=std::min(10,(w-13)/lights);
+    int left=r.cx()-step*lights/2,py=y+76;
     for(int i=0;i<lights;++i){
-        int step=std::min(10,(w-14)/perRow);
-        int px=r.cx()-step*perRow/2+step*(i%perRow),py=y+(lights>13?121:126)+10*(i/perRow);
+        int px=left+step*i;
         bool extra=i>=std::max(points,maxAP);
-        c.fill({px-1,py-1,7,7},black);
-        c.rim({px-2,py-2,9,9},ink,ash);
+        if(step<7){
+            c.fill({px,py,step-1,5},extra?(i>=lights-moveOnly?amber:69):i>=points?ash:i>=points-cost?amber:green);
+            continue;
+        }
+        c.rim({px-1,py-1,7,7},black,ash);c.fill({px,py,5,5},ink);
         if(extra){
-            c.fill({px,py,5,5},i>=lights-moveOnly?amber:soft);
+            c.fill({px,py,5,5},i>=lights-moveOnly?amber:69);
             c.rim({px-1,py-1,7,7},brass,cream);c.pixel(px+1,py+1,cream);
         }else if(i<points)c.decal(i>=points-cost?84:83,px,py);
     }
-    p.add({x,y+93,w,r.h-93},{Verb::Indicator,6},"Очки действия   "+statsPair(points,maxAP)+
+    p.add(charge,{Verb::Indicator,6},"Очки действия   "+statsPair(points,maxAP)+
         (bonus?"    Только движение   "+num(bonus):"")+(cost>0?"    Расход   "+num(cost):""));
 }
 } // namespace refit

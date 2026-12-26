@@ -9,7 +9,7 @@ void fieldBackdrop(int shiftX=0,int shiftY=0){
         auto& f=sprites.get(m.fid,m.dir,m.frame);
         bg.patch(f,{0,0,f.width,f.height},{m.x+shiftX,m.y+shiftY,m.w,m.h},true);
     };
-    for(auto& q:townForChecks.floors)draw(q);
+    for(auto& q:fieldGround)draw(q);
     for(auto& q:townForChecks.objects)draw(q);
     bg.scaleTo(src->surface,src->width,src->height);
 }
@@ -42,6 +42,12 @@ void tacticsChecks(){
     settings.defaults();settings.apply();
     enterField();
     fieldBackdrop(-108,-52);
+    hero->tile=20100;friend1->tile=20504;
+    logbook={};logbook.add("Сулик подходит ближе.");logbook.add("Вы видите вывеску заведения.");
+    placeActor(hero);placeActor(friend1);
+    deck.pane.changed=true;deck.update(true);dumpField("field-explore");
+    tapAt(Dock::Belt,{Verb::BeltLatch});dumpField("field-folded");
+    tapAt(Dock::Belt,{Verb::BeltLatch});
     auto* enemy=personAt(610,5,"Бандит",34);
     auto* hidden=personAt(611,14,"Не виден",18);
     hero->tile=20100;friend1->tile=20504;

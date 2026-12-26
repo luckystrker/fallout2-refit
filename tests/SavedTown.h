@@ -5,6 +5,7 @@ namespace scene {
 // already-seen static wall/scenery records. No scripts, actors or live save IO.
 // This is deliberately not a game loader. Never write the result back.
 MapScene townForChecks;
+std::vector<MapPatch> fieldGround;
 void savedTown() {
     std::ifstream f("Klamath.map",std::ios::binary);
     std::vector<Byte> data((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());
@@ -42,6 +43,16 @@ void savedTown() {
         localView.scene.fit(canvas().w-92,canvas().h-190);
         show("klamath");
         townForChecks=localView.scene;
+        // Only the field backdrop shows the normal ground layer. The
+        // Pip-Boy image above stays limited to previously explored tiles.
+        fieldGround.clear();
+        for(int i=0;i<10000;++i){
+            int id=int(squares[i]&0xfff);
+            if(id<2)continue;
+            Point p=floorPos(i);
+            if(p.x<-80 || p.y<-36 || p.x>=1690 || p.y>=1180)continue;
+            fieldGround.push_back({p.x,p.y,80,36,(4<<24)|id});
+        }
         std::cout<<"Klamath fixture  "<<count<<" static objects, "<<localView.scene.floors.size()<<" floor tiles\n";
         check(localView.scene.objects.size()>4,"Static saved town geometry");
         survey=oldSurvey;

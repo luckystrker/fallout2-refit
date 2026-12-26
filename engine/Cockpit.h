@@ -4,6 +4,11 @@ namespace refit {
 struct Cockpit {
     FieldWindows pane;
     Dashboard board;
+    QuickBelt belt;
+    void foldButtons(){
+        board.modesOpen=board.tools=false;board.modeSide=-1;
+        pane.hide(Dock::Tools);pane.hide(Dock::Modes);
+    }
     CrewPanel crew;
     std::deque<Gesture> pending;
     int original=-1,owner=-1;
@@ -25,12 +30,13 @@ struct Cockpit {
     }
     void leave(){
         trail.reset();objectsMenu.reset(pane);tactics.reset();camera.cancel();
-        crew.close(pane);pane.clear();restore();live=false;owner=-1;swallow=false;
+        foldButtons();crew.close(pane);pane.clear();restore();live=false;owner=-1;swallow=false;
         pending.clear();field.ammoMenu=field.targetSlot=-1;
     }
     void reset(){leave();off=hidden=false;board=Dashboard{};crew=CrewPanel{};inventoryMember=-1;feed={};}
     bool closePopup(){
         if(objectsMenu.back(pane))return true;
+        if(board.modesOpen || board.tools){foldButtons();pane.changed=true;return true;}
         if(field.ammoMenu!=-1){field.ammoMenu=-1;pane.hide(Dock::Ammo);}
         else if(field.targetSlot!=-1)field.targetSlot=-1;
         else if(crew.close(pane)){}
@@ -70,6 +76,11 @@ struct Cockpit {
         if(down){
             trail.abort();
             if(pane.capture!=Dock::None){own=true;return;}
+            if((board.modesOpen && pane.hover!=Dock::Modes && hit.action.v!=Verb::ShowModes) ||
+               (board.tools && pane.hover!=Dock::Tools && hit.action.v!=Verb::ShowTools)){
+                foldButtons();pane.changed=true;
+                if(pane.hover==Dock::None){own=true;return;}
+            }
             if(field.ammoMenu<0 && objectsMenu.press(pane,button!=0)){
                 if(objectsMenu.open())crew.close(pane);
                 own=true;return;
@@ -117,6 +128,18 @@ struct Cockpit {
             if(a.v==Verb::HotSlot && g.b.v==Verb::HotSlot)swapAssignment(player(),a.n,g.b.n);
             return -1;
         }
+        if(a.v==Verb::BeltLatch){command(ToggleBelt);return -1;}
+        if(a.v==Verb::ShowTools){
+            bool open=!board.tools;foldButtons();board.tools=open;clickSound();
+            return -1;
+        }
+        if(a.v==Verb::ShowModes){
+            bool open=!board.modesOpen;foldButtons();
+            if(g.right)return command(ChangeMode);
+            board.modesOpen=open;board.modeSide=activeHand();clickSound();
+            return -1;
+        }
+        if(a.v==Verb::Trigger || a.v==Verb::Attack)foldButtons();
         if(a.v==Verb::LogSize){logbook.expanded=!logbook.expanded;logbook.changed=true;return -1;}
         if(a.v==Verb::Bottom){logbook.offset=0;logbook.changed=true;return -1;}
         if(a.v==Verb::Cancel){closePopup();return -1;}
@@ -156,6 +179,10 @@ struct Cockpit {
         return -1;
     }
     int command(Command id){
+        if(id==ToggleBelt){
+            foldButtons();field.ammoMenu=-1;pane.hide(Dock::Ammo);
+            belt.toggle();pane.changed=true;clickSound();return -1;
+        }
         if(id==Orders){crew.toggle(pane);return -1;}
         if(id>=Gather && id<=HealTeam){partyCommand(id);crew.pauseUntil=nowMs()+9000;return -1;}
         if(id==HideHud){
@@ -190,10 +217,10 @@ struct Cockpit {
         return event>0?event:native;
     }
     bool paintBar(){
-        int z=fieldZoom(),w=limit(screenW()*1000/z,800,1280),h=156;
+        int z=fieldZoom(),w=limit(screenW()*1000/z,800,1112),h=dashboardHeight;
         int sw=std::min(screenW(),w*z/1000),sh=h*z/1000;
         Rect r{(screenW()-sw)/2,screenH()-sh,sw,sh};
-        if(!pane.paint(Dock::Bar,r,w,h,[&](Panel& p){board.draw(p);}))return false;
+        if(!pane.paint(Dock::Bar,r,w,h,[&](Panel& p){board.draw(p,pane.over);}))return false;
         hideOriginal();
         if(logbook.expanded){
             int lw=limit(w/2,395,560),lh=limit(r.y*1000/z-22,140,350);
@@ -209,6 +236,16 @@ struct Cockpit {
             auto where=Rect{r.right()-aw*z/1000,r.y-ah*z/1000,aw*z/1000,ah*z/1000};
             pane.paint(Dock::Ammo,where,aw,ah,[&](Panel& p){board.ammunition(p,field.ammoMenu);});
         }else pane.hide(Dock::Ammo);
+        auto& arm=board.hands[activeHand()];
+        if(board.modesOpen && (arm.side!=board.modeSide || arm.blocked || arm.modes.size()<2))foldButtons();
+        if(board.tools || board.modesOpen){
+            int tw=322,th=board.tools?254:65+34*int(arm.modes.size());
+            Rect where{r.right()-tw*z/1000,r.y-th*z/1000,tw*z/1000,th*z/1000};
+            pane.paint(board.tools?Dock::Tools:Dock::Modes,where,tw,th,[&](Panel& p){
+                if(board.tools)board.commandsPanel(p);else board.modes(p);
+            });
+        }
+        belt.show(pane,r.y,board.tools || board.modesOpen || field.ammoMenu>=0 || objectsMenu.open());
         return true;
     }
     void update(bool inField){
@@ -220,12 +257,12 @@ struct Cockpit {
             return;
         }
         if(!live || owner!=player()->id){
-            live=true;owner=player()->id;
+            foldButtons();live=true;owner=player()->id;
             pane.changed=true;field.targetSlot=field.ammoMenu=-1;
             pane.hide(Dock::Ammo);
         }
         pane.updatePoint();
-        camera.begin(pane,hidden?screenH():screenH()-156*fieldZoom()/1000);
+        camera.begin(pane,hidden?screenH():screenH()-dashboardHeight*fieldZoom()/1000);
         tactics.update(pane,board,camera.height,hidden);
         lens.refresh();
         if(hidden){hideOriginal();return;}

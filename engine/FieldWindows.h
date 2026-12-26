@@ -3,7 +3,7 @@
 namespace refit {
 // Field widgets have independent native rectangles. The central map keeps its
 // own mouse events, including held buttons while dragging a path.
-enum class Dock { None, Bar, Log, Ammo, Crew, Orders, Member, Turns, List, Menu, Labels, Count };
+enum class Dock { None, Bar, Belt, Log, Ammo, Modes, Tools, Crew, Orders, Member, Turns, List, Menu, Labels, Count };
 constexpr int docks=int(Dock::Count);
 struct FieldWindows {
     Panel windows[docks];

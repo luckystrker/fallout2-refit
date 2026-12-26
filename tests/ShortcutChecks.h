@@ -4,6 +4,19 @@ namespace scene {
 using namespace refit;
 void hotkeys(){
     preview::loadMsg(20,"skill");
+    Canvas icons;icons.reset(536,146);
+    icons.metal({0,0,536,146});
+    for(int i=0;i<8;++i){
+        int x=8+i*65;
+        icons.slit({x,6,64,69});
+        icons.patch(skillEmblem(i),{0,0,32,32},{x,8,64,64},true);
+        HotItem skill;skill.skill=i;
+        drawSlot(icons,{x,80,64,56},skill,i,false,false);
+        auto& px=skillEmblem(i).data;
+        check(std::count_if(px.begin(),px.end(),[](Byte v){return v && v<229;})>138,"Visible skill pixels");
+        for(int j=0;j<i;++j)check(px!=skillEmblem(j).data,"Distinct skill relief");
+    }
+    preview::dump("emblems",icons.px,icons.w,icons.h);
     settings.defaults();settings.apply();
     enabled=true;preview::flags=0;ui=Panel{};
     check(worldInputAllowed(),"Field commands available");

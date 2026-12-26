@@ -15,7 +15,7 @@ void sampleTalk(DialogChoice* options){
         auto& f=sprites.get(m.fid,m.dir,m.frame);
         frame.patch(f,{0,0,f.width,f.height},{m.x-116,m.y-214,m.w,m.h},true);
     };
-    for(auto& q:townForChecks.floors)patch(q);
+    for(auto& q:fieldGround)patch(q);
     for(auto& q:townForChecks.objects)patch(q);
     frame.fit(hero->artFid,{262,51,80,125});
     frame.fit(friend1->artFid,{313,46,80,123});

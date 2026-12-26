@@ -44,7 +44,7 @@ struct SkillView final:View {
             drawSlot(c,r,h,i,ui.over==a,ui.pressed==a);
             ui.add(r,a,(h.title.empty()?"Назначить выбранный навык":h.title)+keys.hint(Slot1+i));
         }
-        if(ui.dragging && ui.pressed.v==Verb::Select)c.fit(skillArt(ui.pressed.n),{ui.mx-25,ui.my-24,50,48});
+        if(ui.dragging && ui.pressed.v==Verb::Select)stampSkill(c,{ui.mx-16,ui.my-16,32,32},ui.pressed.n);
     }
     void use(int n){
         if(n>=0 && n<8){chosen=n+1;closeScreen();}
