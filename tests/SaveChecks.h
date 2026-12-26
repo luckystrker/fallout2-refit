@@ -27,7 +27,12 @@ void records(){
           "An empty install has no phantom campaign, legacy filter or keyboard load");
     v.prepare(false,run);beginView(Screen::Saves,800,600);show("load-first");
     check(v.runs.empty() && v.items.empty() && v.tab==AllKinds,"An unsaved game is not a save group");
-    for(int i=1;i<=9;++i){auto slot=old;slot.number=i;catalogue.slots.push_back(slot);}
+    catalogue.slots.push_back(old);
+    v.prepare(false,0);beginView(Screen::Saves,800,600);show("load-single");
+    check(v.tab==Legacy && v.number()==1 && std::none_of(ui.areas.begin(),ui.areas.end(),[](const auto& h){
+        auto id=h.action.v;return id==Verb::Group || id==Verb::Source || id==Verb::Prev || id==Verb::Next;
+    }),"No empty page arrows or categories under the only old save");
+    for(int i=2;i<=9;++i){auto slot=old;slot.number=i;catalogue.slots.push_back(slot);}
     catalogue.activeRun=77;catalogue.activeLegacy=9;
     v.prepare(false,77);beginView(Screen::Saves);show("load-old");
     check(v.tab==Legacy && v.number()==9 && v.first==2 && v.runs.empty(),"F5 points to the opened legacy save, even past page one");

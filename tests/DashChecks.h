@@ -22,6 +22,8 @@ void dashboards(){
     check(noticeColor("Быстрое сохранение игры прошло успешно.")==green &&
           noticeColor("Автосохранение")!=red && noticeColor("Сулик ранен.")==red &&
           noticeColor("Game saved.")==green,"A save receipt is not a wound");
+    check(noticeColor("Замок на двери заклинило.")==sand && noticeColor("The lock is jammed.")==sand,
+        "A jammed lock is a warning in either language");
     session.notify("Быстрое сохранение",true);
     std::strcpy(rows[2],"\x95" "Быстрое сохранение игры прошло");
     std::strcpy(rows[3],"успешно.");

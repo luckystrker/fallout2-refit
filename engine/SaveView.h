@@ -133,12 +133,11 @@ void SaveView::draw(){
     Str title=noSaves?"":tab==Legacy?tr("Старые сохранения","Old saves"):tr("Текущее прохождение","Current game");
     if(tab!=Legacy && !writing && group<int(runs.size())){
         auto* mostRecent=catalogue.latest(runs[group]);
-        title=(mostRecent?mostRecent->name:tr("Прохождение","Playthrough"))+"    "+num(group+1)+" / "+num(int(runs.size()));
+        title=(mostRecent?mostRecent->name:tr("Прохождение","Playthrough"))+(runs.size()>1?"    "+num(group+1)+" / "+num(int(runs.size())):Str{});
     }
-    if(!writing && !runs.empty()){
-        bool can=runs.size()>1 || tab==Legacy;
-        tubeKey({x,59,31,24},{Verb::Source,-1},"<",false,tr("Предыдущее прохождение","Previous playthrough"),can);
-        tubeKey({x+w-31,59,31,24},{Verb::Source,1},">",false,tr("Следующее прохождение","Next playthrough"),can);
+    if(!writing && !runs.empty() && (runs.size()>1 || tab==Legacy)){
+        tubeKey({x,59,31,24},{Verb::Source,-1},"<",false,tr("Предыдущее прохождение","Previous playthrough"));
+        tubeKey({x+w-31,59,31,24},{Verb::Source,1},">",false,tr("Следующее прохождение","Next playthrough"));
     }
     c.text({x+32,59,w-64,24},title,soft,1);
     if(!writing && !runs.empty()){
@@ -149,6 +148,7 @@ void SaveView::draw(){
             pivot+=width;left-=sizes[i];
         }
     }else if(writing)c.text({x,87,w,26},tr("Ручные сохранения","Manual saves"),olive,1);
+    else if(!noSaves)c.text({x,87,w,26},tr("Защищены от автозамены","Protected from automatic overwrite"),olive,1,true);
     for(int i=0;i<rows && first+i<int(items.size());++i){
         int idx=first+i;
         Rect r{x,y+49*i,w,46};

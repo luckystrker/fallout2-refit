@@ -66,9 +66,13 @@ bool filterClick(Act a,Str& query,bool& typing) {
     return false;
 }
 void pageDirections(Rect r,int first,int count,int total,int pane=0) {
+    if(total<=count || count<=0)return;
     auto& c=canvas();
     tubeKey({r.x,r.y,35,r.h},{Verb::Prev,0,pane},"<",false,tr("Предыдущая страница","Previous page"),first>0);
-    c.text({r.x+39,r.y,r.w-78,r.h},total?num(first+1)+"-"+num(std::min(first+count,total))+" / "+num(total):"0 / 0",olive,1);
+    int last=std::min(first+count,total);
+    Str span=num(first+1);
+    if(last>first+1)span+="-"+num(last);
+    c.text({r.x+39,r.y,r.w-78,r.h},span+" / "+num(total),olive,1);
     tubeKey({r.right()-35,r.y,35,r.h},{Verb::Next,0,pane},">",false,tr("Следующая страница","Next page"),first+count<total);
 }
 void terminalFrame(Canvas& c,Rect r) {

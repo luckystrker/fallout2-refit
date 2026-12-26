@@ -61,6 +61,11 @@ struct PipView final:View {
         }
     }
     bool canWait()const{return game::critter_can_obj_dude_rest()!=0 && !inFight();}
+    bool healed()const{
+        auto* p=player();
+        return p && p->critter.health>=stat(p,7);
+    }
+    bool showHints()const override{return !waiting;}
     int restCount()const{return party().size()>1 && game::partyMemberMaxHealingNeeded()>0?14:13;}
     void drawRest() {
         auto r=display;auto& c=canvas();
@@ -80,19 +85,27 @@ struct PipView final:View {
         for(int i=0;i<count;i++) {
             int x=r.x+(i%2)*(middle+14),y=r.y+88+i/2*42;
             Str title=labels[i];
+            Str hint;
+            bool full=i==12 && healed();
             if(i<12) {
                 int mins[]={10,30,60,120,180,240,300,360,480,720,1080,0};
                 int span=i<8?mins[i]:(mins[i]+1439-t.minutes)%1440+1;
-                title+="    "+t.after(span).time();
+                auto end=t.after(span);
+                title+="    "+end.time();
+                if(t.minutes+span>=1440)title+=tr("  +1 д.","  +1d");
+                hint=end.date()+"  "+end.time()+"   ";
             }
             Rect box{x,y,middle,34};
-            tubeKey(box,{Verb::Button,i},title,false,allowed?tr("Ждать. Esc прерывает ожидание","Wait. Press Esc to stop resting"):tr("Здесь нельзя отдыхать","You cannot rest here"),allowed && !waiting);
+            if(!allowed)hint=tr("Здесь нельзя отдыхать","You cannot rest here");
+            else if(full)hint=tr("Здоровье уже восстановлено","Already at full health");
+            else hint+=tr("Esc прерывает ожидание","Press Esc to stop resting");
+            tubeKey(box,{Verb::Button,i},title,false,hint,allowed && !waiting && !full);
         }
         c.text({r.x,r.bottom()-60,r.w,28},waiting?tr("Ожидание...   [Esc] Прервать","Resting...   [Esc] Stop"):
             allowed?tr("Выберите продолжительность отдыха","Choose how long to rest"):tr("Здесь нельзя отдыхать","You cannot rest here"),allowed?green:69,1);
     }
     void rest(int n) {
-        if(!canWait() || n<0 || n>=restCount() || waiting)return;
+        if(!canWait() || n<0 || n>=restCount() || waiting || (n==12 && healed()))return;
         waiting=ui.lock=true;ui.events.clear();
         // Use the native alarm loop including interrupted rest, healing, events
         // and party effects. Escape remains available during the nested loop.

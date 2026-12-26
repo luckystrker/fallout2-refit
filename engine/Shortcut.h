@@ -38,7 +38,8 @@ struct SkillView final:View {
             c.text({290,y+3,61,27},num(game::skill_level(player(),skillIds[i]))+"%",selected==i?green:soft,2);
             ui.add(r,a,skillTitle(i)+keys.hint(Skill1+i)+tr("    Выбрать или перетащить в быстрый слот","    Select or drag to a quick slot"));
         }
-        int n=!byKeyboard && ui.over.v==Verb::Select?ui.over.n:selected;
+        int n=ui.dragging && ui.pressed.v==Verb::Select?ui.pressed.n:
+              !byKeyboard && ui.over.v==Verb::Select?ui.over.n:selected;
         c.fit(skillArt(n),{415,63,287,99});
         {Font f(103);c.text({405,171,305,26},upper(skillTitle(n)),ink,1);}
         c.line(417,198,698,198,ink);
@@ -58,6 +59,7 @@ struct SkillView final:View {
         if(n>=0 && n<8){chosen=n+1;closeScreen();}
     }
     void put(int slot,int skill){
+        selected=skill;
         assign(player(),slot,-1-skill);
         ui.message(skillTitle(skill)+"    /    "+keys.name(Slot1+slot));
     }

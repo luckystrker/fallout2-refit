@@ -35,6 +35,7 @@ void hotkeys(){
     check(shortcut(hero,5).count==3,"Restocked slot");
     beginView(Screen::Skills);show("skills");
     skillView.drag({Verb::Select,5},{Verb::Shortcut,6},{});
+    check(skillView.selected==5,"Keep the newly assigned skill on the paper card");
     skillView.drag({Verb::Shortcut,6},{Verb::Shortcut,7},{});
     check(assignment(hero,7)==-6,"Move skill assignment");
     choose({Verb::Select,4});show("first-aid");

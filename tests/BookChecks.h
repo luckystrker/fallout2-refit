@@ -156,6 +156,16 @@ void book() {
     checkRecords(vars);
     choose({Verb::Page,3});show("rest");
     choose({Verb::Button,7});check(preview::restCode==11 && !ui.lock,"Alarm selected duration");
+    auto before=player()->critter.health;
+    player()->critter.health=stat(player(),7);
+    show("rest-full");
+    check(std::any_of(ui.areas.begin(),ui.areas.end(),[](auto& h){
+        return h.action==Act{Verb::Button,12} && !h.enabled;
+    }),"Full health disables personal healing");
+    pipView.rest(12);check(preview::restCode==11 && !ui.lock,"Full health keeps the current time");
+    player()->critter.health=stat(player(),7)-1;
+    pipView.rest(12);check(preview::restCode==16 && !ui.lock,"Heal until fully recovered");
+    player()->critter.health=before;
     world::fallout_game_time+=8*864000;
     check(!quests.entries[index].recent(),"Recent filter ages out");
     sharedProgress(vars);

@@ -15,6 +15,7 @@ Byte noticeColor(const Str& message){
     if(has("ВОССТАНОВ") || has("ВЫЛЕЧ") || has("ИСЦЕЛ") || has("HEAL") || has("CURED"))return green;
     if(has("УРОН") || has("ПОВРЕЖД") || has("УБИТ") || has("ПОПАДАНИ") || (has("РАНЕН") && !has("ХРАНЕН")) ||
         has("HITPOINT") || has("DAMAGE") || has("KILLED"))return red;
+    if(has("ЗАКЛИНИ") || has("ЗАЕЛО") || has("JAMMED"))return sand;
     if(has("ЗАДАНИ") || has("НЕХВАТАЕТ") || has("НЕУДАЛОСЬ") || has("FAILED") || has("ЗАПЕРТ") || (has("LOCKED") && !has("UNLOCKED")) || has("QUEST") || has("NOTENOUGH"))return sand;
     return soft;
 }

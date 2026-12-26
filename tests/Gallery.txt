@@ -44,6 +44,7 @@ title|Главное меню|Main menu
 pause|Пауза|Pause
 pause-exit|Возврат в меню|Return to menu
 load|Загрузка игры|Load game
+load-single|Первое сохранение|First save
 save-name|Имя сохранения|Save name
 display|Настройки интерфейса|Interface settings
 save-settings|Настройки сохранений|Save settings
