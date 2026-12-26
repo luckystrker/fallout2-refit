@@ -6,6 +6,22 @@ namespace refit {
 int thumbLength(int height,int visible,int count){
     return limit(height*visible/std::max(1,count),std::min(16,height),height);
 }
+// Do not round a stationary click to a different row when there are more
+// rows than physical pixels in the track. A click outside the thumb jumps
+// directly to that part of the list, and dragging then keeps the grab point.
+int trackPosition(Rect track,int point,int first,int visible,int last,bool initial){
+    if(last<=0)return 0;
+    int h=thumbLength(track.h,visible,last+visible),travel=track.h-h;
+    if(travel<=0)return first;
+    if(initial){
+        int offset=point-track.y-travel*first/last;
+        bool inside=offset>=0 && offset<h;
+        ui.grabFirst=inside?first:-1;
+        ui.grabY=inside?offset:h/2;
+    }
+    if(ui.grabFirst>=0 && point==ui.downY)return std::min(last,ui.grabFirst);
+    return int((int64_t(limit(point-track.y-ui.grabY,0,travel))*last+travel/2)/travel);
+}
 void stockRail(Rect track,int pane,int visible){
     auto& l=bag.list[pane];
     int count=int(l.rows.size());
@@ -28,15 +44,8 @@ void scrubStock(int point,bool initial=false){
         auto& l=bag.list[a.pane];
         int visible=a.n,last=int(l.rows.size())-visible;
         if(last<=0)return;
-        Rect track=target.box;
-        int h=thumbLength(track.h,visible,last+visible),travel=track.h-h;
-        if(travel<=0)return;
-        if(initial){
-            int offset=point-track.y-travel*l.start/last;
-            ui.grabY=offset>=0 && offset<h?offset:h/2;
-        }
         int before=l.start;
-        l.start=(limit(point-track.y-ui.grabY,0,travel)*last+travel/2)/travel;
+        l.start=trackPosition(target.box,point,before,visible,last,initial);
         l.select(l.cursor+l.start-before,visible);
         bag.focus=a.pane;bag.fresh();bag.edit=-1;
         ui.dirty=true;

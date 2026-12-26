@@ -15,7 +15,7 @@ struct Journal {
     Mission* selection(){
         return unsigned(selected)<quests.entries.size() && quests.entries[selected].state?&quests.entries[selected]:nullptr;
     }
-    void collect() {
+    void collect(bool reveal=false) {
         int here=currentArea(),previous=-1,header=-1,first=-1;
         bool found=false;
         auto needle=normalized(query);
@@ -34,12 +34,22 @@ struct Journal {
             if(i==selected)found=true;
             list.push_back({i,q.place});
         }
-        if(!found) {selected=first;scroll=0;}
         start=limit(start,0,int(list.size())-page);
-        // Do not strand a single line above the next city heading.
-        if(start>0 && start+1<int(list.size()) && list[start].entry>=0 && list[start+1].entry<0 && int(list.size())-start==page)++start;
+        if(!found){
+            selected=first;scroll=0;
+            // Collapsing a town or removing a favorite can hide the current
+            // entry. Prefer a row on this page. Passive filtering never
+            // acknowledges an unread mission.
+            for(int i=start;i<int(list.size()) && i<start+page;++i)
+                if(list[i].entry>=0){selected=list[i].entry;break;}
+        }
+        if(reveal && selected>=0)focus(selected,false);
+    }
+    void refilter(){
+        start=0;scroll=0;collect(true);
     }
     void focus(int entry,bool mark=true) {
+        if(entry<0 || unsigned(entry)>=quests.entries.size() || !quests.entries[entry].state)return;
         selected=entry;scroll=0;
         if(auto* q=selection()) {
             if (mark)quests.markRead(*q);
@@ -49,11 +59,35 @@ struct Journal {
             break;
         }
     }
+    int selectedRow()const{
+        if(selected>=0)for(int i=0;i<int(list.size());++i)if(list[i].entry==selected)return i;
+        return -1;
+    }
+    bool pickFrom(int row,int direction,int low,int high){
+        for(int i=row;i>=low && i<high;i+=direction){
+            if(list[i].entry>=0){focus(list[i].entry);return true;}
+        }
+        return false;
+    }
     void advance(int dir) {
-        int n=int(list.size()),from=dir<0?n:-1;
-        for(int i=0;i<n;++i)if(list[i].entry==selected){from=i;break;}
-        for(int i=from+dir;i>=0 && i<n;i+=dir)
-            if(list[i].entry>=0){focus(list[i].entry);return;}
+        int n=int(list.size()),from=selectedRow();
+        if(from<start || from>=start+page)from=dir<0?std::min(n,start+page):start-1;
+        pickFrom(from+dir,dir,0,n);
+    }
+    void jump(int dir,bool edge){
+        int n=int(list.size());
+        if(!n)return;
+        int row=selectedRow();
+        bool onPage=row>=start && row<start+page;
+        int last=std::max(0,n-page);
+        int next=edge?(dir<0?0:last):limit(start+dir*page,0,last);
+        bool atEdge=next==start || edge;
+        int offset=atEdge?(dir<0?0:page-1):onPage?row-start:dir<0?page-1:0;
+        start=next;
+        int end=std::min(n,next+page);
+        int i=std::min(next+offset,end-1);
+        int toward=atEdge?-dir:dir;
+        if(!pickFrom(i,toward,next,end))pickFrom(i-toward,-toward,next,end);
     }
     void detail(Rect r) {
         auto& c=canvas();
@@ -72,8 +106,8 @@ struct Journal {
         auto title=q->title();int count=int(wrap(title,r.w-10).size());
         scroll=limit(scroll,0,count-lines);
         c.paragraph({r.x,top,r.w-10,lines*step},title,soft,scroll,step);
-        rail({r.right()-4,top,3,lines*step},scroll,lines,count);
-        ui.add({r.x,top-3,r.w,lines*step+6},{Verb::Scroll,0,1},tr("Прокрутить описание","Scroll description"));
+        ui.add({r.x,top-3,r.w,lines*step+6},{Verb::Scroll,0,1},tr("Прокрутить описание    Shift + PgUp / PgDn","Scroll description    Shift + PgUp / PgDn"));
+        rail({r.right()-4,top,3,lines*step},scroll,lines,count,1);
         int y=bottom+8;
         c.text({r.x,y,r.w,21},tr("ХОД ЗАДАНИЯ","QUEST HISTORY"),green);
         c.line(r.x,y+24,r.right()-1,y+24,88,true);
@@ -155,12 +189,16 @@ struct Journal {
         if(auto* q=selection())flip('Q',q->textId);
     }
     void click(Act a,Event e) {
-        if(filterClick(a,query,editing)){start=0;return;}
+        if(filterClick(a,query,editing)){
+            if(a.v==Verb::Clear)refilter();
+            return;
+        }
         switch(a.v) {
-        case Verb::Filter: filter=a.n;if(a.pane){query.clear();closed.clear();}start=0;break;
+        case Verb::Filter:filter=a.n;if(a.pane){query.clear();closed.clear();}refilter();break;
         case Verb::Select:focus(a.n);if (e.code==1)toggleFav();break;
-        case Verb::Group:if(!closed.erase(a.n))closed.insert(a.n);break;
-        case Verb::Prev:case Verb::Next:start+=a.v==Verb::Next?page:-page;break;
+        case Verb::Group:if(!closed.erase(a.n))closed.insert(a.n);collect();break;
+        case Verb::Prev:case Verb::Next:
+            start=limit(start+(a.v==Verb::Next?page:-page),0,int(list.size())-page);break;
         case Verb::Pin:toggleFav();break;
         case Verb::Show:focus(selected);break;
         default:break;
@@ -168,12 +206,17 @@ struct Journal {
     }
     bool key(Event e) {
         Str before=query;
-        if (filterKey(e,query,editing)) {if(query!=before)start=0;return true;}
+        if(filterKey(e,query,editing)){if(query!=before)refilter();return true;}
         if(e.code==DIK_UP || e.code==DIK_DOWN)advance(e.code==DIK_DOWN?1:-1);
         else if(e.code==DIK_F)toggleFav();
-        else if (e.code==DIK_NEXT || e.code==DIK_PRIOR)start+=e.code==DIK_NEXT?page:-page;
+        else if(e.code==DIK_NEXT || e.code==DIK_PRIOR || e.code==DIK_HOME || e.code==DIK_END){
+            int dir=e.code==DIK_NEXT || e.code==DIK_END?1:-1;
+            bool edge=e.code==DIK_HOME || e.code==DIK_END;
+            if(e.shift)scroll=edge?(dir<0?0:100000):scroll+dir*std::max(1,(right.h-234)/(fontHeight()+4));
+            else jump(dir,edge);
+        }
         else if(e.code==DIK_RETURN)focus(selected);
-        else if(e.code>=DIK_1 && e.code<=DIK_7){filter=e.code-DIK_1;start=0;}
+        else if(e.code>=DIK_1 && e.code<=DIK_7){filter=e.code-DIK_1;refilter();}
         else return false;
         return true;
     }

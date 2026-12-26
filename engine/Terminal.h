@@ -3,14 +3,22 @@
 namespace refit {
 // Common green-tube controls. The focus mark, border and brighter type make
 // selection readable independently of colour and of the mouse cursor.
-void rail(Rect r,int first,int rows,int total) {
-    if (total<=rows || r.h<10 || !total)return;
+void rail(Rect r,int first,int rows,int total,int pane=0) {
+    if(total<=rows || r.h<=16 || rows<1)return;
     auto& c=canvas();
+    Act a{Verb::Rail,rows,pane};
+    int thumb=thumbLength(r.h,rows,total),last=total-rows;
+    first=limit(first,0,last);
+    int pos=first*(r.h-thumb)/last;
+    bool lit=ui.over==a || ui.pressed==a;
     c.fill(r,93);
-    int thumb=limit(rows*r.h/total,7,r.h);
-    int pos=limit(first,0,total-rows)*(r.h-thumb)/(total-rows);
-    c.fill({r.x,r.y+pos,r.w,thumb},72);
-    c.fill({r.x,r.y+pos,r.w,1},green);
+    c.fill({r.x-1,r.y+pos,r.w+2,thumb},lit?soft:72);
+    c.fill({r.x-1,r.y+pos,r.w+2,1},green);
+    c.fill({r.x-1,r.y+pos+thumb-1,r.w+2,1},olive);
+    // Keep the phosphor strip fine but give it a wider, independent hit area.
+    ui.add({r.x-4,r.y,r.w+7,r.h},a,tr("Перетащить ползунок","Drag to scroll"));
+    auto& target=ui.areas.back();
+    target.first=first;target.last=last;
 }
 void currentRow(Rect r,bool selected,bool hover) {
     auto& c=canvas();

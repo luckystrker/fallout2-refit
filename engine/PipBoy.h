@@ -111,6 +111,11 @@ struct PipView final:View {
         }
         if(!ui.status.empty())canvas().text({display.x,display.bottom()+3,display.w,20},ui.status,green,1);
     }
+    void seek(int pane,int pos)override{
+        if(tab==0)(pane?journal.scroll:journal.start)=pos;
+        if(tab==1)maps.start=pos;
+        if(tab==2)(pane?archive.offset:archive.start)=pos;
+    }
     void scroll(Act a,int n)override {
         if(tab==0)journal.wheel(n);
         if(tab==1) {

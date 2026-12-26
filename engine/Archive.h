@@ -80,7 +80,7 @@ struct Archives {
             offset=limit(offset,0,count-lines);
             ui.add({box.x,box.y+37,box.w,lines*h},{Verb::Scroll,0,1},tr("Прокрутить запись","Scroll record"));
             c.paragraph({box.x,box.y+37,box.w-12,lines*h},document,soft,offset,h);
-            rail({box.right()-5,box.y+37,3,lines*h},offset,lines,count);
+            rail({box.right()-5,box.y+37,3,lines*h},offset,lines,count,1);
             pageDirections({box.x,box.bottom()-27,box.w,26},offset,lines,count,1);
         }
     }

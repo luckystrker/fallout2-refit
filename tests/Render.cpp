@@ -2,6 +2,7 @@
 #include "../engine/Refit.cpp"
 #include "Checks.h"
 #include "BookChecks.h"
+#include "JournalChecks.h"
 #include "MapChecks.h"
 #include "SavedTown.h"
 #include "WorldChecks.h"
@@ -45,6 +46,7 @@ int main(int argc,char** argv) {
         scene::inventory();
         scene::exchange();
         scene::book();
+        scene::journalChecks();
         scene::location();
         scene::savedTown();
         scene::worldMap();

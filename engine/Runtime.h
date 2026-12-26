@@ -241,6 +241,22 @@ void paint() {
     ui.lastDraw=nowMs();
     ui.dirty=false;
 }
+bool onTrack(Act a){return a.v==Verb::ScrollTrack || a.v==Verb::Rail;}
+void moveTrack(int y,bool initial=false){
+    if(ui.downButton>0)return;
+    if(ui.pressed.v==Verb::ScrollTrack){
+        scrubStock(y,initial);
+        if(current==&useOn)useOn.info=0;
+        return;
+    }
+    if(ui.pressed.v!=Verb::Rail || !current)return;
+    for(auto& area:ui.areas)if(area.action==ui.pressed){
+        int pos=trackPosition(area.box,y,area.first,area.action.n,area.last,initial);
+        current->seek(area.action.pane,pos);
+        ui.dirty=true;
+        break;
+    }
+}
 void hover(int x,int y) {
     auto hot=ui.hit(x,y);
     if (ui.mx==x && ui.my==y && hot.action==ui.over && hot.hint==ui.tip)return;
@@ -254,7 +270,7 @@ void hover(int x,int y) {
         ui.dirty=true;
     }
     if (ui.dragging) {
-        if(ui.pressed.v==Verb::ScrollTrack)scrubStock(y);
+        if(onTrack(ui.pressed))moveTrack(y);
         ui.dirty=true;
     }
 }
@@ -280,18 +296,15 @@ void process(Event e) {
         if(ui.downButton>=0 && ui.downButton!=e.code)return;
         ui.downButton=e.code;ui.downX=e.x;ui.downY=e.y;
         ui.pressed=target.enabled?target.action:Act{};ui.dragging=false;
-        if(ui.pressed.v==Verb::ScrollTrack){
-            scrubStock(e.y,true);
-            if(current==&useOn)useOn.info=0;
-        }
+        if(onTrack(ui.pressed) && !e.code)moveTrack(e.y,true);
     } else {
         if(ui.downButton!=e.code)return;
         ui.downButton=-1;
         Act a=target.action;
         bool plain=!e.code && !e.ctrl && !e.alt && !e.shift && !ui.dragging && a==ui.pressed &&
-            a.v!=Verb::None && target.enabled && a.v!=Verb::ScrollTrack;
+            a.v!=Verb::None && target.enabled && !onTrack(a);
         bool twice=plain && ui.previous==a && ui.lastClick && nowMs()-ui.lastClick<370;
-        if(ui.pressed.v==Verb::ScrollTrack)scrubStock(e.y);
+        if(onTrack(ui.pressed)){if(!e.code)moveTrack(e.y);}
         else if (ui.dragging && !e.code) {
             current->drag(ui.pressed,a,e);
         }

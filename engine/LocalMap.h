@@ -97,8 +97,9 @@ struct LocalView final:View {
         button(x+w+5-x2-(startX-x),{Verb::Close},tr("Закрыть","Close"),tr("Закрыть карту","Close map")+keys.closeHint(AreaMap));
         c.text({left,y+32,w-20,17},ui.status.empty()?tr("Перетаскивание сдвигает карту. Колесо меняет масштаб.","Drag to pan. Use the wheel to zoom."):ui.status,ui.status.empty()?olive:green,1);
     }
+    void seek(int,int pos)override{listStart=pos;}
     void scroll(Act a,int n)override{
-        if(a.v==Verb::Scroll || a.v==Verb::Select)listStart+=n;
+        if(a.v==Verb::Scroll || a.v==Verb::Select || a.v==Verb::Rail)listStart+=n;
         else {scene.enlarge(-n,viewport.inside(ui.mx,ui.my)?Point{ui.mx-viewport.cx(),ui.my-viewport.cy()}:Point{});setPref('M',1,scene.zoom+1);}
     }
     void click(Act a,Event e,bool)override {

@@ -21,6 +21,7 @@ struct View {
     virtual void key(Event e){if(e.code==DIK_ESCAPE)closeScreen();}
     virtual void click(Act,Event,bool){}
     virtual void scroll(Act,int){}
+    virtual void seek(int,int){}
     virtual void drag(Act,Act,Event){}
     virtual void hover(Act){}
     virtual void close(){sfall::TapKey(DIK_ESCAPE);}

@@ -11,7 +11,7 @@ enum class Verb {
     Trigger, Attack, Reload, Magazine, Rounds, Indicator, History, LogSize, HotSlot, ClearSlot, Top, Bottom,
     Portrait, Order, TeamOrder, TeamMenu, Details, Disposition, SquadPage, Growth, Turn, TurnPage,
     WorldLabel, WorldTarget, WorldAction, WorldSkill, WorldRoot, WorldPage, WorldOpen, WorldBack, WorldExit, AimPart, PassTo, Compare, ScrollTrack, RetryLoot,
-    ShowModes, ShowTools, BeltLatch
+    ShowModes, ShowTools, BeltLatch, Rail
 };
 struct Act {
     Verb v=Verb::None;
@@ -24,6 +24,7 @@ struct Hotspot {
     Act action;
     Str hint;
     bool enabled;
+    int first=0,last=0;
 };
 struct Event {
     int type; // 0 scan code, 1 mouse down, 2 mouse up, 3 wheel
@@ -106,7 +107,7 @@ struct Panel {
     std::deque<Event> events;
     std::vector<std::pair<int,fo::Window*>> hidden;
     int reply=-1;
-    int mx=-1,my=-1,downX=0,downY=0,downButton=-1,grabY=0;
+    int mx=-1,my=-1,downX=0,downY=0,downButton=-1,grabY=0,grabFirst=-1;
     Act over,pressed,previous;
     bool dirty=false,dragging=false,lock=false,english=false;
     DWORD lastHover=0,lastClick=0,changed=0,lastDraw=0;

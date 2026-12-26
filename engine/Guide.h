@@ -124,6 +124,7 @@ struct GuideView final:View {
     }
     void close()override{finished=true;}
     void scroll(Act,int delta)override{offset+=delta;}
+    void seek(int,int pos)override{offset=pos;}
     void key(Event e)override{
         int k=e.code;
         if(k==DIK_ESCAPE || keys.pressed(e,ControlsHelp)){closeScreen();return;}
