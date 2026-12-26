@@ -51,12 +51,12 @@ int openedIndex(Obj* obj){
 void noteSearched(Obj* obj){
     if(!obj || !validHex(obj->tile) || (fieldKind(obj)!=Kind::Cache && fieldKind(obj)!=Kind::Body))return;
     auto key=openedIndex(obj);
-    setPref('j',key,obj->id);setPref('J',key,obj->protoId);
+    setPref('o',key,obj->id);setPref('O',key,obj->protoId);
 }
 bool wasSearched(Obj* obj){
     if(!obj)return false;
     auto key=openedIndex(obj);
-    return pref('j',key)==obj->id && pref('J',key)==obj->protoId;
+    return pref('o',key)==obj->id && pref('O',key)==obj->protoId;
 }
 int groundAmount(Obj* item){
     if(!item || !item->IsItem())return 1;

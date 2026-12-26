@@ -87,3 +87,4 @@ WRAP_WATCOM_FUNC2(long, obj_examine, fo::GameObject*, actor, fo::GameObject*, ta
 WRAP_WATCOM_FUNC2(long, obj_look_at, fo::GameObject*, actor, fo::GameObject*, target)
 WRAP_WATCOM_FUNC1(void, use_inventory_on, fo::GameObject*, target)
 WRAP_WATCOM_FUNC1(long, ai_get_distance_pref_value, fo::GameObject*, actor)
+WRAP_WATCOM_FUNC2(const char*, combat_get_loc_name, fo::GameObject*, actor, long, bodyPart)

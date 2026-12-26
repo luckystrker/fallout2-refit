@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace refit {
+struct AimView final :View {
+    static constexpr int location[8]={0,6,2,4,3,7,1,5};
+    int native=-1,result=-1,select=4;
+    bool open=false,skip=false;
+    Obj* target=nullptr;
+    int chance[8]{};
+    Str names[8];
+    int captured=0;
+    Frame figure;
+    int junction[8]{};
+    void note(int x,int y,int value){
+        // The original renderer has already evaluated perks, range, light,
+        // armor and any installed chance hooks. Collect the final values.
+        static const int rows[4]={36,102,165,230};
+        for(int row=0;row<4;++row)if(rows[row]==y && (x==33 || x==453)){
+            if(x==33 && !row){captured=0;skip=false;result=-1;}
+            int slot=row+(x==453?4:0);
+            chance[slot]=limit(value,-1,100);captured|=1<<slot;return;
+        }
+    }
+    Rect layout()const override{return {0,0,728,404};}
+    int source()const override{return native;}
+    bool available()const override{return target && captured==255 && lookup(native);}
+    void init()override{
+        select=4;result=-1;
+        auto& c=ui.background;c.body({0,0,c.w,c.h});
+        for(int i=0;i<8;++i){
+            auto* text=game::combat_get_loc_name(target,location[i]);
+            names[i]=label(text);
+            if(names[i].empty()){
+                static const char* common[]={"Голова","Глаза","Правая рука","Правая нога","Торс","Пах","Левая рука","Левая нога"};
+                names[i]=common[i];
+            }
+        }
+        figure={};
+        // Use the silhouette selected by the engine, including modded
+        // aliases. The engine's background and side buttons are never copied.
+        auto* w=lookup(native);
+        if(w && w->surface && w->width==504 && w->height==309){
+            figure.width=170;figure.height=225;figure.data.resize(170*225);
+            for(int y=0;y<225;++y)std::memcpy(figure.data.data()+170*y,w->surface+(31+y)*504+168,170);
+        }
+        c.metal({16,57,696,282});
+        c.plate({240,57,248,282});
+        Byte glass=figure.data.empty()?black:figure.data[figure.width*12+8];
+        c.fill({247,63,233,268},glass);
+        c.rim({246,62,235,270},ink,ash);
+        static const int defaultY[]={95,110,186,284,146,204,186,284};
+        for(int i=0;i<8;++i){
+            bool right=i>=4;
+            int y=defaultY[i],best=400;
+            if(!figure.data.empty())for(int scan=2;scan<figure.height-2;++scan){
+                int run=0;
+                for(int j=0;j<7;++j)if(figure.data[scan*figure.width+(right?figure.width-j-1:j)]!=glass)++run;
+                int pixelY=73+(scan*248+figure.height-1)/figure.height;
+                if(run>=5 && std::abs(defaultY[i]-pixelY)<best){best=std::abs(defaultY[i]-pixelY);y=pixelY;}
+            }
+            junction[i]=y;
+            c.line(right?457:247,y,right?479:269,y,green);
+        }
+        if(!figure.data.empty())
+            c.patch(figure,{0,0,170,225},{270,73,187,248});
+        else c.fit(bodyArt(target),{272,76,184,242},220,3);
+        c.screw(249,62);c.screw(463,62);c.screw(249,315);c.screw(463,315);
+        for(int side=0;side<2;++side){
+            c.glass({side?480:17,56,231,284});
+        }
+    }
+    void draw()override{
+        auto& c=canvas();
+        ui.header({17,17,694,36},"ПРИЦЕЛ    /    "+nameOf(target));
+        int chosen=ui.over.v==Verb::AimPart?ui.over.n:select;
+        TextSize fit(std::min(textPercent,125));
+        for(int i=0;i<8;++i){
+            int side=i/4,row=i%4,x=side?495:32,y=72+row*64;
+            bool hot=i==chosen;Rect r{x,y,201,58};
+            Byte tone=chance[i]<=0?red:chance[i]<35?amber:green;
+            if(hot){
+                c.fill(r,olive);c.dim(r.inner(1));c.rim(r,soft,olive);
+                c.decal(83,side?x-6:x+201,y+26);
+            }
+            int knob=side?x+145:x+5;
+            c.slit({knob,y+15,52,26});
+            if(chance[i]>0){
+                int digits=chance[i]>=100?3:2;
+                counter(c,knob+(digits==3?6:10),y+20,chance[i],digits,chance[i]<35?1:0);
+                c.text({knob+30,y+16,19,23},"%",tone,1);
+            }else c.text({knob+4,y+17,44,21},"--",amber,1);
+            int sx=side?x+7:x+63;
+            c.text({sx,y+3,133,26},names[i],hot?cream:tone,side?2:0);
+            c.line(sx,y+31,sx+133,y+31,hot?green:olive,true);
+            c.text({sx,y+32,133,20},"["+num(i+1)+"]",hot?amber:brass,side?2:0);
+            ui.add(r,{Verb::AimPart,i},names[i]+"    "+(chance[i]>0?num(chance[i])+"%":"--"));
+            if(hot){
+                int by=junction[i];
+                c.decal(84,side?471:252,by-2);
+            }
+        }
+        Arm hand;hand.read(activeHand());
+        int cost=game::item_w_mp_cost(player(),hand.current().hit,1);
+        ui.keycap({19,347,142,36},{Verb::Close},"Отмена","Отмена    [Esc]");
+        c.slit({169,348,375,34});
+        c.text({180,349,353,32},hand.name+"    /    "+num(cost)+" ОД",soft,1);
+        ui.push({551,347,156,36},{Verb::AimPart,chosen,1},"Выстрел","Выбрать    [Enter]");
+    }
+    void choose(int n){if(result<0 && unsigned(n)<8){select=n;result=n;ui.lock=true;}}
+    void close()override{result=27;ui.lock=true;}
+    void click(Act a,Event e,bool)override{
+        if(e.code){close();return;}
+        if(a.v==Verb::AimPart)choose(a.n);
+    }
+    void hover(Act a)override{if(a.v==Verb::AimPart)select=a.n;}
+    void scroll(Act,int by)override{select=(select+by+8)%8;ui.over={};}
+    void key(Event e)override{
+        if(e.code==DIK_ESCAPE)close();
+        if(e.code>=DIK_1 && e.code<=DIK_8)choose(e.code-DIK_1);
+        if(e.code==DIK_RETURN || e.code==DIK_SPACE)choose(select);
+        if(e.code==DIK_UP || e.code==DIK_DOWN || e.code==DIK_LEFT || e.code==DIK_RIGHT){
+            ui.over={};ui.tip.clear();
+            if(e.code==DIK_UP || e.code==DIK_DOWN)select=(select&4)+((select+(e.code==DIK_UP?3:1))%4);
+            else select^=4;
+        }
+    }
+};
+AimView aimView;
+#ifndef REFIT_PREVIEW
+static void __stdcall shotNumber(Byte* dest,int pitch,int value){
+    if(pitch!=504)return;
+    auto* w=lookup(world::getInt(0x56D374));
+    if(!w || !w->surface || w->width!=504 || w->height!=309)return;
+    auto index=uintptr_t(dest)-uintptr_t(w->surface);
+    if(index<504*309)aimView.note(int(index%504),int(index/504),value);
+}
+static __declspec(naked) void shotMeterCall(){
+    __asm {
+        pushad
+        push ebx
+        push edx
+        push eax
+        call shotNumber
+        popad
+        jmp fo::funcoffs::print_tohit_
+    }
+}
+extern bool inFrame;
+void startScreen(Screen k);
+void detach(bool restore);
+long __stdcall shotScreen(){
+    auto& view=aimView;
+    if(!enabled || deck.off || view.skip || view.captured!=255)return game::get_input();
+    if(!view.open){
+        if(ui.kind!=Screen::None || inFrame)return game::get_input();
+        view.target=reinterpret_cast<Obj*>(world::getInt(0x56D370));
+        view.native=world::getInt(0x56D374);
+        if(!view.available())return game::get_input();
+        deck.leave();view.open=true;startScreen(Screen::Aim);
+        if(current!=&view){view.skip=true;view.open=false;return game::get_input();}
+    }
+    auto original=game::get_input();
+    if(current!=&view){view.skip=true;view.open=false;return original;}
+    if(world::game_user_wants_to_quit || original==27)view.result=27;
+    if(view.result<0)return -1;
+    int result=view.result;
+    view.open=false;view.captured=0;view.target=nullptr;
+    detach(false);
+    return result;
+}
+void installAim(){
+    if(atCall(0x42645D,fo::funcoffs::print_tohit_) && atCall(0x4264EA,fo::funcoffs::print_tohit_) &&
+        atCall(0x426578,fo::funcoffs::get_input_)){
+        sfall::HookCalls(shotMeterCall,{0x42645D,0x4264EA});
+        sfall::HookCall(0x426578,shotScreen);
+    }
+}
+#endif
+} // namespace refit

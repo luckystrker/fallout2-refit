@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 namespace refit {
-enum class Screen { None, Inventory, Loot, Trade, Journal, Area, Map, Settings, Saves, Skills, Record, Talk, Title, Pause };
+enum class Screen { None, Inventory, Loot, Trade, Journal, Area, Map, Settings, Saves, Skills, Record, Talk, Title, Pause, Aim };
 enum class Verb {
     None, Close, Basic, Select, Back, Forward, Page, Prev, Next, Source, Group, Other,
     Find, Clear, Language, Filter, Sort, Direction, Show, Hand, Gear, Transfer, ItemUse, Drop, Unload,
@@ -10,7 +10,7 @@ enum class Verb {
     Compact, Recipient, TransferTo, AddOffer, Revise, Abort, AcceptLoss, CashLess, CashMore, CashAuto, CashMax, Payment, SubBag, Owner, EmptyTray,
     Trigger, Attack, Reload, Magazine, Rounds, Indicator, History, LogSize, HotSlot, ClearSlot, Top, Bottom,
     Portrait, Order, TeamOrder, TeamMenu, Details, Disposition, SquadPage, Growth, Turn, TurnPage,
-    WorldLabel, WorldTarget, WorldAction, WorldSkill, WorldRoot, WorldPage, WorldOpen, WorldBack, WorldExit
+    WorldLabel, WorldTarget, WorldAction, WorldSkill, WorldRoot, WorldPage, WorldOpen, WorldBack, WorldExit, AimPart
 };
 struct Act {
     Verb v=Verb::None;

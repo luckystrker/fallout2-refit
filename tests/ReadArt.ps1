@@ -92,6 +92,7 @@ public static class RefitLocalArt {
                     var file=rows[i].Trim().Split(' ','\t',',',';')[0];
                     if (file.Length<2 || file.Contains("/") || file.Contains("\\") || file.Contains(":")) continue;
                     if (folder=="critters") {
+                        emit((1<<24)|(64<<16)|i,resolve(dir+file+"na.frm"));
                         file+="aa.frm";
                     }
                     if (i>=4096) break;

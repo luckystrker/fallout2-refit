@@ -83,4 +83,5 @@
 #include "TurnOrder.h"
 #include "Reticle.h"
 #include "Cockpit.h"
+#include "AimView.h"
 #include "Runtime.h"

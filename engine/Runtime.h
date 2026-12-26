@@ -7,6 +7,7 @@ bool bypass=false;
 unsigned nextScreenKey=0;
 DWORD requestedAt=0,closeAt=0;
 View* viewFor(Screen k) {
+    if(k==Screen::Aim)return &aimView;
     if(k==Screen::Inventory || k==Screen::Loot || k==Screen::Trade)return &bagView;
     if(k==Screen::Journal)return &pipView;
     if(k==Screen::Area)return &localView;
@@ -96,6 +97,7 @@ void detach(bool restore) {
     sprites.prune();
 }
 Screen mode() {
+    if(aimView.open)return Screen::Aim;
     if(saveView.picking)return Screen::Saves;
     auto m=sfall::GetLoopFlags();
     if (m&sfall::SKILLDEX)return Screen::Skills;
@@ -346,6 +348,7 @@ void install() {
     showGrowth=GetPrivateProfileIntA("Extras","GrowthPreview",0,".\\Refit.ini")!=0;
     installAutoEnd();
     installPassage();
+    installAim();
     sfall::LoadGameHook::OnAfterGameInit() += fitGameWindow;
     sfall::LoadGameHook::OnAfterGameInit() += [](){settings.read();settings.apply();};
     sfall::LoadGameHook::OnGameModeChange() += changeMode;
@@ -355,7 +358,7 @@ void install() {
     sfall::LoadGameHook::OnGameReset() += []() {
         quickMap.held=false;quickMap.hide();survey=Survey{};
         detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};
-        deck.reset();field.reset();session.reset();saveView=SaveView{};
+        deck.reset();field.reset();aimView=AimView{};session.reset();saveView=SaveView{};
         requestedRest=false;nextScreenKey=0;
     };
     sfall::OnMouseClick() += mouse;

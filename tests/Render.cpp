@@ -16,6 +16,7 @@
 #include "CameraChecks.h"
 #include "TurnChecks.h"
 #include "ObjectChecks.h"
+#include "AimChecks.h"
 
 int main(int argc,char** argv) {
     try {
@@ -51,6 +52,7 @@ int main(int argc,char** argv) {
         scene::optics();
         scene::tacticsChecks();
         scene::contextChecks();
+        scene::aimed();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {

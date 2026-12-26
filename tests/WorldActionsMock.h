@@ -21,3 +21,9 @@ void use_inventory_on(Obj*){}
 long ai_get_distance_pref_value(Obj*){return camp?4:0;}
 }
 }
+namespace preview::func {
+const char* combat_get_loc_name(Obj*,long n){
+    static const char* body[]={"Голова","Левая рука","Правая рука","Туловище","Правая нога","Левая нога","Глаза","Пах"};
+    return unsigned(n)<8?body[n]:"";
+}
+}
