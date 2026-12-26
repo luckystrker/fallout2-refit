@@ -1,0 +1,253 @@
+// A held Alt replaces the roster with nearby visible objects. Re-evaluate
+// the selected ID against a fresh object list before invoking the engine.
+procedure nearby(variable selectedId) begin
+    variable a := sfall_func4("objects_in_radius",tile_num(dude_obj),17,elevation(dude_obj),-1);
+    variable i := 0;
+    variable it;
+    variable blocker;
+    variable tab := temp_array(0,0);
+    while (i < len_array(a)) do begin
+        it := AT(a,i);
+        i += 1;
+        if (not(it) or not(obj_on_screen(it)) or FLAGS(it) bwand 0x1001) then continue;
+        if (obj_type(it) != 0 and not(obj_type(it) == 2 and sfall_func1("obj_is_openable",it)) and not(obj_type(it) == 1 and critter_state(it) bwand 1)) then continue;
+        blocker := obj_blocking_line(dude_obj,tile_num(it),1);
+        if (blocker and blocker != it) then continue;
+        if (selectedId and ID(it) == selectedId) then return it;
+        ADD(tab,it);
+    end
+    if (selectedId) then return 0;
+    return tab;
+end
+
+procedure draw_labels begin
+    variable a := nearby(0);
+    variable i := 0;
+    variable it;
+    variable y;
+    resize_array(objectList,0);
+    if (objectPage >= len_array(a)) then objectPage := 0;
+    call line(10,9,221,"РЯДОМ  "+len_array(a));
+    while (i < 9 and objectPage+i < len_array(a)) do begin
+        it := AT(a,objectPage+i);
+        y := 31+30*i;
+        ADD(objectList,ID(it));
+        call btn(7,y,226,obj_name(it)+"  ("+tile_distance_objs(it,dude_obj)+")",get_mouse_y-sideY >= y and get_mouse_y-sideY < y+23);
+        i += 1;
+    end
+    call btn(7,308,111,"< Назад",0);
+    call btn(121,308,111,"Далее >",0);
+end
+
+procedure use_label(variable x, variable y, variable b) begin
+    variable i := (y-31)/30;
+    variable it;
+    if (y >= 308) then begin
+        if (x < 120) then objectPage := max(0,objectPage-9);
+        else objectPage += 9;
+        return;
+    end
+    if (y < 31 or i >= len_array(objectList) or not(AT(objectList,i))) then return;
+    it := nearby(AT(objectList,i));
+    if (not(it)) then return;
+    if (b and not(get_game_mode bwand INBATTLE) and obj_type(it) == 2 and DATA(it,32) == 0 and obj_is_locked(it)) then begin
+        call try_key(it);
+        return;
+    end
+    if (b or not(unsafeOK) or (get_game_mode bwand INBATTLE)) then begin
+        call note(obj_name(it)+"   "+tile_distance_objs(dude_obj,it)+" кл.");
+        return;
+    end
+    if (obj_type(it) == 0 and obj_item_subtype(it) != 1) then call_offset_v2(0x412134,dude_obj,it);
+    else call_offset_v2(0x412114,dude_obj,it);
+end
+
+procedure assist_path begin
+    variable heroTile := tile_num(dude_obj);
+    variable nextTile;
+    variable block;
+    variable i := 0;
+    variable to;
+    if (not(routeTile) or not(unsafeOK) or get_game_mode bwand INBATTLE or get_uptime-routeTime > 4500) then return;
+    if (heroTile == routeTile) then begin
+        routeTile := 0;
+        return;
+    end
+    nextTile := tile_num_in_direction(heroTile,rotation_to_tile(heroTile,routeTile),1);
+    block := obj_blocking_tile(nextTile,elevation(dude_obj),0);
+    if (not(block) or not(obj_on_screen(block))) then return;
+    if (obj_type(block) == 2 and DATA(block,32) == 0 and not(obj_is_locked(block)) and not(obj_is_open(block)) and get_script(block) == 0) then begin
+        call_offset_v2(0x412114,dude_obj,block);
+        routeTile := 0;
+    end else if (obj_type(block) == 1 and in_party(block) and block != dude_obj and GET("clearPath")) then begin
+        while (i < 6) do begin
+            to := tile_num_in_direction(nextTile,i,1);
+            if (to > 0 and to != routeTile and to != heroTile and not(obj_blocking_tile(to,elevation(block),0))) then begin
+                reg_anim_func(1,1);
+                reg_anim_obj_move_to_tile(block,to,0);
+                reg_anim_func(3,0);
+                routeTile := 0;
+                return;
+            end
+            i += 1;
+        end
+    end
+end
+
+procedure hover_update begin
+    variable mx := get_mouse_x;
+    variable my := get_mouse_y;
+    variable idx := -1;
+    variable t := get_uptime;
+    variable it;
+    variable n;
+    variable txt := "";
+    variable delay := (400 if not(GET("delay")) else (300 if GET("delay")==1 else 500));
+    if (active >= ITEMS and active <= BARTERING and not(contextOpen) and not(typing)) then begin
+        if (mx >= listX+16 and mx < listX+328 and my >= panelY+136 and my < panelY+426) then idx := pageStart+(my-panelY-136)/29;
+        if (idx != lastHover) then begin
+            lastHover := idx;
+            hoverStart := t;
+        end
+        if (idx >= 0 and idx != selected and t-hoverStart >= delay and not(quantity) and active == BARTERING) then begin
+            selected := idx;
+            dirty := 1;
+            lastHover := -1;
+        end
+    end else if (not(active) and hud) then begin
+        if (mx >= hudX+9 and mx < hudX+619 and my >= hudY+35 and my < hudY+73) then begin
+            idx := (mx-hudX-9)/61;
+            n := GET(slot_key(idx));
+            if (n > 0) then begin
+                it := obj_carrying_pid_obj(dude_obj,n);
+                txt := (obj_name(it) if it else "Нет в наличии");
+            end else if (n < 0) then txt := "Навык "+(0-n);
+            else txt := "Выберите предмет в инвентаре и нажмите нужную цифру";
+        end else if (mx >= hudX+260 and mx < hudX+613 and my >= hudY+7 and my < hudY+31) then begin
+            idx := (11 if mx < hudX+438 else 12);
+            txt := hand_text(dude_obj,13-idx);
+        end
+        if (idx != lastHover) then begin
+            lastHover := idx;
+            hoverStart := t;
+            tipText := "";
+            hudDirty := 1;
+        end
+        if (idx >= 0 and t-hoverStart >= delay and tipText != txt) then begin
+            tipText := txt;
+            hudDirty := 1;
+        end
+    end
+end
+
+procedure try_key(variable door) begin
+    variable code := DATA(door,40);
+    variable a := PARTY;
+    variable i := 0;
+    variable key;
+    if (not(unsafeOK) or get_game_mode bwand INBATTLE or code <= 0 or get_script(door) or sfall_func1("lock_is_jammed",door)) then begin
+        call note("Замок требует обычного действия");
+        return;
+    end
+    while (i < SIZE(dude_obj)) do begin
+        key := INV(dude_obj,i);
+        if (key and obj_item_subtype(key) == 6 and sfall_func2("get_object_data",key,60) == code) then begin
+            call_offset_v3(0x411F2C,dude_obj,door,key);
+            return;
+        end
+        i += 1;
+    end
+    call note("Подходящего ключа нет");
+end
+
+procedure on_aim begin
+    variable who := ARG(2);
+    variable block;
+    if (not(unsafeOK) or not(who) or ARG(1) != dude_obj or not(get_game_mode bwand PLAYER_TURN)) then return;
+    if (sfall_func0("get_cursor_mode") != 2 or not(obj_on_screen(who))) then return;
+    block := obj_blocking_line(dude_obj,tile_num(who),1);
+    friendly := in_party(who) or (block and in_party(block));
+    aimInfo := obj_name(who)+"   "+max(0,ARG(0))+"%   "+tile_distance_objs(dude_obj,who)+" кл.";
+    aimUntil := get_uptime+600;
+    hudDirty := 1;
+end
+
+// Flood-fill once per position and AP budget. The tactical display uses
+// neighbours on the same hex grid and never draws hidden enemies.
+procedure build_zone(variable budget, variable shot) begin
+    variable frontier := temp_array(0,0);
+    variable i := 0;
+    variable t;
+    variable d;
+    variable h;
+    variable to;
+    variable blocked;
+    if (zoneCache) then free_array(zoneCache);
+    zoneCache := create_array(-1,0);
+    zoneOrigin := tile_num(dude_obj);
+    zoneAP := budget;
+    zoneAttack := shot;
+    ADD(frontier,zoneOrigin);
+    set_array(zoneCache,zoneOrigin,1);
+    while (i < len_array(frontier) and i < 1500) do begin
+        t := AT(frontier,i);
+        d := AT(zoneCache,t);
+        i += 1;
+        if (d > budget) then continue;
+        h := 0;
+        while (h < 6) do begin
+            to := tile_num_in_direction(t,h,1);
+            h += 1;
+            if (to < 0 or to >= 40000 or AT(zoneCache,to)) then continue;
+            blocked := obj_blocking_tile(to,elevation(dude_obj),0);
+            if (blocked and (obj_type(blocked) != 1 or visible_unit(blocked))) then continue;
+            set_array(zoneCache,to,d+1);
+            ADD(frontier,to);
+        end
+    end
+end
+
+procedure draw_zone begin
+    variable ap := get_critter_current_ap(dude_obj);
+    variable bonus := sfall_func0("get_combat_free_move");
+    variable attackCost := (call_offset_r3(0x478B24,dude_obj,get_attack_type,0) if unsafeOK else 0);
+    variable cap := min(20,ap+bonus);
+    variable i := 0;
+    variable t;
+    variable dx;
+    variable dy;
+    variable x;
+    variable y;
+    variable size := (4 if cap <= 10 else 2);
+    variable pos := tile_num(dude_obj);
+    variable path;
+    variable d;
+    if (not(zoneCache) or zoneOrigin != pos or zoneAP != cap or zoneAttack != attackCost) then call build_zone(cap,attackCost);
+    call line(10,11,221,"ДВИЖЕНИЕ   "+ap+" ОД   +"+bonus);
+    while (i < len_array(zoneCache)) do begin
+        t := array_key(zoneCache,i);
+        dx := t%200-pos%200;
+        dy := t/200-pos/200;
+        x := 119+(-2*dx+dy)*size;
+        y := 153+(dx+2*dy)*size/2;
+        if (x >= 8 and x < 228 and y > 34 and y < 270) then FILL(x,y,size,size,(215 if ap-max(0,AT(zoneCache,t)-1-bonus) >= attackCost else 222));
+        i += 1;
+    end
+    t := tile_under_cursor;
+    if (t >= 0 and t < 40000 and AT(zoneCache,t)) then begin
+        path := path_find_to(dude_obj,t,0);
+        t := pos;
+        i := 0;
+        while (i < len_array(path) and i < cap) do begin
+            t := tile_num_in_direction(t,AT(path,i),1);
+            dx := t%200-pos%200;
+            dy := t/200-pos/200;
+            x := 119+(-2*dx+dy)*size;
+            y := 153+(dx+2*dy)*size/2;
+            if (x >= 8 and x < 228 and y > 34 and y < 270) then FILL(x,y,size,size,220);
+            i += 1;
+        end
+    end
+    FILL(117,151,8,8,220);
+    call put(11,284,215,"Зелёный: хватит ОД на атаку. Жёлтый: только движение.",GREEN);
+end

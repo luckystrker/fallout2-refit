@@ -1,0 +1,215 @@
+// Settings live with the save. A disabled native bridge leaves the panels read-only.
+procedure setting_name(variable i) begin
+    if (i >= 20) then return "Слот "+((i-19)%10)+"   Код клавиши "+slot_code(i-20);
+    return pick_name("Интерфейс: приборы|Отряд: портреты|Бой: цифры урона|Бой: автоперезарядка|Камера: слежение|Бой: центрирование|Управление: WASD|Мир: подсветка|Сохранения: по времени|Сохранения: после боя|Сохранения: вход|Подсказки|Карта: масштаб|Профиль клавиш|Сохранения: интервал|Подсветка: двери|Подсветка: предметы|Проходы: помощь|Бой: завершение хода|Торговля: автодоплата",i);
+end
+
+procedure setting_key(variable i) begin
+    return pick_name("noHud|noParty|hideDamage|noReload|follow|fixedCam|oldKeys|noLight|noTimer|noPost|noArea|delay|zoom|preset|interval|noDoors|noItems|clearPath|autoEnd|manualPay",i);
+end
+
+procedure setting_steps(variable i) begin
+    if (i == 11 or i == 12 or i == 13) then return 3;
+    if (i == 14) then return 4;
+    return 2;
+end
+
+procedure skill_key(variable n) begin
+    // Skilldex selection keys. Use only while the game cursor is in the world.
+    if (n >= 1 and n <= 8) then begin
+        keyMap := 1+n;
+        tap_key(keyMap);
+    end
+end
+
+procedure prepare_system begin
+    variable i := 0;
+    variable n := 30;
+    if (active == RECORD) then n := 7;
+    if (active == SKILLBOOK) then n := 8;
+    if (active == SPEECH) then n := 1;
+    if (active == SAVES) then n := max(0,get_ini_setting("RefitIndex.ini|Index|Count"));
+    while (i < n and i < 1000) do begin
+        if (active != SAVES) then ADD(rows,i);
+        else if (not(bookFilter) or get_ini_setting("RefitIndex.ini|S"+i+"|Type") == bookFilter) then begin
+            if (not(GET("onlyRun")) or get_ini_setting("RefitIndex.ini|S"+i+"|Run") == GET("run")) then ADD(rows,i);
+        end
+        i += 1;
+    end
+end
+
+procedure info_page begin
+    variable i := pageStart;
+    variable n;
+    variable k;
+    variable value;
+    variable caption;
+    variable y;
+    variable id;
+    variable who := dude_obj;
+    call bezel(pick_name("ПЕРСОНАЖ|НАСТРОЙКИ|СОХРАНЕНИЯ|РАЗГОВОР|НАВЫКИ",active-RECORD));
+    if (active == SAVES) then begin
+        call btn(16,48,145,pick_name("Все|Ручные|Быстрые|Авто|Старые",bookFilter),1);
+        call btn(164,48,162,("Эта игра" if GET("onlyRun") else "Все игры"),GET("onlyRun"));
+    end
+    while (i < len_array(rows) and i < pageStart+ROWS) do begin
+        n := AT(rows,i);
+        y := 84+(i-pageStart)*34;
+        if (active == CONFIG) then caption := setting_name(n);
+        if (active == RECORD) then caption := pick_name("Сила|Восприятие|Выносливость|Харизма|Интеллект|Ловкость|Удача",n)+"  "+STAT(who,n);
+        if (active == SAVES) then caption := get_ini_string("RefitIndex.ini|S"+n+"|Title");
+        if (active == SPEECH) then caption := "История текущей беседы";
+        if (active == SKILLBOOK) then begin
+            id := atoi(AT(keys,n));
+            caption := pick_name("Подкрадывание|Взлом|Кража|Ловушки|Первая помощь|Доктор|Наука|Ремонт",n)+"  "+has_skill(who,id)+"%";
+        end
+        call btn(16,y,312,caption,i == selected);
+        i += 1;
+    end
+    call pager(len_array(rows));
+    if (narrow) then return;
+    selectwin(CARD_WIN);
+    call bezel("ПОДРОБНОСТИ");
+    if (len_array(rows)) then begin
+        n := AT(rows,selected);
+        if (active == CONFIG) then begin
+            if (n >= 20) then begin
+                call line(21,54,300,setting_name(n));
+                call btn(21,103,300,("Нажмите клавишу" if binding == n-20 else "Переназначить"),1);
+                call put(21,148,296,"Настройки своих слотов. Esc отменяет выбор. Для сброса нажмите Del.",GREEN);
+                call put(21,235,300,notice,WHITE);
+                showwin;
+                return;
+            end
+            value := GET(setting_key(n));
+            caption := ("Вкл." if value == 0 else "Выкл.");
+            if (n == 4 or n == 17 or n == 18) then caption := ("Вкл." if value else "Выкл.");
+            if (n == 11) then caption := pick_name("400 мс|300 мс|500 мс",value);
+            if (n == 12) then caption := pick_name("3x|5x|7x",value);
+            if (n == 13) then caption := pick_name("Современный|Классика|Свой",value);
+            if (n == 14) then caption := pick_name("15 мин.|5 мин.|10 мин.|30 мин.",value);
+            call put(21,54,300,setting_name(n),WHITE);
+            call btn(21,103,300,caption,1);
+            call put(21,155,300,"Нажмите на значение для смены. Параметры относятся к текущему прохождению.",GREEN);
+            if (n >= 8 and n <= 10 and not(autoMode)) then call put(21,250,300,"Запись недоступна без менеджера тестовых слотов.",WHITE);
+        end else if (active == RECORD) then begin
+            call line(21,67,300,"База: "+get_critter_base_stat(who,n));
+            call line(21,96,300,"Модификатор: "+get_critter_extra_stat(who,n));
+            call line(21,125,300,"Итог: "+STAT(who,n));
+            call line(21,178,300,"Отравление: "+STAT(who,36));
+            call line(21,207,300,"Облучение: "+STAT(who,37));
+            call line(21,236,300,"Здоровье: "+STAT(who,35)+"/"+STAT(who,7));
+            call line(21,265,300,"Класс брони: "+STAT(who,9));
+        end else if (active == SAVES) then begin
+            k := "RefitIndex.ini|S"+n+"|";
+            call line(21,64,305,get_ini_string(k+"Hero")+("    Ур. "+get_ini_setting(k+"Level") if get_ini_setting(k+"Level") > 0 else ""));
+            call line(21,95,305,get_ini_string(k+"Map"));
+            call line(21,126,305,get_ini_string(k+"Date"));
+            call line(21,151,300,get_ini_string(k+"GameDate"));
+            call line(21,177,300,get_ini_string(k+"Comment"));
+            if (get_ini_setting(k+"Preview") == 1) then sfall_func6("draw_image_scaled","Refit\\"+get_ini_setting(k+"Slot")+".pcx",0,25,199,288,180);
+            call btn(21,391,301,"Перейти к слоту",0);
+        end else if (active == SKILLBOOK) then begin
+            call line(21,65,302,"Назначить в быстрый слот");
+            call put(21,99,302,"Выберите навык и нажмите 1-0.",GREEN);
+        end else begin
+            call put(21,55,298,"Показать предыдущие реплики текущего разговора в окне Fallout.",GREEN);
+            call btn(21,140,300,"Открыть историю",0);
+        end
+    end
+    showwin;
+end
+
+procedure system_click(variable x, variable y, variable right) begin
+    variable idx;
+    variable n;
+    if (not(right) and y >= 48 and y < 70 and active == SAVES) then begin
+        if (x >= 164) then SET("onlyRun",1-GET("onlyRun"));
+        else bookFilter := (bookFilter+1)%5;
+        call reset_view;
+        return;
+    end
+    if (not(len_array(rows))) then return;
+    if (not(right) and y >= 84 and y < 424) then begin
+        idx := pageStart+(y-84)/34;
+        if (idx < len_array(rows)) then selected := idx;
+    end
+    n := AT(rows,selected);
+    if (right and active == CONFIG and y >= 103 and y < 125) then begin
+        if (n >= 20) then begin
+            binding := n-20;
+            notice := "";
+            return;
+        end
+        SET(setting_key(n),(GET(setting_key(n))+1)%setting_steps(n));
+        zoom := 3+2*GET("zoom");
+    end
+    if (active == SPEECH and unsafeOK and ((right and y >= 140 and y <= 162) or (not(right) and y >= 84 and y <= 106))) then reviewRequested := 1;
+    if (right and active == SAVES and y >= 391 and y < 413) then begin
+        idx := get_ini_setting("RefitIndex.ini|S"+n+"|Slot")-1;
+        if (idx >= 0 and idx < 1000) then metarule3(211,idx-idx%10,idx%10,0);
+    end
+end
+
+procedure save_tick begin
+    variable interval := atoi(pick_name("15|5|10|30",GET("interval")))*60000;
+    variable t := get_uptime;
+    variable slot;
+    if (not(autoMode) or (get_game_mode bwand INBATTLE) or not(FIELD) or STAT(dude_obj,35) <= 0) then return;
+    if (t-lastSave < 45000 and pendingSave != 4) then return;
+    if (not(pendingSave) and not(GET("noTimer")) and t-nextAuto >= interval) then pendingSave := 3;
+    if ((pendingSave == 1 and GET("noArea")) or (pendingSave == 2 and GET("noPost"))) then pendingSave := 0;
+    if (not(pendingSave)) then return;
+    if (get_ini_setting("RefitRun.ini|Session|Run") != GET("run")) then return;
+    slot := get_ini_setting("RefitRun.ini|Session|"+("Quick" if pendingSave == 4 else "Auto"));
+    if (slot < 501 or slot > 990 or abs(t/1000-get_ini_setting("RefitRun.ini|Session|Beat")) > 2) then return;
+    if (get_ini_setting("RefitRequest.ini|Save|Slot") > 0) then return;
+    sfall_func2("set_ini_setting","RefitRequest.ini|Save|Kind",(2 if pendingSave == 4 else 3));
+    sfall_func2("set_ini_setting","RefitRequest.ini|Save|Slot",slot);
+    slot -= 1;
+    metarule3(214,slot-slot%10,slot%10,1);
+    lastSave := t;
+    nextAuto := t;
+    pendingSave := 0;
+    keyMap := 64;
+    tap_key(64);
+    call note("Запись в слот "+(slot+1));
+end
+
+procedure slot_code(variable i) begin
+    if (GET("preset") == 2 and GET("bind"+i)) then return GET("bind"+i);
+    return i+2;
+end
+
+procedure lookup_slot(variable k) begin
+    variable i := 0;
+    while (i < 10) do begin
+        if (slot_code(i) == k) then return i;
+        i += 1;
+    end
+    return -1;
+end
+
+procedure bind_key(variable k) begin
+    variable i := 0;
+    if (k == 1) then begin
+        binding := -1;
+        return;
+    end
+    if (k == 211) then k := binding+2;
+    if (k < 2 or (k >= 59 and k <= 68) or k == 23 or k == 25 or k == 29 or k == 42 or k == 56 or k == 54 or k == 30 or k == 17 or k == 31 or k == 32 or k == 47 or k == 57 or k == 28) then begin
+        notice := "Клавиша занята игрой";
+        return;
+    end
+    while (i < 10) do begin
+        if (i != binding and (GET("bind"+i) == k or (not(GET("bind"+i)) and k == i+2))) then begin
+            notice := "Уже занято слотом "+((i+1)%10);
+            return;
+        end
+        i += 1;
+    end
+    SET("bind"+binding,k);
+    SET("preset",2);
+    notice := "Сохранено";
+    binding := -1;
+end

@@ -1,0 +1,425 @@
+// One dispatcher owns the two panels and routes input to the foreground mode.
+procedure resolve_mode(variable mode) begin
+    if (mode bwand COUNTER) then return active;
+    if (mode bwand TRADE) then return BARTERING;
+    if (mode bwand LOOT) then return LOOTING;
+    if (mode bwand BAG) then return ITEMS;
+    if (mode bwand MAPVIEW) then return LOCAL;
+    if (mode bwand SKILLS) then return SKILLBOOK;
+    if (mode bwand PIP) then return JOURNAL;
+    if (mode bwand (SAVING bwor LOADING)) then return SAVES;
+    if (mode bwand CHARACTER) then return RECORD;
+    if (mode bwand OPTIONS_MENU) then return CONFIG;
+    if (mode bwand DIALOGUE) then return SPEECH;
+    if (mode bwand MAPMODE) then return WORLD;
+    return 0;
+end
+
+procedure clear_windows begin
+    call hide_atlas;
+    if (active) then begin
+        deletewin(LIST_WIN);
+        if (not(narrow)) then deletewin(CARD_WIN);
+    end
+    if (rack) then deletewin(RACK_WIN);
+    rack := 0;
+    deferredTrade := 0;
+    if (side) then deletewin(SIDE_WIN);
+    if (hud) then deletewin(HUD_WIN);
+    side := 0;
+    hud := 0;
+    active := 0;
+    dirty := 0;
+    typing := 0;
+    cursorSlot := 0;
+    binding := -1;
+    reviewRequested := 0;
+    clicked := 0;
+    downIndex := -1;
+end
+
+procedure paint begin
+    variable n;
+    if (not(active)) then return;
+    dirty := 0;
+    rows := temp_array(0,0);
+    owners := temp_array(0,0);
+    selectwin(LIST_WIN);
+    setfont(101);
+    if (active <= BARTERING) then call collect_inventory;
+    else if (active == JOURNAL or active == WORLD) then call collect_book;
+    else if (active >= RECORD) then call prepare_system;
+    n := len_array(rows);
+    selected := max(0,min(selected,n-1));
+    pageStart := (selected/ROWS)*ROWS;
+    if (active <= BARTERING) then call inventory_page;
+    else if (active == JOURNAL or active == WORLD) then call book_page;
+    else if (active == LOCAL) then call local_page;
+    else call info_page;
+    lastRead := get_uptime;
+end
+
+procedure open_panels(variable screen) begin
+    variable winType := atoi(AT(orders,screen));
+    variable edge := (get_screen_width-640)/2;
+    variable gap := 9;
+    variable width := 640;
+    if (winType >= 0 and WIN(winType,0) == 1) then begin
+        edge := WIN(winType,1);
+        width := WIN(winType,3);
+    end
+    if (screen <= BARTERING) then gap := 64;
+    listX := edge-W-gap;
+    cardX := edge+width+gap;
+    panelY := (get_screen_height-H)/2;
+    if (panelY < 0 or listX < 0) then return;
+    narrow := cardX+W > get_screen_width;
+    rackX := listX-W-6;
+    rack := (screen <= BARTERING and rackX >= 0);
+    rackView := screen == LOOTING;
+    rackPage := 0;
+    if (rack) then CREATE(RACK_WIN,rackX,panelY);
+    CREATE(LIST_WIN,listX,panelY);
+    if (not(narrow)) then CREATE(CARD_WIN,cardX,panelY);
+    active := screen;
+    call reset_view;
+    ownerIndex := max(0,pendingKey-1);
+    pendingKey := 0;
+    recipient := (1 if active == ITEMS and len_array(PARTY)>1 else 0);
+    leftSide := active == ITEMS;
+    groupView := 0;
+    searchText := "";
+    category := 0;
+    favoriteMode := 0;
+    bookFilter := (1 if active == JOURNAL else 0);
+    if (active == JOURNAL) then begin
+        SET("unread",0);
+        questBlink := 0;
+    end
+    if (active == BARTERING) then begin
+        tradeStamp := 0;
+        tradeValue := 0;
+        tradeCost := 0;
+        deferBalance := 0;
+    end
+    if (active != BARTERING and active != SPEECH) then resize_array(dialogLog,0);
+    call paint;
+end
+
+procedure on_mode begin
+    variable m := get_game_mode;
+    variable screen := resolve_mode(m);
+    if (ARG(0)) then begin
+        call clear_windows;
+        return;
+    end
+    if (m bwand COUNTER) then return;
+    if ((m bwand MAPMODE) and not(ARG(1) bwand MAPMODE)) then call travel_sample(0);
+    if (not(m bwand MAPMODE) and (ARG(1) bwand MAPMODE)) then call travel_sample(1);
+    if (active == BARTERING and screen != BARTERING) then begin
+        call deliver_returns;
+        tradeSeller := 0;
+        tradeBuyer := 0;
+        selectedPayee := 0;
+        resize_array(debts,0);
+        deferBalance := 0;
+    end
+    if (screen == active and active) then begin
+        dirty := 1;
+        return;
+    end
+    call clear_windows;
+    // The barter notification precedes construction of the native target table.
+    if (screen == BARTERING) then deferredTrade := 1;
+    else if (screen) then call open_panels(screen);
+    hudDirty := 1;
+end
+
+procedure on_mouse begin
+    variable b := ARG(1);
+    variable right;
+    variable x;
+    variable y;
+    variable mx := get_mouse_x;
+    variable my := get_mouse_y;
+    if (atlas or (get_game_mode bwand COUNTER)) then return;
+    if (not(active)) then begin
+        if (FIELD) then begin
+            if (b == 2) then begin
+                if (ARG(0)) then begin
+                    midX := mx;
+                    midY := my;
+                    dragTime := get_uptime;
+                end else begin
+                    if (dragTime and get_uptime-dragTime < 200 and get_ini_setting("ddraw.ini|Input|MiddleMouse") <= 0) then toggle_active_hand;
+                    dragTime := 0;
+                end
+            end else if (not(ARG(0))) then begin
+                if (b == 0 and not(ALT) and (not(side) or mx < sideX or my > sideY+345) and my < hudY and not(get_game_mode bwand INBATTLE) and sfall_func0("get_cursor_mode") == 0) then begin
+                    routeTile := tile_under_cursor;
+                    routeTime := get_uptime;
+                end
+                call field_click(mx,my,b);
+            end
+        end
+        return;
+    end
+    x := mx-listX;
+    y := my-panelY;
+    right := (not(narrow) and mx >= cardX and mx < cardX+W);
+    if (right) then x := mx-cardX;
+    if (ARG(0)) then begin
+        downIndex := -1;
+        if (active <= BARTERING and x >= 0 and x < W and not(right) and y >= 136 and y < 426) then downIndex := pageStart+(y-136)/29;
+        return;
+    end
+    dirty := 1;
+    if (rack and mx >= rackX and mx < rackX+W and y >= 0 and y < H) then begin
+        call rack_click(mx-rackX,y);
+        downIndex := -1;
+        return;
+    end
+    if (b > 1 or x < 0 or x >= W or y < 0 or y >= H) then return;
+    if (active <= WORLD and not(right) and y >= 43 and y < 66) then begin
+        if (x >= 300) then searchText := "";
+        else if (x >= 249) then latin := 1-latin;
+        typing := x < 300;
+        call reset_view;
+        return;
+    end
+    typing := 0;
+    call paint;
+    dirty := 1;
+    if (active != LOCAL and not(right) and y >= 438 and y < 460) then begin
+        if (x < 98 and pageStart > 0) then selected := pageStart-ROWS;
+        if (x >= 247 and pageStart+ROWS < len_array(rows)) then selected := pageStart+ROWS;
+        return;
+    end
+    if (active <= BARTERING) then begin
+        if (downIndex >= 0 and downIndex < len_array(rows) and right and y >= 144 and y < 166) then begin
+            selected := downIndex;
+            call row_action((2 if SHIFT else (1 if CTRL else 0)));
+        end else call inv_click(x,y,right,b);
+    end else if (active <= WORLD) then call book_click(x,y,right);
+    else if (active == LOCAL) then begin
+        if (y >= 428) then zoom := max(1,min(9,zoom+(2 if x >= 236 else -2)));
+    end else call system_click(x,y,right);
+    downIndex := -1;
+end
+
+procedure on_key begin
+    variable k := ARG(1);
+    variable press := ARG(0);
+    variable number := k >= 2 and k <= 11;
+    variable old := GET("preset") == 1;
+    if (k == 29 or k == 157) then ctrlHeld := press;
+    if (atlas == 1 and not(press) and (k == 50 or k == 56 or k == 184)) then call hide_atlas;
+    if (keyMap and k == keyMap) then begin
+        if (not(press)) then keyMap := 0;
+        return;
+    end
+    if (not(press) and AT(held,k)) then begin
+        set_array(held,k,0);
+        set_sfall_return(102);
+        return;
+    end
+    if (get_game_mode bwand COUNTER) then return;
+    if (not(active)) then begin
+        if (FIELD) then call field_key(k,press);
+        return;
+    end
+    if (not(press)) then return;
+    if (active == LOCAL and (k == 57 or (atlas and k == 1))) then begin
+        if (atlas) then call hide_atlas;
+        else call draw_atlas(1);
+    end else if (active == LOCAL and (k == 12 or k == 13)) then begin
+        zoom := max(1,min(9,zoom+(2 if k == 13 else -2)));
+        if (atlas) then call draw_atlas(1);
+    end else if (binding >= 0 and active == CONFIG) then call bind_key(k);
+    else if (typing) then call type_search(k);
+    else if (active <= WORLD and CTRL and k == 33) then begin
+        typing := 1;
+        dirty := 1;
+    end else if (k == 1 and (contextOpen or quantity or cursorSlot)) then begin
+        contextOpen := 0;
+        cursorSlot := 0;
+        quantity := 0;
+        notice := "";
+    end else if (k == 1) then return;
+    else if (number and (cursorSlot or active == SKILLBOOK)) then begin
+        SET(slot_key(k-2),(cursorSlot if cursorSlot else 0-selected-1));
+        cursorSlot := 0;
+        call note("Назначено: "+((k-1)%10));
+    end else if (number and active <= BARTERING and k <= 8 and not(old)) then begin
+        category := k-2;
+        call reset_view;
+    end else if (k == 26) then selected := max(0,selected-1);
+    else if (k == 27) then selected += 1;
+    else if ((k == 23 and active == ITEMS) or ((k == 25 or k == 44) and active == JOURNAL) or (k == 31 and active == SKILLBOOK)) then tap_key(1);
+    else return;
+    dirty := 1;
+    set_array(held,k,1);
+    set_sfall_return(102);
+end
+
+procedure field_key(variable k, variable press) begin
+    variable now := get_uptime;
+    if (k == 56 or k == 184) then hudDirty := 1;
+    if (k == 42) then begin
+        if (press) then shiftStart := now;
+        else if (now-shiftStart < 260) then lit := 1-lit;
+    end
+    if (not(press)) then return;
+    if (k == 64 and autoMode) then begin
+        if (not(get_game_mode bwand INBATTLE)) then pendingSave := 4;
+    end else if (k == 1 and quickMode) then quickMode := 0;
+    else if (GET("preset") != 1 and lookup_slot(k) >= 0) then begin
+        if (CTRL) then return;
+        call use_slot(lookup_slot(k),0);
+    end else if (k == 199 and unsafeOK) then FOCUS(tile_num(dude_obj));
+    else if (k == 50 and ALT) then begin
+        call observe_tile;
+        call draw_atlas(0);
+    end
+    else if (k == 38 and ALT) then expanded := 1-expanded;
+    else if (unsafeOK and not(GET("oldKeys")) and GET("preset") != 1 and (k == 17 or k == 30 or k == 31 or k == 32) and not(CTRL or ALT)) then lastUser := now;
+    else return;
+    set_array(held,k,1);
+    set_sfall_return(102);
+    hudDirty := 1;
+end
+
+procedure field_tick begin
+    variable t := get_uptime;
+    variable dx;
+    variable dy;
+    if (sfall_func0("intface_is_hidden") or get_screen_width < 1160 or get_screen_height < 570) then begin
+        if (hud or side) then call clear_windows;
+        return;
+    end
+    if (not(hud) and not(GET("noHud"))) then begin
+        hudX := 7;
+        hudY := get_screen_height-225;
+        if (get_screen_width >= 1920) then hudY := get_screen_height-123;
+        sfall_func5("create_win",HUD_WIN,hudX,hudY,622,118);
+        hud := 1;
+        hudDirty := 1;
+    end
+    if (not(side) and not(GET("noParty"))) then begin
+        sideX := get_screen_width-249;
+        sideY := 9;
+        sfall_func5("create_win",SIDE_WIN,sideX,sideY,242,345);
+        side := 1;
+        hudDirty := 1;
+    end
+    if (t-nextFrame > 40 and unsafeOK and not(GET("oldKeys")) and GET("preset") != 1 and not(CTRL or ALT)) then begin
+        dx := key_pressed(32)-key_pressed(30);
+        dy := key_pressed(31)-key_pressed(17);
+        if (dragTime) then begin
+            dx := max(-1,min(1,(midX-get_mouse_x)/4));
+            dy := max(-1,min(1,(midY-get_mouse_y)/4));
+            midX := get_mouse_x;
+            midY := get_mouse_y;
+        end
+        if (dx or dy) then begin
+            call_offset_v2(0x4826C0,dx,dy);
+            lastUser := t;
+        end
+        nextFrame := t;
+    end
+    if (t-nextCheck > 240) then begin
+        if (GET("follow") and unsafeOK and lastPosition != tile_num(dude_obj) and t-lastUser > 1800) then FOCUS(tile_num(dude_obj));
+        call observe_tile;
+        if (atlas == 1 and t-atlasTime > 300) then call draw_atlas(0);
+        call world_tick;
+        call assist_path;
+        call deliver_returns;
+        if (pendingReload and not(get_game_mode bwand INBATTLE)) then call reload_party;
+        if (get_sfall_global_int("RftLvl02") != get_pc_stat(1)) then set_sfall_global("RftLvl02",get_pc_stat(1));
+        call save_tick;
+        nextCheck := t;
+    end
+    if (hudDirty or t-lastHud > 370) then begin
+        call redraw_hud;
+        call redraw_side;
+        lastHud := t;
+        hudDirty := 0;
+    end
+end
+
+procedure start begin
+    if (game_loaded) then begin
+        prefs := load_array("refit.v2");
+        if (not(prefs)) then begin
+            prefs := create_array(-1,0);
+            save_array("refit.v2",prefs);
+        end
+        events := create_array(0,0);
+        members := create_array(0,0);
+        qData := create_array(0,0);
+        mapCache := create_array(0,0);
+        held := create_array(256,0);
+        statuses := create_array(-1,0);
+        dialogLog := create_array(0,0);
+        highlighted := create_array(-1,0);
+        objectList := create_array(0,0);
+        debts := create_array(0,0);
+        pendingReturns := create_array(0,0);
+        keys := string_split("8|9|10|11|6|7|12|13","|");
+        fix_array(keys);
+        orders := string_split("-1|0|0|0|2|3|8|5|7|-1|1|6","|");
+        fix_array(orders);
+        unsafeOK := get_ini_setting("Refit.ini|Profile|Engine") == 1 and get_ini_setting("ddraw.ini|Debugging|AllowUnsafeScripting") > 0;
+        autoMode := get_ini_setting("Refit.ini|Profile|Auto") == 1;
+        if (not(GET("run"))) then SET("run",max(1,get_uptime bwand 0x7FFFFFFF));
+        set_sfall_global("RftRun02",GET("run"));
+        set_sfall_global("RftLvl02",get_pc_stat(1));
+        if (unsafeOK) then sfall_func2("set_ini_setting","RefitActive.ini|Play|Run",GET("run"));
+        if (autoMode) then begin
+            sfall_func2("set_ini_setting","RefitRequest.ini|Save|Run",GET("run"));
+        end
+        zoom := 3+2*GET("zoom");
+        questBlink := GET("unread");
+        lastSave := get_uptime;
+        nextAuto := lastSave;
+        call init_quests;
+        register_hook_proc(31,on_mode);
+        register_hook_proc(20,on_mouse);
+        register_hook_proc(19,on_key);
+        register_hook_proc(10,on_price);
+        register_hook_proc(9,on_remove);
+        register_hook_proc(29,quest_event);
+        register_hook_proc(27,turn_change);
+        register_hook_proc(5,damage_event);
+        register_hook_proc(0,on_aim);
+        set_global_script_type(1);
+        set_global_script_repeat(3);
+        call note("Refit   I: инвентарь   Z: журнал   Esc: настройки");
+    end else if (prefs and not(tickGuard)) then begin
+        tickGuard := 1;
+        if (deferredTrade and (get_game_mode bwand TRADE) and WIN(0,0) == 1) then begin
+            deferredTrade := 0;
+            call open_panels(BARTERING);
+        end
+        if (reviewRequested and active == SPEECH and not(reviewBusy)) then begin
+            reviewRequested := 0;
+            reviewBusy := 1;
+            call_offset_v0(0x445CA0);
+            reviewBusy := 0;
+        end
+        call hover_update;
+        if (active) then begin
+            if (active == BARTERING and not(get_game_mode bwand COUNTER)) then begin
+                call deliver_returns;
+                if (deferBalance and get_uptime-deferBalance > 380 and not(GET("manualPay"))) then begin
+                    deferBalance := 0;
+                    balancing := 1;
+                    call balance_offer;
+                    balancing := 0;
+                end
+            end
+            if (dirty and not(atlas) and not(get_game_mode bwand COUNTER)) then call paint;
+        end else if (FIELD) then call field_tick;
+        tickGuard := 0;
+    end
+end

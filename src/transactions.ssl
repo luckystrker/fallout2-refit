@@ -1,0 +1,357 @@
+// Use the engine move operation. Do not emulate inventory changes by cloning items.
+// A stack pointer may no longer exist after a successful move.
+procedure transact(variable who, variable target, variable it, variable n) begin
+    if (not(unsafeOK) or (get_game_mode bwand INBATTLE)) then begin
+        call note("Перенос доступен вне боя в профиле RP");
+        return 0;
+    end
+    if (not(who) or not(target) or who == target or not(it) or n <= 0 or QTY(who,it) < n) then begin
+        call note("Выберите другого получателя");
+        return 0;
+    end
+    if (FLAGS(it) bwand FLAG_WORN) then begin
+        call note("Сначала снимите предмет");
+        return 0;
+    end
+    if (in_party(target) and WEIGHT(it)*n > free_space(target)) then begin
+        call note("Перегруз. Выберите получателя. Свободно: "+free_space(target));
+        return 0;
+    end
+    if (MOVE_ITEM(who,target,it,n) != 0) then begin
+        call note("Игра запретила перенос");
+        return 0;
+    end
+    return 1;
+end
+
+procedure refresh_items begin
+    quantity := 0;
+    contextOpen := 0;
+    dirty := 1;
+    clicked := 0;
+    if (active >= ITEMS and active <= BARTERING) then sfall_func1("inventory_redraw",(-1 if active != ITEMS else 0));
+end
+
+procedure loot_allowed begin
+    variable obj := sfall_func0("loot_obj");
+    if (not(unsafeOK) or not(obj) or STEALING or read_int(0x59E948) != 0) then return 0;
+    if (obj_type(obj) == 1) then return (critter_state(obj) bwand 1) or in_party(obj);
+    return obj_type(obj) == 0 and obj_item_subtype(obj) == 1;
+end
+
+procedure transfer(variable amount) begin
+    variable it := AT(rows,selected);
+    variable who := AT(owners,selected);
+    variable to := destObj;
+    if (not(it) or not(who)) then return;
+    if (active == LOOTING and not(leftSide) and (not(loot_allowed) or who != source_for_view)) then begin
+        call note("Особый обыск. Используйте окно игры");
+        return;
+    end
+    if (active == BARTERING) then begin
+        if (not(unsafeOK) or tradeParty or not(FROM_NPC) or not(FROM_HERO)) then return;
+        if (read_int(0x59E948) or read_int(0x59E96C)) then begin
+            call note("Вложенные вещи и обмен спутника через героя");
+            return;
+        end
+        to := (FROM_HERO if leftSide else FROM_NPC);
+        if (leftSide and who != dude_obj) then begin
+            call contribute(who,it,amount);
+            call refresh_items;
+            return;
+        end
+        if (not(leftSide) and destObj != dude_obj and not(simple_stack(it))) then begin
+            call note("Сложный предмет должен получить герой");
+            return;
+        end
+    end
+    if (transact(who,to,it,amount)) then begin
+        call note("Перемещено: "+amount);
+        if (active == BARTERING and not(leftSide)) then selectedPayee := recipient;
+    end
+    call refresh_items;
+end
+
+procedure batch_move begin
+    variable allLoot := active == LOOTING;
+    variable who;
+    variable to;
+    variable i;
+    variable it;
+    variable n;
+    variable moved := 0;
+    variable total := 0;
+    if (not(unsafeOK) or (get_game_mode bwand INBATTLE)) then return;
+    if (allLoot) then begin
+        if (not(loot_allowed)) then begin
+            call note("Здесь нужен обычный обыск");
+            return;
+        end
+        who := sfall_func0("loot_obj");
+        to := destObj;
+        if (TOTAL_WEIGHT(who) > free_space(to)) then begin
+            call note("Не хватает места. Смените получателя");
+            return;
+        end
+    end else begin
+        if (active != BARTERING or tradeParty or read_int(0x59E96C)) then return;
+        who := dude_obj;
+        to := FROM_HERO;
+    end
+    if (not(who) or not(to) or who == to) then return;
+    i := SIZE(who);
+    while (i > 0) do begin
+        i -= 1;
+        it := INV(who,i);
+        if (not(it) or (FLAGS(it) bwand (FLAG_WORN bwor 1))) then continue;
+        if (not(allLoot) and (not(marked(it)) or obj_pid(it) == MONEY or obj_item_subtype(it) == 1)) then continue;
+        n := QTY(who,it);
+        total += n;
+        if (transact(who,to,it,n)) then moved += n;
+    end
+    call refresh_items;
+    call note("Перемещено "+moved+" из "+total);
+end
+
+procedure on_price begin
+    variable diff;
+    if (not(get_game_mode bwand TRADE)) then return;
+    tradeParty := ARG(9);
+    tradeSeller := ARG(6);
+    tradeBuyer := ARG(3);
+    if (tradeParty) then return;
+    if (ARG(2) != tradeCost or ARG(7) != tradeValue) then begin
+        tradeStamp := 0;
+        if (not(balancing) and not(ARG(8))) then deferBalance := get_uptime;
+    end
+    tradeCost := ARG(2);
+    tradeValue := ARG(7);
+    diff := tradeValue-tradeCost;
+    if (ARG(8) and diff > 0) then begin
+        if (tradeStamp == 0 or get_uptime-tradeStamp > 8000) then begin
+            tradeStamp := get_uptime;
+            call note("Потеря "+diff+". Повторите предложение для подтверждения");
+            set_sfall_return(2147483647);
+        end else tradeStamp := 0;
+    end
+    dirty := 1;
+end
+
+procedure balance_offer begin
+    variable delta := tradeCost-tradeValue;
+    variable who;
+    variable to;
+    variable cash;
+    variable n;
+    variable direction;
+    if (not(unsafeOK) or tradeParty or not(FROM_NPC) or not(FROM_HERO) or delta == 0) then return;
+    direction := delta > 0;
+    who := (dude_obj if direction else read_int(0x59E81C));
+    to := (FROM_HERO if direction else FROM_NPC);
+    if (not(who)) then return;
+    n := abs(delta);
+    // First unwind excess cash on the opposite table after an edit.
+    n := n-cash_move((FROM_NPC if direction else FROM_HERO),(read_int(0x59E81C) if direction else dude_obj),n);
+    if (n > 0) then n := n-cash_move(who,to,n);
+    if (direction and n > 0) then n := n-fund_from_party(n);
+    call refresh_items;
+    if (n) then call note(("Не хватает "+n if direction else "Торговцу не хватает "+n));
+    else call note("Суммы выровнены. Подтвердите обмен в центре");
+end
+
+procedure row_action(variable cmd) begin
+    variable it;
+    variable who;
+    variable key;
+    variable amount;
+    if (selected >= len_array(rows)) then return;
+    it := AT(rows,selected);
+    who := AT(owners,selected);
+    if (not(it) or not(who)) then return;
+    amount := QTY(who,it);
+    contextOpen := 0;
+    if (cmd == 0) then call transfer(1);
+    if (cmd == 1) then quantity := 1;
+    if (cmd == 2) then call transfer(amount);
+    if (cmd == 3) then call rotate_pref("fav"+obj_pid(it),2);
+    if (cmd == 5 or cmd == 6) then begin
+        if (quest_item(it) or obj_pid(it) == MONEY or GET("fav"+obj_pid(it))) then begin
+            call note("Защищённый предмет");
+            return;
+        end
+        key := ("junk"+obj_pid(it) if cmd == 6 else "one"+ID(it)+"/"+obj_pid(it));
+        SET(key,1-GET(key));
+    end
+    if (cmd == 7) then begin
+        cursorSlot := obj_pid(it);
+        call note("Нажмите номер слота 1-0");
+    end
+end
+
+procedure inv_click(variable x, variable y, variable right, variable button) begin
+    variable idx;
+    variable it;
+    variable who;
+    if (not(right)) then begin
+        if (y >= 68 and y < 90) then begin
+            if (x < 133) then category := (category+1)%7;
+            else if (x < 234) then call rotate_pref("sort"+active,6);
+            else if (x < 271) then call rotate_pref("rev"+active,2);
+            else favoriteMode := (favoriteMode+1)%3;
+            call reset_view;
+        end
+        if (y >= 93 and y < 115) then begin
+            if (x >= 221) then begin
+                if (active == ITEMS) then groupView := 1-groupView;
+                else leftSide := 1-leftSide;
+            end else begin
+                if (active == ITEMS or leftSide) then ownerIndex := (ownerIndex+1)%len_array(PARTY);
+                else recipient := (recipient+1)%len_array(PARTY);
+                groupView := 0;
+            end
+            call reset_view;
+        end
+        if (y < 136 or y >= 426) then return;
+        idx := pageStart + (y-136)/29;
+        if (idx >= len_array(rows)) then return;
+        it := AT(rows,idx);
+        who := AT(owners,idx);
+        selected := idx;
+        quantity := 0;
+        notice := "";
+        contextOpen := button == 1;
+        if (contextOpen) then return;
+        if (CTRL) then quantity := 1;
+        else if (SHIFT) then call row_action(2);
+        else if (clicked == it and get_uptime-lastClickTime < 320) then begin
+            call row_action(0);
+            return;
+        end
+        clicked := it;
+        lastClickTime := get_uptime;
+        return;
+    end
+    if (contextOpen) then begin
+        contextOpen := 0;
+        if (x >= 37 and x <= 303 and y >= 180 and y < 305) then call row_action((y-180)/25);
+        return;
+    end
+    if (y >= 393 and y < 416 and not(quantity) and active == BARTERING) then begin
+        call balance_offer;
+        return;
+    end
+    if (selected >= len_array(rows)) then return;
+    if (y >= 144 and y < 166) then compareHand := 3-compareHand;
+    if (y >= 317 and y < 340) then begin
+        if (x < 117) then recipient := (recipient+1)%len_array(PARTY);
+        else if (x < 222) then compareHand := 3-compareHand;
+        else call row_action(3);
+    end
+    if (y >= 342 and y < 365) then call row_action((5 if x < 169 else 6));
+    if (y >= 367 and y < 390) then begin
+        if (x < 170) then call row_action(1);
+        else if (active == ITEMS) then call row_action(7);
+        else call batch_move;
+    end
+    if (quantity and y >= 393 and y < 416) then begin
+        if (x >= 186) then call transfer(quantity);
+        else begin
+            quantity += ((10 if SHIFT else 1)*(1 if x >= 139 else -1));
+            quantity := max(1,min(quantity,QTY(AT(owners,selected),AT(rows,selected))));
+        end
+    end
+end
+
+// Keep the engine's barter tables authoritative. Debt rows are scoped to one
+// transaction. Never retain pointers to items which the engine may have merged.
+procedure simple_stack(variable it) begin
+    if (obj_pid(it) == MONEY) then return 1;
+    if (obj_item_subtype(it) != 2 and obj_item_subtype(it) != 5) then return 0;
+    return not(quest_item(it)) and get_script(it) == 0 and not(sfall_func2("get_object_data",it,60));
+end
+
+procedure cash_move(variable who, variable dest, variable amount) begin
+    variable cash;
+    variable n;
+    if (not(who) or not(dest) or amount <= 0) then return 0;
+    cash := obj_carrying_pid_obj(who,MONEY);
+    if (not(cash)) then return 0;
+    n := min(amount,QTY(who,cash));
+    if (transact(who,dest,cash,n)) then return n;
+    return 0;
+end
+
+procedure contribute(variable who, variable it, variable amount) begin
+    variable pid := obj_pid(it);
+    if (not(simple_stack(it)) or not(in_party(who)) or not(FROM_HERO)) then begin
+        call note("Передайте эту вещь герою перед сделкой");
+        return 0;
+    end
+    if (not(transact(who,FROM_HERO,it,amount))) then return 0;
+    ADD(debts,who);
+    ADD(debts,pid);
+    ADD(debts,amount);
+    return amount;
+end
+
+procedure fund_from_party(variable need) begin
+    variable a := PARTY;
+    variable i := 0;
+    variable who;
+    variable paid := 0;
+    variable cash;
+    while (paid < need and i < len_array(a)) do begin
+        who := AT(a,i);
+        i += 1;
+        if (who == dude_obj) then continue;
+        cash := obj_carrying_pid_obj(who,MONEY);
+        if (cash) then paid += contribute(who,cash,min(need-paid,QTY(who,cash)));
+    end
+    return paid;
+end
+
+procedure queue_return(variable who, variable pid, variable amount) begin
+    ADD(pendingReturns,who);
+    ADD(pendingReturns,pid);
+    ADD(pendingReturns,amount);
+end
+
+procedure on_remove begin
+    variable table := ARG(0);
+    variable it := ARG(1);
+    variable dest := ARG(4);
+    variable n := ARG(2);
+    variable i;
+    variable amount;
+    if (not(unsafeOK) or not(it) or tradeParty or not(table) or not(dest)) then return;
+    if (table == tradeBuyer and dest == dude_obj and selectedPayee > 0 and obj_pid(it) != MONEY and simple_stack(it)) then begin
+        call queue_return(member_at(selectedPayee),obj_pid(it),n);
+    end
+    if (table != tradeSeller or not(len_array(debts))) then return;
+    i := len_array(debts)-3;
+    while (i >= 0 and n > 0) do begin
+        if (AT(debts,i+1) == obj_pid(it) and AT(debts,i+2)>0) then begin
+            amount := min(n,AT(debts,i+2));
+            set_array(debts,i+2,AT(debts,i+2)-amount);
+            if (dest == dude_obj) then call queue_return(AT(debts,i),obj_pid(it),amount);
+            n -= amount;
+        end
+        i -= 3;
+    end
+end
+
+procedure deliver_returns begin
+    variable i := 0;
+    variable it;
+    variable who;
+    variable n;
+    if (not(len_array(pendingReturns))) then return;
+    while (i < len_array(pendingReturns)) do begin
+        who := AT(pendingReturns,i);
+        it := obj_carrying_pid_obj(dude_obj,AT(pendingReturns,i+1));
+        n := AT(pendingReturns,i+2);
+        if (not(in_party(who)) or not(it) or not(transact(dude_obj,who,it,n))) then call note("Получатель недоступен. Проверьте вещи героя");
+        i += 3;
+    end
+    resize_array(pendingReturns,0);
+end

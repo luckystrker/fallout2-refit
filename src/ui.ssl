@@ -1,0 +1,160 @@
+procedure put(variable x, variable y, variable span, variable value, variable ink) begin
+    gotoxy(x,y);
+    settextflags(textdirect bwor textnofill bwor ink);
+    printrect("" + value,span,justifyleft);
+end
+
+// Fit the original art into the available box, preserving aspect ratio.
+procedure icon(variable item, variable x, variable y, variable w, variable h) begin
+    variable fid := DATA(item,124);
+    variable size;
+    variable sw;
+    variable sh;
+    variable dw := w;
+    variable dh := h;
+    if (fid <= 0) then return;
+    size := sfall_func3("art_frame_data",fid,0,0);
+    if (not(size)) then return;
+    sw := get_array(size,0);
+    sh := get_array(size,1);
+    if (sw <= 0 or sh <= 0) then return;
+    if (sw*h > sh*w) then dh := sh*w/sw;
+    else dw := sw*h/sh;
+    if (dw > 0 and dh > 0) then
+        sfall_func6("draw_image_scaled",fid,0,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+end
+
+procedure bezel(variable title) begin
+    // Stepped metal rim around a recessed phosphor display.
+    FILL(0,0,W,H,15);
+    FILL(1,1,W-3,H-3,6);
+    FILL(3,3,W-6,H-6,11);
+    FILL(7,7,W-14,H-14,13);
+    FILL(8,8,W-16,H-16,78);
+    FILL(11,11,W-22,H-22,99);
+    FILL(15,15,W-30,22,93);
+    FILL(19,21,5,9,215);
+    FILL(15,39,W-30,1,88);
+    call put(32,19,256,title,GOLD);
+    call put(282,19,52,"REFIT",GREEN);
+end
+
+
+procedure cut(variable value, variable width) begin
+    variable t := "" + value;
+    if (TX(t) <= width) then return t;
+    while (strlen(t) > 0 and TX(t + "...") > width) do t := substr(t,0,strlen(t)-1);
+    return t + "...";
+end
+
+procedure line(variable x, variable y, variable width, variable value) begin
+    call put(x,y,width,cut(value,width-1),WHITE);
+end
+
+procedure btn(variable x, variable y, variable width, variable label, variable chosen) begin
+    FILL(x,y,width,22,(88 if chosen else 92));
+    if (chosen) then FILL(x,y,3,22,215);
+    call line(x+5,y+5,width-9,label);
+end
+
+procedure note(variable msg) begin
+    notice := msg;
+    if (len_array(events) >= 64) then begin
+        variable i := 1;
+        while (i < 64) do begin
+            set_array(events,i-1,AT(events,i));
+            i += 1;
+        end
+        resize_array(events,63);
+    end
+    ADD(events,msg);
+    hudDirty := 1;
+end
+
+procedure norm(variable value) begin
+    variable lo := "абвгдежзийклмнопрстуфхцчшщъыьэюяееabcdefghijklmnopqrstuvwxyz";
+    variable hi := "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЁёABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    variable i := 0;
+    variable t := "";
+    variable p;
+    variable ch;
+    while (i < strlen(value)) do begin
+        ch := substr(value,i,1);
+        p := FIND(hi,ch);
+        if (ch != " ") then t += (substr(lo,p,1) if p >= 0 else ch);
+        i += 1;
+    end
+    return t;
+end
+
+procedure match(variable value) begin
+    if (searchText == "") then return 1;
+    return FIND(norm(value),norm(searchText)) >= 0;
+end
+
+procedure reset_view begin
+    selected := 0;
+    contextOpen := 0;
+    quantity := 0;
+    notice := "";
+    dirty := 1;
+end
+
+procedure find_bar begin
+    call btn(16,43,230,("Поиск  Ctrl+F" if searchText == "" and not(typing) else searchText + ("_" if typing else "")),typing);
+    call btn(249,43,48,("EN" if latin else "РУ"),typing);
+    call btn(300,43,28," X",0);
+end
+
+procedure pager(variable n) begin
+    if (pageStart > 0) then call btn(16,438,81,"< Назад",0);
+    call line(111,443,130,"Стр. " + (pageStart/ROWS+1) + " / " + ((n+ROWS-1)/ROWS if n else 1));
+    if (pageStart+ROWS < n) then call btn(247,438,81,"Далее >",0);
+    showwin;
+end
+
+procedure type_search(variable k) begin
+    variable s := ("qwertyuiop[]asdfghjkl;'zxcvbnm,." if latin else "йцукенгшщзхъфывапролджэячсмитьбю");
+    variable c := "";
+    if (k == 1 or k == 28) then begin
+        typing := 0;
+        dirty := 1;
+        return;
+    end
+    if (k == 15) then latin := 1-latin;
+    if (k == 14 and strlen(searchText) > 0) then searchText := substr(searchText,0,strlen(searchText)-1);
+    if (k >= 2 and k <= 11) then c := substr("1234567890",k-2,1);
+    if (k >= 16 and k <= 27) then c := substr(s,k-16,1);
+    if (k >= 30 and k <= 40) then c := substr(s,k-18,1);
+    if (k >= 44 and k <= 52) then c := substr(s,k-21,1);
+    if (k == 41 and not(latin)) then c := "ё";
+    if (k == 57) then c := " ";
+    if (k == 12) then c := "-";
+    if (strlen(searchText) < 24) then searchText += c;
+    call reset_view;
+end
+
+procedure push_value(variable seq, variable val) begin
+    variable n := len_array(seq);
+    resize_array(seq,n+1);
+    set_array(seq,n,val);
+end
+
+procedure pick_name(variable names, variable n) begin
+    return AT(string_split(names,"|"),n);
+end
+
+procedure rotate_pref(variable key, variable steps) begin
+    SET(key,(GET(key)+1)%steps);
+    call reset_view;
+    hudDirty := 1;
+end
+
+procedure free_space(variable who) begin
+    if (not(unsafeOK) or not(who)) then return 0;
+    return STAT(who,12) - TOTAL_WEIGHT(who);
+end
+
+procedure in_party(variable who) begin
+    return who and scan_array(PARTY,who) != -1;
+end

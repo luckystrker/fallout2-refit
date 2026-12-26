@@ -2,13 +2,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Game,
+    [ValidateSet('game','integration')][string]$Profile = 'integration',
     [ValidatePattern('^SLOT[0-9]{2,4}$')][string]$Slot,
-    [ValidateRange(800,3840)][int]$Width = 1440,
+    [ValidateRange(800,3840)][int]$Width = 1720,
     [ValidateRange(480,2160)][int]$Height = 720
 )
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path -LiteralPath $Game).Path
-$target = Join-Path $PSScriptRoot '..\.local\game' | ForEach-Object { [IO.Path]::GetFullPath($_) }
+$target = Join-Path $PSScriptRoot "..\.local\$Profile" | ForEach-Object { [IO.Path]::GetFullPath($_) }
 if (Test-Path -LiteralPath $target) { throw "Existing test game left intact: $target" }
 foreach ($entry in 'fallout2.exe','ddraw.dll','ddraw.ini','fallout2.cfg','f2_res.ini','sfall.dat','master.dat','critter.dat','DATA','mods') {
     if (!(Test-Path -LiteralPath (Join-Path $source $entry))) { throw "Missing $entry" }
@@ -41,5 +42,10 @@ Set-TestValue f2_res.ini SCALE_2X 0
 Set-TestValue f2_res.ini SCR_WIDTH $Width
 Set-TestValue f2_res.ini SCR_HEIGHT $Height
 Set-TestValue ddraw.ini SkipOpeningMovies 1
+# Absolute paths from the source profile must not direct saves back to the original.
+Set-TestValue fallout2.cfg master_patches data
+Set-TestValue fallout2.cfg critter_patches data
+Set-TestValue fallout2.cfg master_dat master.dat
+Set-TestValue fallout2.cfg critter_dat critter.dat
 Set-TestValue fallout2.cfg master_volume 0
 Write-Output "Test copy: $target"

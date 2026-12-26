@@ -1,0 +1,406 @@
+// Field HUD. All data is taken from the currently controlled critter.
+procedure slot_key(variable n) begin
+    return "hot/"+obj_pid(dude_obj)+"/"+n;
+end
+
+procedure use_slot(variable n, variable secondary) begin
+    variable pid := GET(slot_key(n));
+    variable who := dude_obj;
+    variable it;
+    variable h;
+    if (not(pid) or not(FIELD) or not(unsafeOK)) then return;
+    if (pid < 0) then begin
+        call skill_key(0-pid);
+        return;
+    end
+    it := obj_carrying_pid_obj(who,pid);
+    if (not(it)) then begin
+        call note("Запас закончился");
+        return;
+    end
+    if (get_game_mode bwand INBATTLE) then begin
+        call note("Используйте инвентарь. ОД: "+sfall_func0("get_inven_ap_cost"));
+        tap_key(23);
+        return;
+    end
+    if (obj_item_subtype(it) == 3) then begin
+        if (EQUIP(who,1) == it or EQUIP(who,2) == it) then begin
+            if (EQUIP(who,2-active_hand) != it) then toggle_active_hand;
+        end else begin
+            h := (1-active_hand if secondary else active_hand);
+            call_offset_v3(0x472758,who,it,h);
+            call_offset_v3(0x45EFEC,0,-1,-1);
+        end
+    end else if (obj_item_subtype(it) == 2) then begin
+        if (secondary) then begin
+            quickMode := pid;
+            call note("Выберите портрет для лечения");
+        end else begin
+            sfall_func1("set_self",who);
+            use_obj_on_obj(it,who);
+            sfall_func1("set_self",0);
+        end
+    end else if (obj_item_subtype(it) == 4) then begin
+        it := EQUIP(who,2-active_hand);
+        if (it and obj_item_subtype(it) == 3 and CAN_LOAD(it,obj_carrying_pid_obj(who,pid))) then begin
+            SET("ammo"+obj_pid(it),pid);
+            call load_weapon(who,it);
+        end
+    end else tap_key(23);
+    hudDirty := 1;
+end
+
+procedure load_weapon(variable who, variable gun) begin
+    variable i := 0;
+    variable it;
+    variable unique := 0;
+    variable preferred;
+    variable count := 0;
+    variable before;
+    if (not(unsafeOK) or not(gun) or obj_item_subtype(gun) != 3 or DATA(gun,96) <= 0) then return;
+    before := get_weapon_ammo_count(gun);
+    if (before >= DATA(gun,96)) then return;
+    preferred := GET("ammo"+obj_pid(gun));
+    while (i < SIZE(who)) do begin
+        it := INV(who,i);
+        if (it and obj_item_subtype(it) == 4 and CAN_LOAD(gun,it)) then begin
+            if (obj_pid(it) != unique) then count += 1;
+            unique := obj_pid(it);
+        end
+        i += 1;
+    end
+    if (count > 1 and preferred > 0 and obj_carrying_pid_obj(who,preferred) and CAN_LOAD(gun,obj_carrying_pid_obj(who,preferred))) then begin
+        // Let the game consume this pack. Only destroy one empty pack when
+        // item_w_reload reports exactly zero remaining rounds.
+        it := obj_carrying_pid_obj(who,preferred);
+        if (call_offset_r2(0x478918,gun,it) == 0) then count := destroy_mult_objs(it,1);
+        return;
+    end
+    if (count > 1) then begin
+        call note(obj_name(who)+": несколько типов патронов, пропуск");
+        return;
+    end
+    if (count == 1) then begin
+        TRY_LOAD(who,gun);
+        if (get_weapon_ammo_count(gun) > before) then SET("ammo"+obj_pid(gun),unique);
+    end
+end
+
+procedure reload_party begin
+    variable a := PARTY;
+    variable i := 0;
+    variable who;
+    pendingReload := 0;
+    if (GET("noReload") or not(unsafeOK)) then return;
+    while (i < len_array(a)) do begin
+        who := AT(a,i);
+        call load_weapon(who,EQUIP(who,1));
+        call load_weapon(who,EQUIP(who,2));
+        i += 1;
+    end
+    call_offset_v3(0x45EFEC,0,-1,-1);
+end
+
+procedure turn_change begin
+    variable who := ARG(1);
+    if (ARG(0) == 1) then begin
+        currentTurn := who;
+        if (who and in_party(who) and not(obj_on_screen(who)) and unsafeOK and not(GET("fixedCam"))) then FOCUS(tile_num(who));
+    end
+    if (ARG(0) < 0) then begin
+        currentTurn := 0;
+        pendingReload := 1;
+        pendingSave := 2;
+    end
+    hudDirty := 1;
+end
+
+procedure damage_event begin
+    variable who := ARG(0);
+    variable n := ARG(2);
+    if (not(who) or n <= 0 or not(obj_on_screen(who))) then return;
+    if (not(in_party(who)) and not(obj_can_see_obj(dude_obj,who))) then return;
+    set_array(statuses,ID(who),STAT(who,35));
+end
+
+procedure update_damage(variable who) begin
+    variable prev := AT(statuses,ID(who));
+    variable delta := prev-STAT(who,35);
+    if (prev > 0 and delta > 0) then begin
+        if (not(GET("hideDamage"))) then float_msg(who,"-"+delta,2);
+        call note(obj_name(who)+"   -"+delta);
+    end
+    if (prev) then set_array(statuses,ID(who),0);
+end
+
+procedure hand_text(variable who, variable h) begin
+    variable it := EQUIP(who,h);
+    variable a;
+    if (not(it)) then return "Пусто";
+    if (obj_item_subtype(it) != 3 or DATA(it,96) <= 0) then return obj_name(it);
+    a := get_weapon_ammo_pid(it);
+    if (a <= 0) then a := DATA(it,92);
+    return cut(obj_name(it),89)+" "+get_weapon_ammo_count(it)+"/"+DATA(it,96)+" +"+obj_is_carrying_obj_pid(who,a);
+end
+
+procedure move_info begin
+    variable t := tile_under_cursor;
+    variable ap := get_critter_current_ap(dude_obj);
+    variable free := sfall_func0("get_combat_free_move");
+    variable p;
+    variable cost;
+    variable hit;
+    if (t < 0 or t >= 40000 or tile_distance(tile_num(dude_obj),t)>30) then return "";
+    p := path_find_to(dude_obj,t,0);
+    if (not(p) or len_array(p) <= 0) then return "";
+    cost := max(0,len_array(p)-free);
+    hit := (call_offset_r3(0x478B24,dude_obj,get_attack_type,0) if unsafeOK else 0);
+    return "Шаги "+len_array(p)+"   ОД -"+cost+"   Остаток "+(ap-cost)+"   Атака "+hit;
+end
+
+procedure redraw_hud begin
+    variable who := dude_obj;
+    variable hp := STAT(who,35);
+    variable full := max(1,STAT(who,7));
+    variable ap := get_critter_current_ap(who);
+    variable cap := STAT(who,8);
+    variable free := sfall_func0("get_combat_free_move");
+    variable i := 0;
+    variable x;
+    variable pid;
+    variable it;
+    variable j;
+    variable info := "";
+    variable combat := get_game_mode bwand INBATTLE;
+    if (not(hud)) then return;
+    selectwin(HUD_WIN);
+    setfont(101);
+    FILL(0,0,622,118,10);
+    FILL(3,3,616,112,98);
+    call line(10,8,119,"ОЗ "+hp+"/"+full);
+    FILL(9,25,110,5,90);
+    FILL(9,25,max(1,min(110,110*hp/full)),5,(215 if hp*3 > full else 228));
+    call line(127,8,125,"ОД "+ap+"/"+cap+" +"+free);
+    while (i < min(16,cap+free)) do begin
+        FILL(127+i*8,24,6,6,(222 if i >= cap else (215 if i < ap else 89)));
+        i += 1;
+    end
+    call btn(260,7,175,hand_text(who,2),active_hand == 0);
+    call btn(438,7,175,hand_text(who,1),active_hand == 1);
+    i := 0;
+    while (i < 10) do begin
+        x := 9+i*61;
+        pid := GET(slot_key(i));
+        FILL(x,35,57,38,(92 if pid else 96));
+        call line(x+2,37,32,(""+((i+1)%10) if GET("preset") != 2 else ""+slot_code(i)));
+        if (pid > 0) then begin
+            it := obj_carrying_pid_obj(who,pid);
+            if (it) then call icon(it,x+13,36,40,24);
+            call line(x+13,59,41,obj_is_carrying_obj_pid(who,pid));
+        end else if (pid < 0) then call line(x+11,51,45,"Н "+(0-pid));
+        i += 1;
+    end
+    if (combat and (get_game_mode bwand PLAYER_TURN)) then info := move_info;
+    if (tipText != "") then info := tipText;
+    if (combat and aimUntil > get_uptime) then begin
+        info := aimInfo;
+        if (friendly) then FILL(7,76,476,18,228);
+    end
+    if (info == "") then info := (AT(events,len_array(events)-1) if len_array(events) else "ПКМ по слоту очищает его с Ctrl");
+    call line(10,79,475,info);
+    call line(10,96,473,"Яд "+STAT(who,36)+"   Рад "+STAT(who,37)+"   КБ "+STAT(who,9)+"   Своб. "+free_space(who));
+    call btn(488,82,67,"Лог",expanded);
+    call btn(558,82,55,"PIP",questBlink);
+    showwin;
+end
+
+procedure visible_unit(variable obj) begin
+    if (not(obj) or (FLAGS(obj) bwand 1) or elevation(obj) != elevation(dude_obj)) then return 0;
+    return in_party(obj) or (obj_on_screen(obj) and obj_can_see_obj(dude_obj,obj));
+end
+
+procedure collect_party begin
+    variable i := 0;
+    variable n;
+    variable list;
+    variable obj;
+    resize_array(members,0);
+    if (unsafeOK and (get_game_mode bwand INBATTLE)) then begin
+        n := read_int(0x56D394);
+        list := read_int(0x56D390);
+        if (n > 0 and n < 256 and list) then while (i < n) do begin
+            obj := read_int(list+i*4);
+            if (visible_unit(obj)) then begin
+                ADD(members,obj);
+                call update_damage(obj);
+            end
+            i += 1;
+        end
+    end
+    if (not(len_array(members))) then begin
+        list := PARTY;
+        i := 0;
+        while (i < len_array(list)) do begin
+            ADD(members,AT(list,i));
+            i += 1;
+        end
+    end
+end
+
+procedure redraw_side begin
+    variable i := 0;
+    variable who;
+    variable y;
+    variable n;
+    variable mode;
+    if (not(side)) then return;
+    selectwin(SIDE_WIN);
+    setfont(101);
+    FILL(0,0,242,345,10);
+    FILL(3,3,236,339,99);
+    if (key_pressed(47) and (get_game_mode bwand PLAYER_TURN)) then call draw_zone;
+    else if (ALT) then call draw_labels;
+    else if (expanded) then begin
+        call line(12,10,216,"СОБЫТИЯ");
+        n := len_array(events)-1-logOffset;
+        while (n >= 0 and i < 8) do begin
+            call put(10,34+i*34,220,substr(AT(events,n),0,53),WHITE);
+            n -= 1;
+            i += 1;
+        end
+        call btn(8,313,110,"< Раньше",0);
+        call btn(122,313,110,"Позже >",0);
+    end else begin
+        call collect_party;
+        mode := get_game_mode bwand INBATTLE;
+        call line(10,9,220,("ИНИЦИАТИВА" if mode else "ОТРЯД"));
+        while (i < 6 and i+pinParty < len_array(members)) do begin
+            who := AT(members,i+pinParty);
+            y := 30+i*43;
+            FILL(6,y,230,42,(88 if who == currentTurn else 96));
+            sfall_func6("draw_image_scaled",sfall_func2("get_object_data",who,32),0,10,y+1,32,38);
+            call line(48,y+4,182,obj_name(who));
+            if (in_party(who)) then call line(48,y+22,182,"ОЗ "+STAT(who,35)+"/"+STAT(who,7)+"  ОД "+get_critter_current_ap(who));
+            i += 1;
+        end
+        call btn(8,291,110,"<",0);
+        call btn(122,291,110,">",0);
+        if (not(mode)) then begin
+            call btn(8,316,53,"Сбор",0);
+            call btn(64,316,53,"Врозь",0);
+            call btn(120,316,54,"Леч.",0);
+            call btn(177,316,56,"Убр.",0);
+        end
+    end
+    showwin;
+end
+
+procedure field_click(variable x, variable y, variable b) begin
+    variable i;
+    variable who;
+    variable it;
+    variable pid;
+    if (hud and x >= hudX and x < hudX+622 and y >= hudY and y < hudY+118) then begin
+        x -= hudX;
+        y -= hudY;
+        if (y < 32 and x >= 260 and ((x >= 438) != active_hand)) then toggle_active_hand;
+        if (y >= 35 and y < 73 and x >= 9 and x < 619) then begin
+            i := (x-9)/61;
+            if (b and CTRL) then SET(slot_key(i),0);
+            else call use_slot(i,b);
+        end
+        if (y >= 82 and x >= 558) then tap_key(25);
+        else if (y >= 82 and x >= 488) then expanded := 1-expanded;
+    end else if (side and x >= sideX and x < sideX+242 and y >= sideY and y < sideY+345) then begin
+        x -= sideX;
+        y -= sideY;
+        if (ALT) then begin
+            call use_label(x,y,b);
+            hudDirty := 1;
+            return;
+        end
+        if (expanded) then begin
+            if (y >= 313) then logOffset := max(0,min(len_array(events)-1,logOffset+(7 if x < 121 else -7)));
+            return;
+        end
+        if (y >= 291 and y < 314) then begin
+            if (x < 121) then pinParty := max(0,pinParty-6);
+            else if (pinParty+6 < len_array(members)) then pinParty += 6;
+        end
+        if (y >= 316 and not(get_game_mode bwand INBATTLE)) then begin
+            i := min(3,max(0,(x-8)/56));
+            i := get_ini_setting("party_op.ini|SETTINGS|"+pick_name("RegroupOrderKey|SpreadOrderKey|HealingOrderKey|HolsterOrderKey",i));
+            if (i > 0 and i < 256) then tap_key(i);
+        end
+        if (y < 30 or y >= 288) then return;
+        i := pinParty+(y-30)/43;
+        call collect_party;
+        if (i >= len_array(members)) then return;
+        who := AT(members,i);
+        if (not(visible_unit(who))) then return;
+        if (quickMode and in_party(who) and not(get_game_mode bwand INBATTLE)) then begin
+            it := obj_carrying_pid_obj(dude_obj,quickMode);
+            quickMode := 0;
+            if (it and tile_distance_objs(who,dude_obj) <= 1) then begin
+                sfall_func1("set_self",dude_obj);
+                use_obj_on_obj(it,who);
+                sfall_func1("set_self",0);
+            end else call note("Нужно подойти ближе");
+        end else if (b or (get_game_mode bwand INBATTLE)) then begin
+            if (unsafeOK) then FOCUS(tile_num(who));
+        end else begin
+            pinParty := 0;
+            pendingKey := scan_array(PARTY,who)+1;
+            tap_key(23);
+        end
+    end
+    hudDirty := 1;
+end
+
+procedure world_tick begin
+    variable enabled := not(GET("noLight")) and (lit or key_pressed(42));
+    variable a;
+    variable i := 0;
+    variable it;
+    variable color;
+    variable id;
+    variable block;
+    variable door;
+    variable t := get_uptime;
+    if (enabled or len_array(highlighted)) then begin
+        a := sfall_func4("objects_in_radius",tile_num(dude_obj),26,elevation(dude_obj),-1);
+        while (i < len_array(a)) do begin
+            it := AT(a,i);
+            i += 1;
+            if (not(it) or (obj_type(it) != 0 and obj_type(it) != 2)) then continue;
+            id := ID(it);
+            color := 0;
+            door := obj_type(it) == 2 and sfall_func1("obj_is_openable",it);
+            if (enabled and obj_on_screen(it) and not(FLAGS(it) bwand 0x1001)) then begin
+                block := obj_blocking_line(dude_obj,tile_num(it),1);
+                if (not(block) or block == it) then begin
+                    if (door and not(GET("noDoors"))) then color := 8;
+                    if (obj_type(it) == 0 and not(GET("noItems"))) then color := (32 if obj_item_subtype(it) == 1 else 16);
+                end
+            end
+            if (color and not(sfall_func1("get_outline",it))) then begin
+                sfall_func2("set_outline",it,color);
+                set_array(highlighted,id,color);
+            end else if (not(color) and AT(highlighted,id)) then begin
+                if (AT(highlighted,id) == sfall_func1("get_outline",it)) then sfall_func2("set_outline",it,0);
+                set_array(highlighted,id,0);
+            end
+        end
+    end
+    if (ALT) then begin
+        it := sfall_func2("obj_under_cursor",0,0);
+        if (it and obj_on_screen(it) and not(FLAGS(it) bwand 0x1001) and it != lastTarget) then begin
+            lastTarget := it;
+            call note(obj_name(it)+"   "+tile_distance_objs(dude_obj,it)+" кл.");
+        end
+    end else lastTarget := 0;
+    if (GET("autoEnd") and (get_game_mode bwand PLAYER_TURN) and get_critter_current_ap(dude_obj) == 0 and sfall_func0("get_combat_free_move") == 0 and unsafeOK and call_offset_r3(0x478B24,dude_obj,get_attack_type,0) > 0 and t-lastAction > 1200) then begin
+        lastAction := t;
+        tap_key(57);
+    end
+end

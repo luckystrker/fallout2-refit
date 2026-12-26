@@ -1,253 +1,195 @@
-// Fallout 2 Refit. Read-only inventory adjunct for sfall 4.5.2.
-// No game data is bundled. Item art and Russian names come from the current game.
-#define HOOK_MODE 31
-#define get_sfall_arg_at(i) sfall_func1("get_sfall_arg_at",i)
-#define HOOK_MOUSE 20
-#define HOOK_KEY 19
-#define KEY_LEFT 203
-#define KEY_RIGHT 205
-#define KEY_LBRACKET 26
-#define KEY_RBRACKET 27
-#define INVENTORY 0x1000
-#define COUNTER 0x100000
+// Fallout 2 Refit | sfall 4.5.2 | classic Fallout 2 1.02d
+#pragma sce
+#define ARG(i) sfall_func1("get_sfall_arg_at",i)
 #define W 344
-#define H 424
+#define H 480
 #define ROWS 10
-#define ROW_H 30
-#define LIST_Y 62
 #define LIST_WIN "rftlist"
 #define CARD_WIN "rftcard"
-#define ITEM_AT(i) inven_cmds(dude_obj,13,i)
-#define COUNT critter_inven_obj(dude_obj,-2)
-#define NUMBER(obj) obj_is_carrying_obj(dude_obj,obj)
-#define DATA(obj,offset) get_proto_data(obj_pid(obj),offset)
+#define HUD_WIN "rfthud"
+#define SIDE_WIN "rftside"
+#define MAPMODE 1
+#define DIALOGUE 4
+#define OPTIONS_MENU 8
+#define SAVING 16
+#define LOADING 32
+#define INBATTLE 64
+#define CHARACTER 512
+#define PIP 1024
+#define PLAYER_TURN 2048
+#define BAG 4096
+#define MAPVIEW 8192
+#define SKILLS 16384
+#define LOOT 65536
+#define TRADE 131072
+#define COUNTER 1048576
+#define FIELD ((get_game_mode bwand 0xFFFFF7BD) == 0)
+#define INV(who,i) inven_cmds(who,13,i)
+#define SIZE(who) critter_inven_obj(who,-2)
+#define EQUIP(who,i) sfall_func2("critter_inven_obj2",who,i)
+#define QTY(who,it) obj_is_carrying_obj(who,it)
+#define DATA(obj,off) get_proto_data(obj_pid(obj),off)
 #define WEIGHT(obj) sfall_func1("item_weight",obj)
+#define FLAGS(obj) sfall_func1("get_flags",obj)
+#define ID(obj) sfall_func2("get_object_data",obj,0)
+#define STAT(who,i) get_critter_stat(who,i)
+#define PARTY party_member_list(0)
 #define FILL(x,y,w,h,c) sfall_func5("win_fill_color",x,y,w,h,c)
 #define CREATE(n,x,y) sfall_func5("create_win",n,x,y,W,H)
-#define WIN(attr) sfall_func2("get_window_attribute",0,attr)
+#define WIN(k,a) sfall_func2("get_window_attribute",k,a)
+#define TX(t) sfall_func1("get_text_width",t)
+#define FIND(t,q) sfall_func2("string_find",t,q)
+#define GET(k) get_array(prefs,k)
+#define SET(k,v) set_array(prefs,k,v)
+#define AT(a,i) get_array(a,i)
+#define ADD(a,v) call push_value(a,v)
+#define CTRL (ctrlHeld or key_pressed(29) or key_pressed(157))
+#define SHIFT (key_pressed(42) or key_pressed(54))
+#define ALT (key_pressed(56) or key_pressed(184))
 #define GREEN 196
 #define GOLD 222
 #define WHITE 220
-
+#define MONEY 41
+#define FLAG_WORN 0x07000000
+#define CURRENT_AREA read_int(0x672E08)
+#define STEALING read_int(0x51D430)
+#define FROM_NPC read_int(0x59E944)
+#define FROM_HERO read_int(0x59E934)
+#define TOTAL_WEIGHT(o) call_offset_r1(0x477E98,o)
+#define MOVE_ITEM(a,b,i,n) call_offset_r4(0x47769C,a,b,i,n)
+#define CAN_LOAD(w,a) call_offset_r2(0x478874,w,a)
+#define TRY_LOAD(o,w) call_offset_v2(0x478768,o,w)
+#define FOCUS(t) call_offset_v2(0x4B12F8,t,1)
+#define ITEMS 1
+#define LOOTING 2
+#define BARTERING 3
+#define JOURNAL 4
+#define WORLD 5
+#define LOCAL 6
+#define RECORD 7
+#define CONFIG 8
+#define SAVES 9
+#define SPEECH 10
+#define SKILLBOOK 11
 variable active := 0;
-variable selected := 0;
-variable pageStart := 0;
 variable listX;
 variable cardX;
 variable panelY;
-variable dirty := 0;
+variable prefs;
+variable events;
+variable dirty;
+variable selected;
+variable searchText := "";
+variable typing;
+variable latin;
+variable held;
+variable category;
+variable ownerIndex;
+variable recipient;
+variable compareHand := 1;
+variable rows;
+variable owners;
+variable members;
+variable sourceObj;
+variable destObj;
+variable leftSide;
+variable notice := "";
+variable clicked;
+variable qData;
+variable tradeCost;
+variable tradeValue;
+variable tradeStamp;
+variable tradeParty;
+variable quantity;
+variable contextOpen;
+variable lastHud;
+variable nextCheck;
+variable hud;
+variable side;
+variable expanded;
+variable logOffset;
+variable pinParty;
+variable cursorSlot;
+variable pendingReload;
+variable questBlink;
+variable favoriteMode;
+variable groupView;
+variable pageStart;
+variable narrow;
+variable downIndex;
+variable lastClickTime;
+variable bookFilter;
+variable highlighted;
+variable lastMap;
+variable mapCache;
+variable survey;
+variable shiftStart;
+variable lit;
+variable pendingKey;
+variable unsafeOK;
+variable lastSave;
+variable nextAuto;
+variable pendingSave;
+variable hudX;
+variable hudY;
+variable sideX;
+variable sideY;
+variable orders;
+variable keys;
+variable lastUser;
+variable lastPosition;
+variable nextFrame;
+variable tickGuard;
+variable statuses;
+variable dialogLog;
+variable hudDirty;
+variable lastAction;
+variable zoom;
+variable lastRead;
+variable lastTarget;
+variable quickMode;
 
-procedure start;
-procedure on_mode;
-procedure on_mouse;
-procedure on_key;
-procedure icon(variable item, variable x, variable y, variable w, variable h);
-procedure paint;
-procedure put(variable x, variable y, variable span, variable value, variable ink);
-procedure bezel(variable title);
-procedure stat_line(variable row, variable label, variable value);
+#define min(a,b) ((a) if (a)<(b) else (b))
+#define max(a,b) ((a) if (a)>(b) else (b))
+variable currentTurn;
+variable keyMap;
+variable autoMode;
+variable ctrlHeld;
+variable debts;
+variable pendingReturns;
+variable tradeSeller;
+variable tradeBuyer;
+variable deferBalance;
+variable balancing;
+variable selectedPayee;
+variable tipText := "";
+variable lastHover;
+variable objectList;
+variable objectPage;
+variable hoverStart;
+variable midX;
+variable midY;
+variable dragTime;
+variable routeTile;
+variable routeTime;
+variable aimInfo := "";
+variable aimUntil;
+variable friendly;
+variable reviewRequested;
+variable reviewBusy;
+variable binding := -1;
+variable zoneCache;
+variable zoneOrigin;
+variable zoneAP;
+variable zoneAttack;
+#define RACK_WIN "rftrack"
+variable rackX;
+variable rack;
+variable rackPage;
+variable rackView;
+variable deferredTrade;
 
-procedure put(variable x, variable y, variable span, variable value, variable ink) begin
-    gotoxy(x,y);
-    settextflags(textdirect bwor textnofill bwor ink);
-    printrect("" + value,span,justifyleft);
-end
-
-// Fit the original art into the available box, preserving aspect ratio.
-procedure icon(variable item, variable x, variable y, variable w, variable h) begin
-    variable fid := DATA(item,124);
-    variable size;
-    variable sw;
-    variable sh;
-    variable dw := w;
-    variable dh := h;
-    if (fid <= 0) then return;
-    size := sfall_func3("art_frame_data",fid,0,0);
-    if (not(size)) then return;
-    sw := get_array(size,0);
-    sh := get_array(size,1);
-    if (sw <= 0 or sh <= 0) then return;
-    if (sw*h > sh*w) then dh := sh*w/sw;
-    else dw := sw*h/sh;
-    if (dw > 0 and dh > 0) then
-        sfall_func6("draw_image_scaled",fid,0,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
-end
-
-procedure bezel(variable title) begin
-    // Stepped metal rim around a recessed phosphor display.
-    FILL(0,0,W,H,15);
-    FILL(1,1,W-3,H-3,6);
-    FILL(3,3,W-6,H-6,11);
-    FILL(7,7,W-14,H-14,13);
-    FILL(8,8,W-16,H-16,78);
-    FILL(11,11,W-22,H-22,99);
-    FILL(15,15,W-30,22,93);
-    FILL(19,21,5,9,215);
-    FILL(15,39,W-30,1,88);
-    call put(32,19,256,title,GOLD);
-    call put(282,19,52,"REFIT",GREEN);
-end
-
-procedure stat_line(variable row, variable label, variable value) begin
-    variable y := 178 + 25 * row;
-    call put(23,y,183,label,GREEN);
-    call put(212,y,110,value,WHITE);
-    FILL(22,y+18,W-44,1,94);
-end
-
-procedure paint begin
-    variable n := COUNT;
-    variable i := 0;
-    variable item;
-    variable y;
-    variable amount;
-    variable kind;
-    variable title;
-    dirty := 0;
-    if (selected >= n or selected < 0) then selected := 0;
-    pageStart := (selected / ROWS) * ROWS;
-    selectwin(LIST_WIN);
-    setfont(101);
-    call bezel("СНАРЯЖЕНИЕ");
-    call put(22,44,190,"ПРЕДМЕТ",GREEN);
-    call put(226,44,48,"ШТ.",GREEN);
-    call put(281,44,52,"ВЕС",GREEN);
-    while (i < ROWS and pageStart+i < n) do begin
-        item := ITEM_AT(pageStart+i);
-        y := LIST_Y + i * ROW_H;
-        if (item) then begin
-            if (selected == pageStart+i) then begin
-                FILL(16,y,W-32,ROW_H-1,88);
-                FILL(16,y,3,ROW_H-1,215);
-            end else if (i % 2 == 0) then begin
-                FILL(16,y,W-32,ROW_H-1,96);
-            end
-            amount := NUMBER(item);
-            title := obj_name(item);
-            call icon(item,22,y+2,31,24);
-            if (sfall_func1("get_text_width",title) > 164) then begin
-                while (strlen(title) > 0 and sfall_func1("get_text_width",title + "...") > 164) do
-                    title := substr(title,0,strlen(title)-1);
-                title := title + "...";
-            end
-            call put(58,y+7,165,title,WHITE);
-            call put(228,y+6,46,amount,GOLD);
-            call put(282,y+6,43,WEIGHT(item)*amount,GREEN);
-        end
-        i := i+1;
-    end
-    if (n == 0) then call put(25,88,265,"Нет предметов в списке",GREEN);
-    FILL(16,365,W-32,1,87);
-    if (pageStart > 0) then begin
-        FILL(17,374,74,28,90);
-        call put(25,380,65,"< Назад",GOLD);
-    end
-    call put(114,380,132,"Стр. " + (pageStart / ROWS+1) + " / " + ((n+ROWS-1)/ROWS if n else 1),GREEN);
-    if (pageStart+ROWS < n) then begin
-        FILL(253,374,74,28,90);
-        call put(264,380,61,"Далее >",GOLD);
-    end
-    showwin;
-    selectwin(CARD_WIN);
-    call bezel("ОСМОТР");
-    if (n > 0) then begin
-        item := ITEM_AT(selected);
-        if (item) then begin
-            kind := obj_item_subtype(item);
-            call put(22,46,300,obj_name(item),WHITE);
-            FILL(21,78,W-42,86,98);
-            call icon(item,96,81,152,80);
-            call stat_line(0,"Количество",NUMBER(item));
-            call stat_line(1,"Вес единицы",WEIGHT(item));
-            call stat_line(2,"Базовая цена",DATA(item,120));
-            if (kind == 3) then begin
-                call stat_line(3,"Базовый урон","" + DATA(item,40) + " - " + DATA(item,44));
-                call stat_line(4,"Дальность",DATA(item,52));
-                call stat_line(5,"Требуется силы",DATA(item,64));
-                if (DATA(item,96) > 0) then call stat_line(6,"Заряжено","" + get_weapon_ammo_count(item) + " / " + DATA(item,96));
-            end else if (kind == 0) then begin
-                call stat_line(3,"Класс брони",DATA(item,36));
-                call stat_line(4,"Порог урона",DATA(item,68));
-                call stat_line(5,"Сопротивление","" + DATA(item,40) + "%");
-            end else if (kind == 4) then begin
-                call stat_line(3,"Патронов в пачке",DATA(item,40));
-                call stat_line(4,"Поправка КБ",DATA(item,44));
-                call stat_line(5,"Поправка СУ",DATA(item,48));
-                call stat_line(6,"Множитель урона","" + DATA(item,52) + " / " + DATA(item,56));
-            end
-        end
-    end
-    call put(22,377,301,"Выбор предмета: ЛКМ или [ и ]",GREEN);
-    showwin;
-end
-
-procedure on_mode begin
-    variable mode := get_game_mode;
-    variable edge;
-    if (active and ((mode bwand INVENTORY) == 0 or get_sfall_arg_at(0))) then begin
-        deletewin(LIST_WIN);
-        deletewin(CARD_WIN);
-        active := 0;
-        dirty := 0;
-    end
-    if ((mode bwand INVENTORY) == 0 or (mode bwand COUNTER) or active or get_sfall_arg_at(0)) then return;
-    if (WIN(0) != 1) then return;
-    // Keep the original window and the Inventory Filter buttons accessible.
-    edge := WIN(1);
-    listX := edge - W - 76;
-    cardX := edge + WIN(3) + 76;
-    panelY := (get_screen_height-H)/2;
-    if (listX < 0 or cardX+W > get_screen_width or panelY < 0) then return;
-    selected := 0;
-    CREATE(LIST_WIN,listX,panelY);
-    CREATE(CARD_WIN,cardX,panelY);
-    active := 1;
-    call paint;
-end
-
-procedure on_key begin
-    variable key;
-    if (not(active)) then return;
-    if (get_game_mode bwand COUNTER) then return;
-    if (get_sfall_arg_at(0) == 0) then return;
-    key := get_sfall_arg_at(1);
-    if ((key == KEY_LEFT or key == KEY_LBRACKET or key == 75) and selected > 0) then selected := selected-1;
-    else if ((key == KEY_RIGHT or key == KEY_RBRACKET or key == 77) and selected+1 < COUNT) then selected := selected+1;
-    else return;
-    call paint;
-end
-
-procedure on_mouse begin
-    variable x;
-    variable y;
-    variable idx;
-    if (not(active)) then return;
-    if (get_game_mode bwand COUNTER) then return;
-    // sfall can report a press before the game updates its mouse coordinates.
-    if (get_sfall_arg_at(0) != 0) then return;
-    dirty := 1;
-    if (get_sfall_arg_at(1) != 0) then return;
-    x := get_mouse_x - listX;
-    y := get_mouse_y - panelY;
-    if (x < 0 or x >= W) then return;
-    if (y >= LIST_Y and y < LIST_Y+ROWS*ROW_H) then begin
-        idx := pageStart + (y-LIST_Y)/ROW_H;
-        if (idx < COUNT) then selected := idx;
-    end else if (y >= 374 and y < 402) then begin
-        if (x >= 17 and x < 91 and pageStart > 0) then selected := pageStart-ROWS;
-        if (x >= 253 and x < 327 and pageStart+ROWS < COUNT) then selected := pageStart+ROWS;
-    end
-    call paint;
-end
-
-procedure start begin
-    if (game_loaded) then begin
-        register_hook_proc(HOOK_MODE,on_mode);
-        register_hook_proc(HOOK_MOUSE,on_mouse);
-        register_hook_proc(HOOK_KEY,on_key);
-        set_global_script_type(1);
-        set_global_script_repeat(4);
-    end else if (active and dirty) then begin
-        if ((get_game_mode bwand (INVENTORY bwor COUNTER)) == INVENTORY) then call paint;
-    end
-end
+#define ATLAS_WIN "rftatlas"
+variable atlas;
+variable atlasTime;
+variable marks;

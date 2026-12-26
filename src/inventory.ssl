@@ -1,0 +1,294 @@
+// A view contains only references. Rebuild after every native inventory action.
+procedure quest_item(variable it) begin
+    variable pid := obj_pid(it);
+    if (obj_item_subtype(it) == 6) then return 1;
+    if (pid >= 458 and pid <= 465) then return 1;
+    return FIND(",55,58,82,83,96,97,98,105,140,141,142,221,223,257,266,267,269,294,298,302,303,305,306,335,336,337,338,339,356,366,373,413,414,422,438,444,445,446,447,448,449,456,","," + pid + ",") >= 0;
+end
+
+procedure item_group(variable it) begin
+    variable kind := obj_item_subtype(it);
+    if (quest_item(it)) then return 5;
+    if (kind == 3) then return 1;
+    if (kind == 0) then return 2;
+    if (kind == 4) then return 3;
+    if (kind == 2) then return 4;
+    return 6;
+end
+
+procedure marked(variable it) begin
+    if (quest_item(it) or GET("fav" + obj_pid(it)) or (FLAGS(it) bwand FLAG_WORN)) then return 0;
+    return GET("junk" + obj_pid(it)) or GET("one" + ID(it) + "/" + obj_pid(it));
+end
+
+procedure member_at(variable i) begin
+    variable a := PARTY;
+    if (i >= 0 and i < len_array(a)) then return AT(a,i);
+    return dude_obj;
+end
+
+procedure source_for_view begin
+    if (active == LOOTING and not(leftSide)) then return sfall_func0("loot_obj");
+    if (active == BARTERING and not(leftSide)) then begin
+        if (unsafeOK and read_int(0x59E948) == 0 and read_int(0x59E81C)) then return read_int(0x59E81C);
+        return sfall_func0("dialog_obj");
+    end
+    return member_at(ownerIndex);
+end
+
+procedure add_source(variable who, variable sortMode, variable ranking) begin
+    variable i := 0;
+    variable it;
+    variable score;
+    variable n;
+    variable w;
+    if (not(who)) then return;
+    n := SIZE(who);
+    while (i < n) do begin
+        it := INV(who,i);
+        i += 1;
+        if (not(it) or obj_type(it) != 0 or (FLAGS(it) bwand 0x1)) then continue;
+        if (category and item_group(it) != category) then continue;
+        if (favoriteMode == 1 and not(GET("fav" + obj_pid(it)))) then continue;
+        if (favoriteMode == 2 and not(marked(it))) then continue;
+        if (not(match(obj_name(it)))) then continue;
+        ADD(rows,it);
+        ADD(owners,who);
+        score := len_array(rows);
+        if (sortMode == 1) then score := norm(obj_name(it));
+        if (sortMode == 2) then score := 1 + WEIGHT(it)*QTY(who,it);
+        if (sortMode == 3) then score := 1 + DATA(it,120);
+        if (sortMode == 4) then begin
+            w := WEIGHT(it);
+            score := 1 + (100.0*DATA(it,120)/w if w else 100000000.0+DATA(it,120));
+        end
+        if (sortMode == 5) then score := 1+QTY(who,it);
+        set_array(ranking,len_array(rows),score);
+    end
+end
+
+procedure collect_inventory begin
+    variable order := temp_array(-1,0);
+    variable sortMode := GET("sort"+active);
+    variable i := 0;
+    variable a := PARTY;
+    variable p;
+    variable r;
+    variable o;
+    sourceObj := source_for_view;
+    destObj := member_at(recipient);
+    if (groupView and (active == ITEMS or leftSide)) then begin
+        while (i < len_array(a)) do begin
+            call add_source(AT(a,i),sortMode,order);
+            i += 1;
+        end
+    end else call add_source(sourceObj,sortMode,order);
+    if (sortMode or GET("rev"+active)) then begin
+        resize_array(order,(-7 if GET("rev"+active) else -6));
+        r := temp_array(len_array(rows),0);
+        o := temp_array(len_array(rows),0);
+        i := 0;
+        while (i < len_array(order)) do begin
+            p := array_key(order,i)-1;
+            set_array(r,i,AT(rows,p));
+            set_array(o,i,AT(owners,p));
+            i += 1;
+        end
+        rows := r;
+        owners := o;
+    end
+end
+
+procedure card_stat(variable y, variable name, variable first, variable second) begin
+    call line(20,y,124,name);
+    call line(146,y,91,first);
+    call line(240,y,82,second);
+end
+
+procedure inspect_item(variable it, variable who) begin
+    variable t := obj_item_subtype(it);
+    variable ref := EQUIP(destObj,(0 if t == 0 else compareHand));
+    variable n := QTY(who,it);
+    variable enough := free_space(destObj);
+    variable price := DATA(it,120);
+    variable ownerName := obj_name(who);
+    variable variant := (active == BARTERING);
+    call line(20,44,302,obj_name(it));
+    FILL(18,66,308,74,98);
+    call icon(it,38,68,117,70);
+    if (ref and obj_item_subtype(ref) == t) then call icon(ref,189,68,115,70);
+    else ref := 0;
+    call btn(17,144,310,obj_name(destObj) + " / " + (obj_name(ref) if ref else "нет пары"),0);
+    call card_stat(174,"Вес / шт.",WEIGHT(it),(WEIGHT(ref) if ref else ""));
+    call card_stat(194,"Баз. цена",price,(DATA(ref,120) if ref else ""));
+    if (t == 3) then begin
+        call card_stat(214,"Урон",""+DATA(it,40)+"-"+DATA(it,44),(""+DATA(ref,40)+"-"+DATA(ref,44) if ref else ""));
+        call card_stat(234,"Дальность",DATA(it,52),(DATA(ref,52) if ref else ""));
+        call card_stat(254,"Сила",DATA(it,64),(DATA(ref,64) if ref else ""));
+        call card_stat(274,"Магазин",""+get_weapon_ammo_count(it)+"/"+DATA(it,96),(""+get_weapon_ammo_count(ref)+"/"+DATA(ref,96) if ref else ""));
+    end else if (t == 0) then begin
+        call card_stat(214,"Класс брони",DATA(it,36),(DATA(ref,36) if ref else ""));
+        call card_stat(234,"Порог",DATA(it,68),(DATA(ref,68) if ref else ""));
+        call card_stat(254,"Сопротивл.",""+DATA(it,40)+"%",(""+DATA(ref,40)+"%" if ref else ""));
+    end else if (t == 4) then begin
+        call card_stat(214,"Пачка",DATA(it,40),"");
+        call card_stat(234,"КБ / СУ",""+DATA(it,44)+" / "+DATA(it,48),"");
+        call card_stat(254,"Урон",""+DATA(it,52)+" / "+DATA(it,56),"");
+    end else begin
+        call put(20,215,302,substr(message_str_game(4096,DATA(it,4)+1),0,126),GREEN);
+    end
+    call line(20,297,305,"Стопка "+n+" шт.   Вес "+(n*WEIGHT(it))+"   Своб. "+enough);
+    call btn(17,317,97,"Получит",0);
+    call btn(117,317,102,("Пр. рука" if compareHand == 1 else "Л. рука"),0);
+    call btn(222,317,105,("Снять" if GET("fav"+obj_pid(it)) else "Избранное"),GET("fav"+obj_pid(it)));
+    call btn(17,342,149,"В продажу",marked(it));
+    call btn(169,342,158,"Весь тип",GET("junk"+obj_pid(it)));
+    call btn(17,367,150,("В сделку" if variant else "Передать"),0);
+    call btn(170,367,157,("Продать хлам" if variant else ("Забрать всё" if active == LOOTING else "Быстрый слот")),0);
+    if (quantity > 0) then begin
+        call btn(17,393,48," -",0);
+        call btn(67,393,70,""+quantity,1);
+        call btn(139,393,45," +",0);
+        call btn(186,393,140,"Перенести",0);
+    end else if (variant) then begin
+        call btn(17,393,310,"Доплата   "+tradeValue+" / "+tradeCost+"   "+(tradeCost-tradeValue),0);
+    end else call line(21,397,302,"Откуда: "+ownerName);
+    if (contextOpen) then begin
+        FILL(32,175,276,134,12);
+        call btn(37,180,266,"Передать одну вещь",0);
+        call btn(37,205,266,"Выбор количества",0);
+        call btn(37,230,266,"Перенести стопку",0);
+        call btn(37,255,266,"Избранное",0);
+        call btn(37,280,266,"Отмена",0);
+    end
+end
+
+procedure inventory_page begin
+    variable i := pageStart;
+    variable it;
+    variable who;
+    variable y;
+    variable txt;
+    variable amount;
+    variable order := GET("sort"+active);
+    call bezel(pick_name("ВЕЩИ|ОБЫСК|ТОРГОВЛЯ",active-1));
+    call find_bar;
+    call btn(16,68,116,pick_name("Все|Оружие|Броня|Патроны|Лечение|Квестовые|Разное",category),category);
+    call btn(134,68,98,pick_name("Порядок|Имя|Вес|Цена|Цена/вес|Штук",order),order);
+    call btn(234,68,36,(" -" if GET("rev"+active) else " +"),0);
+    call btn(272,68,56,pick_name("Все|Избр.|Сбыт",favoriteMode),favoriteMode);
+    call btn(16,93,203,("Весь отряд" if groupView and (active == ITEMS or leftSide) else (obj_name(sourceObj) if sourceObj else "...")),0);
+    call btn(221,93,107,("Отряд" if active == ITEMS else ("Источник" if leftSide else "Мои вещи")),0);
+    call line(23,119,206,"ПРЕДМЕТ");
+    call line(228,119,93,"ШТ.    ВЕС");
+    while (i < len_array(rows) and i < pageStart+ROWS) do begin
+        y := 136 + (i-pageStart)*29;
+        it := AT(rows,i);
+        who := AT(owners,i);
+        amount := QTY(who,it);
+        FILL(16,y,312,28,(88 if i == selected else (96 if i%2 else 98)));
+        if (i == selected) then FILL(16,y,3,28,215);
+        call icon(it,21,y+2,29,24);
+        txt := ("* " if GET("fav"+obj_pid(it)) else ("$ " if marked(it) else "")) + obj_name(it);
+        if (groupView) then txt := obj_name(who)+" / "+txt;
+        call line(54,y+7,168,txt);
+        call line(226,y+7,48,amount);
+        call line(278,y+7,47,WEIGHT(it)*amount);
+        i += 1;
+    end
+    if (not(len_array(rows))) then call line(21,151,302,"Список пуст");
+    call pager(len_array(rows));
+    if (rack) then call draw_rack;
+    if (narrow) then return;
+    selectwin(CARD_WIN);
+    call bezel("ОСМОТР / СРАВНЕНИЕ");
+    if (len_array(rows)) then call inspect_item(AT(rows,selected),AT(owners,selected));
+    else if (active == BARTERING) then call btn(17,393,310,"Доплата   "+tradeValue+" / "+tradeCost,0);
+    call put(20,423,303,(notice if notice != "" else "ПКМ: действия   Shift: стопка   Ctrl: часть"),GREEN);
+    showwin;
+end
+
+procedure rack_slot(variable who, variable h, variable y) begin
+    variable it := EQUIP(who,h);
+    variable title := pick_name("Броня|Правая рука|Левая рука",h);
+    FILL(17,y,310,50,(92 if h and h == compareHand else 96));
+    call line(75,y+5,245,title);
+    if (it) then begin
+        call icon(it,22,y+3,47,43);
+        call line(75,y+25,244,(hand_text(who,h) if h else obj_name(it)));
+    end
+end
+
+procedure draw_rack begin
+    variable target := member_at(recipient);
+    variable who := (member_at(ownerIndex) if active == ITEMS and not(rackView) else target);
+    variable a := PARTY;
+    variable i := 0;
+    variable y;
+    variable it;
+    variable n;
+    variable money := 0;
+    variable fid;
+    selectwin(RACK_WIN);
+    call bezel(("ВТОРОЙ РЮКЗАК" if rackView else "ЭКИПИРОВКА"));
+    call btn(16,45,49,"  <",0);
+    call btn(68,45,208,obj_name(who),0);
+    call btn(279,45,49,"  >",0);
+    call line(20,78,302,"ОЗ "+STAT(who,35)+"/"+STAT(who,7)+"    КБ "+STAT(who,9)+"    Своб. "+free_space(who));
+    if (rackView) then begin
+        n := SIZE(who);
+        if (rackPage >= n) then rackPage := 0;
+        while (i < 10 and i+rackPage < n) do begin
+            it := INV(who,rackPage+i);
+            y := 105+i*29;
+            if (it and not(FLAGS(it) bwand 1)) then begin
+                FILL(16,y,312,28,(96 if i%2 else 98));
+                call icon(it,20,y+1,34,24);
+                call line(58,y+6,220,obj_name(it));
+                call line(282,y+6,43,QTY(who,it));
+            end
+            i += 1;
+        end
+        if (rackPage > 0) then call btn(16,400,150,"< Назад",0);
+        if (rackPage+10 < n) then call btn(170,400,158,"Далее >",0);
+    end else begin
+        fid := sfall_func2("get_object_data",who,32);
+        FILL(17,100,310,116,98);
+        if (fid > 0) then sfall_func6("draw_image_scaled",fid,0,128,103,-1,109);
+        call rack_slot(who,0,221);
+        call rack_slot(who,1,275);
+        call rack_slot(who,2,329);
+        while (i < len_array(a)) do begin
+            money += obj_is_carrying_obj_pid(AT(a,i),MONEY);
+            i += 1;
+        end
+        call line(20,396,301,"Деньги отряда: "+money);
+    end
+    call btn(16,436,310,("Экипировка" if rackView else "Открыть рюкзак получателя"),rackView);
+    showwin;
+end
+
+procedure rack_click(variable x, variable y) begin
+    variable n := len_array(PARTY);
+    variable step := (-1 if x < 66 else 1);
+    if (y >= 45 and y < 68 and n > 0) then begin
+        if (rackView or active != ITEMS) then recipient := (recipient+n+step)%n;
+        else begin
+            ownerIndex := (ownerIndex+n+step)%n;
+            groupView := 0;
+            call reset_view;
+        end
+        rackPage := 0;
+    end
+    if (y >= 436 and y < 458) then rackView := 1-rackView;
+    if (rackView and y >= 400 and y < 422) then rackPage := max(0,rackPage+(10 if x >= 170 else -10));
+    if (not(rackView) and y >= 275 and y < 380) then compareHand := (2 if y >= 329 else 1);
+    if (rackView and downIndex >= 0 and y >= 105 and y < 395 and active != BARTERING) then begin
+        call paint;
+        if (downIndex < len_array(rows)) then begin
+            selected := downIndex;
+            call row_action((2 if SHIFT else (1 if CTRL else 0)));
+        end
+    end
+    dirty := 1;
+end

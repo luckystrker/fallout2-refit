@@ -1,0 +1,378 @@
+// RP thresholds come from the local data folder. Never cache undiscovered text.
+procedure register_quest(variable area, variable msg, variable gv, variable first, variable done) begin
+    ADD(qData,area);
+    ADD(qData,msg);
+    ADD(qData,gv);
+    ADD(qData,first);
+    ADD(qData,done);
+end
+
+procedure quest_status(variable i, variable v) begin
+    variable fail := GET("fail"+AT(qData,i+2));
+    if (v < AT(qData,i+3)) then return 0;
+    if (fail and v >= fail) then return 3;
+    return (2 if v >= AT(qData,i+4) else 1);
+end
+
+procedure quest_name(variable i) begin
+    return message_str_game(12,AT(qData,i+1));
+end
+
+procedure quest_event begin
+    variable i := 0;
+    variable num := ARG(0);
+    variable val := ARG(1);
+    variable k;
+    variable s;
+    variable old;
+    if (not(qData) or val == global_var(num)) then return;
+    while (i < len_array(qData)) do begin
+        if (AT(qData,i+2) == num) then begin
+            s := quest_status(i,val);
+            old := quest_status(i,global_var(num));
+            if (s and (old != s or s == 1)) then begin
+                k := "q"+AT(qData,i+1);
+                if (not(old)) then SET(k+"first",game_time);
+                SET(k+"last",game_time);
+                SET(k+"count",GET(k+"count")+1);
+                questBlink := 1;
+                SET("unread",1);
+                call note(pick_name("|Задание|Выполнено|Провалено",s)+": "+quest_name(i));
+                display_msg(notice);
+            end
+        end
+        i += 5;
+    end
+end
+
+procedure collect_book begin
+    variable i := 0;
+    variable s;
+    variable k;
+    variable city;
+    variable place;
+    variable lastCity := -1;
+    variable label;
+    if (active == WORLD) then begin
+        while (i < len_array(mapCache)) do begin
+            city := AT(mapCache,i);
+            if (metarule(17,city) > 0 and match(message_str_game(8,1500+city))) then ADD(rows,i);
+            i += 3;
+        end
+        return;
+    end
+    while (i < len_array(qData)) do begin
+        s := quest_status(i,global_var(AT(qData,i+2)));
+        if (s) then begin
+            k := "q"+AT(qData,i+1);
+            city := AT(qData,i);
+            place := message_str_game(8,city);
+            if ((bookFilter == 0 or bookFilter == s or (bookFilter == 4 and GET(k+"fav")) or (bookFilter == 5 and GET(k+"last") and game_time-GET(k+"last") < 6048000) or (bookFilter == 6 and unsafeOK and CURRENT_AREA == city-1500)) and match(place+" "+quest_name(i))) then begin
+                if (lastCity != city) then begin
+                    ADD(rows,0-city);
+                    lastCity := city;
+                end
+                if (not(GET("close"+city)) or searchText != "") then ADD(rows,i+1);
+            end
+        end
+        i += 5;
+    end
+end
+
+procedure show_trip(variable i) begin
+    variable dx := AT(mapCache,i+1)-get_world_map_x_pos;
+    variable dy := AT(mapCache,i+2)-get_world_map_y_pos;
+    variable dist := floor(sqrt(dx*dx+dy*dy));
+    variable area := AT(mapCache,i)+1500;
+    variable j := 0;
+    variable n := 0;
+    variable pace := GET("pace");
+    variable fuel := GET("fuelRate");
+    while (j < len_array(qData)) do begin
+        if (AT(qData,j) == area and quest_status(j,global_var(AT(qData,j+2))) == 1) then n += 1;
+        j += 5;
+    end
+    call line(21,54,304,message_str_game(8,area));
+    call line(21,84,304,"Активных заданий: "+n);
+    call line(21,107,304,"По прямой: "+dist+" ед.");
+    call line(21,130,304,"Запас топлива: "+sfall_func0("car_gas_amount"));
+    if (pace) then call line(21,153,305,"В пути около "+(dist*pace/600)+" мин.");
+    if (fuel) then call line(21,175,303,"Оценка расхода: "+(dist*fuel/100));
+    call put(21,204,302,"Ориентир по координатам RP. Рельеф и встречи могут изменить путь.",GREEN);
+    FILL(20,264,304,159,96);
+    j := 0;
+    while (j < 31) do begin
+        FILL(165+j*dx/470,342+j*dy/470,3,3,215);
+        j += 1;
+    end
+    FILL(163,340,7,7,220);
+    call line(21,440,303,"Отправление на карте игры");
+end
+
+procedure book_page begin
+    variable i := pageStart;
+    variable idx;
+    variable k;
+    variable txt;
+    variable city;
+    variable y;
+    variable s;
+    call bezel(("ЗАДАНИЯ" if active == JOURNAL else "ГОРОДА"));
+    call find_bar;
+    if (active == JOURNAL) then call btn(16,69,310,pick_name("Все задания|Активные|Выполненные|Проваленные|Избранные|Недавние|Здесь",bookFilter),1);
+    else call line(20,73,302,"Известные места");
+    while (i < len_array(rows) and i < pageStart+ROWS) do begin
+        idx := AT(rows,i);
+        y := 98+(i-pageStart)*33;
+        if (active == WORLD) then txt := message_str_game(8,1500+AT(mapCache,idx));
+        else if (idx < 0) then txt := ("+ " if GET("close"+(0-idx)) else "- ")+message_str_game(8,0-idx);
+        else txt := ("* " if GET("q"+AT(qData,idx)+"fav") else "   ")+quest_name(idx-1);
+        FILL(16,y,312,32,(88 if i == selected else (91 if idx < 0 else 98)));
+        call line(21,y+8,303,txt);
+        i += 1;
+    end
+    if (not(len_array(rows))) then call line(20,106,302,"Нет записей");
+    call pager(len_array(rows));
+    if (narrow) then return;
+    selectwin(CARD_WIN);
+    call bezel(("ЗАПИСЬ" if active == JOURNAL else "МАРШРУТ"));
+    if (len_array(rows)) then begin
+        idx := AT(rows,selected);
+        if (active == WORLD) then call show_trip(idx);
+        else if (idx < 0) then call line(21,60,302,message_str_game(8,0-idx));
+        else begin
+            idx -= 1;
+            k := "q"+AT(qData,idx+1);
+            s := quest_status(idx,global_var(AT(qData,idx+2)));
+            call line(21,56,302,message_str_game(8,AT(qData,idx)));
+            call line(21,83,302,pick_name("|Активно|Выполнено|Провалено",s));
+            call put(21,122,300,quest_name(idx),WHITE);
+            call line(21,254,302,"ИСТОРИЯ");
+            if (GET(k+"first")) then call line(21,284,302,"Получено. День "+(1+GET(k+"first")/864000));
+            if (GET(k+"last")) then begin
+                call line(21,310,302,"Обновлений: "+GET(k+"count"));
+                call line(21,336,302,"Последнее. День "+(1+GET(k+"last")/864000));
+            end else call line(21,311,302,"Нет записанных изменений");
+            call btn(19,427,305,("Из избранного" if GET(k+"fav") else "В избранное"),GET(k+"fav"));
+        end
+    end
+    showwin;
+end
+
+procedure book_click(variable x, variable y, variable right) begin
+    variable idx;
+    if (not(right) and active == JOURNAL and y >= 69 and y < 92) then begin
+        bookFilter := (bookFilter+1)%7;
+        call reset_view;
+    end
+    if (not(len_array(rows))) then return;
+    if (not(right) and y >= 98 and y < 428) then begin
+        idx := pageStart+(y-98)/33;
+        if (idx >= len_array(rows)) then return;
+        selected := idx;
+        idx := AT(rows,selected);
+        if (idx < 0) then SET("close"+(0-idx),1-GET("close"+(0-idx)));
+    end
+    if (right and active == JOURNAL and y >= 427 and y < 450 and AT(rows,selected)>0) then begin
+        idx := "q"+AT(qData,AT(rows,selected))+"fav";
+        SET(idx,1-GET(idx));
+    end
+end
+
+// Sample unobstructed ground around the player, and mark only visible walls.
+// Each floor has its own persistent survey. Do not enumerate hidden actors.
+procedure survey_ground(variable radius) begin
+    variable origin := tile_num(dude_obj);
+    variable floorNo := elevation(dude_obj);
+    variable r := 1;
+    variable sideNo;
+    variable j;
+    variable t;
+    variable hit;
+    if (not(survey) or origin < 0) then return;
+    while (r <= radius) do begin
+        sideNo := 0;
+        while (sideNo < 6) do begin
+            t := tile_num_in_direction(origin,sideNo,r);
+            j := 0;
+            while (j < r and t > 0 and t < 40000) do begin
+                if (not(AT(survey,t)) and tile_distance(origin,t) <= r) then begin
+                    hit := obj_blocking_line(dude_obj,t,1);
+                    if (not(hit)) then set_array(survey,t,1+get_tile_fid(((floorNo*0x1000000) bwor t)));
+                    else if (obj_type(hit) == 3 and tile_num(hit) == t and obj_on_screen(hit) and not(FLAGS(hit) bwand 0x1001)) then set_array(survey,t,-1);
+                end
+                t := tile_num_in_direction(t,(sideNo+2)%6,1);
+                j += 1;
+            end
+            sideNo += 1;
+        end
+        r += 1;
+    end
+end
+
+procedure observe_tile begin
+    variable k := "map/"+cur_map_index+"/"+elevation(dude_obj);
+    variable t := tile_num(dude_obj);
+    variable nearbyTiles;
+    variable i := 0;
+    variable obj;
+    variable kind;
+    variable block;
+    if (t < 0) then return;
+    if (k != lastMap) then begin
+        lastMap := k;
+        survey := load_array(k+"refit");
+        if (not(survey)) then begin
+            survey := create_array(-1,0);
+            save_array(k+"refit",survey);
+        end
+        marks := load_array(k+"refitPOI");
+        if (not(marks)) then begin
+            marks := create_array(-1,0);
+            save_array(k+"refitPOI",marks);
+        end
+        if (lastPosition) then pendingSave := 1;
+        lastPosition := -1;
+    end
+    if (t == lastPosition) then return;
+    lastPosition := t;
+    call survey_ground(5);
+    nearbyTiles := sfall_func4("objects_in_radius",t,6,elevation(dude_obj),2);
+    while (i < len_array(nearbyTiles)) do begin
+        obj := AT(nearbyTiles,i);
+        i += 1;
+        if (not(obj_on_screen(obj)) or FLAGS(obj) bwand 0x1001) then continue;
+        kind := DATA(obj,32);
+        if (kind < 1 or kind > 4) then continue;
+        block := obj_blocking_line(dude_obj,tile_num(obj),1);
+        if (not(block) or block == obj) then set_array(marks,tile_num(obj),kind);
+    end
+    if (not(AT(survey,t))) then set_array(survey,t,1+get_tile_fid(((elevation(dude_obj)*0x1000000) bwor t)));
+end
+
+procedure survey_layer(variable cx, variable cy, variable spanX, variable spanY) begin
+    variable i := 0;
+    variable tile;
+    variable x;
+    variable y;
+    variable dx;
+    variable dy;
+    variable fid;
+    variable t := tile_num(dude_obj);
+    variable a := PARTY;
+    if (survey) then while (i < len_array(survey)) do begin
+        tile := array_key(survey,i);
+        dx := tile%200 - t%200;
+        dy := tile/200 - t/200;
+        x := cx+(-2*dx+dy)*zoom;
+        y := cy+(dx+2*dy)*zoom/2;
+        if (abs(x-cx) < spanX and abs(y-cy) < spanY) then begin
+            fid := 0x04000000 bwor (AT(survey,tile)-1);
+            if (AT(survey,tile) < 0) then FILL(x,y,zoom+1,zoom+1,196);
+            else if (zoom >= 5 and fid > 0) then sfall_func6("draw_image_scaled",fid,0,x,y,zoom*2,zoom);
+            else FILL(x,y,zoom+1,zoom+1,88);
+        end
+        i += 1;
+    end
+    i := 0;
+    while (i < len_array(a)) do begin
+        if (elevation(AT(a,i)) == elevation(dude_obj)) then begin
+            tile := tile_num(AT(a,i));
+            dx := tile%200 - t%200;
+            dy := tile/200 - t/200;
+            x := cx+(-2*dx+dy)*zoom;
+            y := cy+(dx+2*dy)*zoom/2;
+            if (abs(x-cx) < spanX and abs(y-cy) < spanY) then FILL(x,y,5,5,220);
+        end
+        i += 1;
+    end
+    i := 0;
+    if (marks) then while (i < len_array(marks)) do begin
+        tile := array_key(marks,i);
+        dx := tile%200 - t%200;
+        dy := tile/200 - t/200;
+        x := cx+(-2*dx+dy)*zoom;
+        y := cy+(dx+2*dy)*zoom/2;
+        if (abs(x-cx) < spanX and abs(y-cy) < spanY) then call put(x,y,15,("Л" if AT(marks,tile) == 2 else "^"),GOLD);
+        i += 1;
+    end
+    FILL(cx-2,cy-2,7,7,215);
+end
+
+procedure hide_atlas begin
+    if (atlas) then deletewin(ATLAS_WIN);
+    atlas := 0;
+end
+
+// Quick view has a transparent background. The large view lives inside the
+// original automap mode, so the engine remains in charge of pausing the game.
+procedure draw_atlas(variable full) begin
+    variable w := get_screen_width;
+    variable h := get_screen_height;
+    if (not(full)) then begin
+        w := min(604,w);
+        h := min(402,h);
+    end
+    if (not(atlas)) then begin
+        call survey_ground(15);
+        sfall_func6("create_win",ATLAS_WIN,(get_screen_width-w)/2,(get_screen_height-h)/2,w,h,(0x24 if not(full) else 4));
+        atlas := full+1;
+    end
+    selectwin(ATLAS_WIN);
+    setfont(101);
+    FILL(0,0,w,h,(98 if full else 0));
+    FILL(10,10,w-20,27,93);
+    call line(23,17,w-48,"МЕСТНОСТЬ     Этаж "+(elevation(dude_obj)+1)+"     Масштаб "+zoom+"     ^ Лестница    Л Лифт");
+    call survey_layer(w/2,h/2,w/2-30,h/2-68);
+    FILL(10,h-38,w-20,28,93);
+    call line(23,h-30,w-48,("Пробел: свернуть        - / +: масштаб" if full else "Отпустите M, чтобы закрыть"));
+    showwin;
+    atlasTime := get_uptime;
+end
+
+procedure local_page begin
+    variable i := 0;
+    variable a := PARTY;
+    call bezel("ОБЗОР МЕСТНОСТИ");
+    FILL(16,50,312,356,98);
+    call survey_layer(172,230,136,155);
+    call line(19,409,304,"Пробел: на весь экран");
+    call btn(16,428,94," -",0);
+    call line(119,434,110,"Этаж "+(elevation(dude_obj)+1));
+    call btn(236,428,90," +",0);
+    showwin;
+    if (not(narrow)) then begin
+        selectwin(CARD_WIN);
+        call bezel("ОТРЯД");
+        i := 0;
+        while (i < len_array(a) and i < 12) do begin
+            call line(21,59+i*30,300,obj_name(AT(a,i))+"    "+tile_distance_objs(dude_obj,AT(a,i))+" кл.");
+            i += 1;
+        end
+        showwin;
+    end
+end
+
+procedure add_place(variable n, variable x, variable y) begin
+    ADD(mapCache,n);
+    ADD(mapCache,x);
+    ADD(mapCache,y);
+end
+
+procedure travel_sample(variable leaving) begin
+    variable x := get_world_map_x_pos;
+    variable y := get_world_map_y_pos;
+    variable fuel := sfall_func0("car_gas_amount");
+    variable dx := x-GET("departX");
+    variable dy := y-GET("departY");
+    variable dist := floor(sqrt(dx*dx+dy*dy));
+    if (not(leaving)) then begin
+        SET("departX",x);
+        SET("departY",y);
+        SET("departTime",game_time);
+        SET("departGas",fuel);
+    end else if (dist > 10 and GET("departTime") and game_time > GET("departTime")) then begin
+        SET("pace",(game_time-GET("departTime"))/dist);
+        SET("fuelRate",max(0,(GET("departGas")-fuel)*100/dist));
+    end
+end
