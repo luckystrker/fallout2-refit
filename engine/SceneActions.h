@@ -124,7 +124,7 @@ bool interact(Obj* obj,Interaction action,int skill=-1){
     switch(action){
         case Interaction::Pick:
             if(type!=Kind::Loose && type!=Kind::Cache)return false;
-            if(!pickupAllowed(obj)){logbook.add("Не удаётся взять   /   "+nameOf(obj),amber);return false;}
+            if(!pickupAllowed(obj)){logbook.add(tr("Не удаётся взять   /   ","Cannot pick up   /   ")+nameOf(obj),amber);return false;}
             return game::action_get_an_object(who,obj)>=0;
         case Interaction::Look:
             if(game::obj_examine(who,obj)==-1)return game::obj_look_at(who,obj)>=0;

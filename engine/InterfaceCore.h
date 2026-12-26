@@ -126,7 +126,12 @@ struct Panel {
         for(auto it=areas.rbegin();it!=areas.rend();++it) if (it->box.inside(x,y)) return *it;
         return {};
     }
-    void add(Rect r,Act a,Str hint={},bool on=true) {areas.push_back({r,a,std::move(hint),on});}
+    void add(Rect r,Act a,Str hint={},bool on=true) {
+#ifdef REFIT_PREVIEW
+        preview::verifyAlphabet(hint);
+#endif
+        areas.push_back({r,a,std::move(hint),on});
+    }
     void keycap(Rect r,Act cmd,Str caption,Str hint={},bool active=false,bool enabled=true) {
         auto &c=surface.raster;
         bool down=(cmd==pressed || active) && enabled;
@@ -177,13 +182,13 @@ struct Panel {
         c.fill({x,y,w,h},100); c.rim({x,y,w,h},223,black);
         c.paragraph({x+9,y+8,w-18,h-14},tip,cream);
     }
-    void search(Rect r,int pane,Str query,bool edit,const Str& caption="Поиск") {
+    void search(Rect r,int pane,Str query,bool edit,const Str& caption=tr("Поиск","Search")) {
         auto& c=surface.raster;
         c.slit({r.x,r.y,r.w-74,r.h});
         c.text({r.x+10,r.y,r.w-93,r.h},query.empty()&&!edit?caption+"  [Ctrl+F]":query+(edit?"_":""),edit?green:query.empty()?olive:soft);
-        add({r.x,r.y,r.w-74,r.h},{Verb::Find,0,pane},"Найти по названию в этом списке");
-        keycap({r.right()-72,r.y,40,r.h},{Verb::Language,0,pane},english?"EN":"РУ","Tab меняет раскладку");
-        keycap({r.right()-30,r.y,30,r.h},{Verb::Clear,0,pane},"X","Очистить строку");
+        add({r.x,r.y,r.w-74,r.h},{Verb::Find,0,pane},tr("Найти по названию в этом списке","Find an item in this list"));
+        keycap({r.right()-72,r.y,40,r.h},{Verb::Language,0,pane},english?"EN":tr("РУ","RU"),tr("Tab меняет раскладку","Tab switches the keyboard layout"));
+        keycap({r.right()-30,r.y,30,r.h},{Verb::Clear,0,pane},"X",tr("Очистить строку","Clear search"));
     }
 };
 Panel ui;

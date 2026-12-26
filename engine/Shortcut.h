@@ -18,7 +18,7 @@ struct SkillView final:View {
     }
     void draw()override{
         auto& c=canvas();
-        c.text({41,36,316,28},"НАВЫКИ    /    "+upper(nameOf(player())),cream,1,true);
+        c.text({41,36,316,28},tr("НАВЫКИ    /    ","SKILLS    /    ")+upper(nameOf(player())),cream,1,true);
         for(int i=0;i<8;++i){
             int y=72+i*35;
             Act a{Verb::Select,i};
@@ -36,21 +36,21 @@ struct SkillView final:View {
             c.slit({279,y+3,77,27});
             if(selected==i)c.decal(83,284,y+14);
             c.text({290,y+3,61,27},num(game::skill_level(player(),skillIds[i]))+"%",selected==i?green:soft,2);
-            ui.add(r,a,skillTitle(i)+keys.hint(Skill1+i)+"    Выбрать или перетащить в быстрый слот");
+            ui.add(r,a,skillTitle(i)+keys.hint(Skill1+i)+tr("    Выбрать или перетащить в быстрый слот","    Select or drag to a quick slot"));
         }
         int n=!byKeyboard && ui.over.v==Verb::Select?ui.over.n:selected;
         c.fit(skillArt(n),{415,63,287,99});
         {Font f(103);c.text({405,171,305,26},upper(skillTitle(n)),ink,1);}
         c.line(417,198,698,198,ink);
-        c.paragraph({417,206,284,89},label(game::skill_description(skillIds[n])),ink);
-        ui.keycap({394,315,153,35},{Verb::Close},"Назад","Выйти без выбора");
-        ui.keycap({551,315,171,35},{Verb::Confirm},"Применить","Применить выбранный навык   [Enter]");
-        c.text({41,372,677,26},ui.status.empty()?"Перетащите навык в слот. ПКМ снимает назначение.":ui.status,green,1);
+        c.paragraph({417,206,284,89},abilityHelp(skillIds[n]),ink);
+        ui.keycap({394,315,153,35},{Verb::Close},tr("Назад","Back"),tr("Выйти без выбора","Exit without choosing"));
+        ui.keycap({551,315,171,35},{Verb::Confirm},tr("Применить","Use"),tr("Применить выбранный навык   [Enter]","Use selected skill   [Enter]"));
+        c.text({41,372,677,26},ui.status.empty()?tr("Перетащите навык в слот. ПКМ снимает назначение.","Drag a skill to a slot. Right-click to clear it."):ui.status,green,1);
         for(int i=0;i<10;++i){
             Rect r{35+70*i,403,65,61};auto h=shortcut(player(),i);
             Act a{Verb::Shortcut,i};
             drawSlot(c,r,h,i,ui.over==a,ui.pressed==a);
-            ui.add(r,a,(h.title.empty()?"Назначить выбранный навык":h.title)+keys.hint(Slot1+i));
+            ui.add(r,a,(h.title.empty()?tr("Назначить выбранный навык","Assign selected skill"):h.title)+keys.hint(Slot1+i));
         }
         if(ui.dragging && ui.pressed.v==Verb::Select)stampSkill(c,{ui.mx-16,ui.my-16,32,32},ui.pressed.n);
     }

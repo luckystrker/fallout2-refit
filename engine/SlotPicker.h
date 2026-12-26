@@ -25,10 +25,10 @@ struct SlotPicker {
         c.plate({x+21,y,235,25});
         c.text({x+26,y,225,25},upper(nameOf(source.bag)),brass,1,true);
         c.slit({x+260,y,450,25});
-        Str status="Выберите быстрый слот";
+        Str status=tr("Выберите быстрый слот","Choose a quick slot");
         if(hovered>=0){
             auto item=shortcut(source.bag,hovered);
-            status=(item.title.empty()?"Свободно":item.title)+keys.hint(Slot1+hovered);
+            status=(item.title.empty()?tr("Свободно","Free"):item.title)+keys.hint(Slot1+hovered);
         }
         c.text({x+266,y,437,25},status,hovered==-1?soft:green,1);
         if(!drag)c.text({x+28,y+25,boxW-56,30},source.title,cream,1,true);
@@ -36,12 +36,12 @@ struct SlotPicker {
             Rect b=cell(i,drag);Act a{Verb::Shortcut,i+1};
             auto item=shortcut(source.bag,i);
             drawSlot(c,b,item,i,hovered==i,ui.pressed==a || item.pid==source.pid);
-            ui.add(b,a,(item.title.empty()?"Свободно":item.title)+keys.hint(Slot1+i));
+            ui.add(b,a,(item.title.empty()?tr("Свободно","Free"):item.title)+keys.hint(Slot1+i));
         }
         if(!drag){
             c.slit({x+22,r.y+141,505,40});
-            c.text({x+31,r.y+142,486,37},"ЛКМ назначить    /    ПКМ освободить",soft,1);
-            ui.push({x+537,r.y+144,173,34},{Verb::Cancel},"Назад","Выйти   [Esc]");
+            c.text({x+31,r.y+142,486,37},tr("ЛКМ назначить    /    ПКМ освободить","Click to assign    /    Right-click to clear"),soft,1);
+            ui.push({x+537,r.y+144,173,34},{Verb::Cancel},tr("Назад","Back"),tr("Выйти   [Esc]","Exit   [Esc]"));
         }
     }
 };
@@ -50,7 +50,7 @@ void bindSlot(int slot,bool clear=false) {
     if (slot<0 || slot>9 || !row.it || !isMember(row.bag)) {bag.resetModal();return;}
     if(!row.valid() && (bag.equip<0 || gear(row.bag,bag.equip)!=row.it)){bag.resetModal();return;}
     assign(row.bag,slot,clear?0:row.pid);
-    ui.message((clear?"Слот освобождён":row.title)+keys.hint(Slot1+slot));
+    ui.message((clear?tr("Слот освобождён","Slot cleared"):row.title)+keys.hint(Slot1+slot));
     if(!clear)bag.resetModal();
 }
 } // namespace refit

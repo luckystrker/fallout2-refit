@@ -23,11 +23,18 @@ int font=101;
 // Text metrics are test output only, stored with the private renders.
 std::ofstream layout;
 Str viewport;
+bool englishPass=false,latinOnly=false;
+void verifyAlphabet(const Str& text){
+    if(!latinOnly)return;
+    for(Byte c:text)if(c>=192 || c==168 || c==184)
+        throw std::runtime_error("Unexpected Cyrillic on English screen: "+text);
+}
+Str prefsFile;
 int clippedText=0;
 void measure(const char* issue,const Str& text,int x,int y,int room,int need){
     if(viewport.empty())return;
     ++clippedText;
-    layout<<viewport<<'\t'<<issue<<'\t'<<x<<','<<y<<'\t'<<room<<'/'<<need<<'\t'<<text<<"\n";
+    layout<<(englishPass?"en-":"")<<viewport<<'\t'<<issue<<'\t'<<x<<','<<y<<'\t'<<room<<'/'<<need<<'\t'<<text<<"\n";
 }
 DWORD flags=0;
 Str path;
@@ -70,7 +77,7 @@ void read(const Str& file) {
 }
 void dump(const Str& file,const Bytes& px,int w,int h) {
     check(w>0 && h>0 && px.size()==size_t(w*h),"Raster shape "+file);
-    std::ofstream out(file+".bmp",std::ios::binary);
+    std::ofstream out((englishPass?"en-":"")+file+".bmp",std::ios::binary);
     int stride=(w+3)&~3;
     BITMAPFILEHEADER fileHdr={0x4d42,DWORD(1078+stride*h),0,0,1078};
     BITMAPINFOHEADER bitmapHdr={40,w,h,1,8,0,DWORD(stride*h),0,0,256,256};

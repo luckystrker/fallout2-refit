@@ -15,7 +15,7 @@ struct QuickBelt {
         int mode=expanded?2:1;
 #ifndef REFIT_PREVIEW
         std::vector<IniEdit> op{{prefsPath,"Options","Belt",num(mode),{}}};
-        if(!persist(op))logbook.add("Положение панели изменено до выхода из игры",amber);
+        if(!persist(op))logbook.add(tr("Положение панели изменено до выхода из игры","Panel position changed for this session only"),amber);
 #endif
         settings.value[BeltMode]=mode;
     }
@@ -24,12 +24,12 @@ struct QuickBelt {
         auto cmd=Act{Verb::HotSlot,i};
         bool active=field.targetSlot==i;
         drawSlot(p.surface.raster,slot,h,i,p.over==cmd,p.pressed==cmd || active);
-        Str hint=h.title.empty()?"Предмет из инвентаря или навык":h.title;
+        Str hint=h.title.empty()?tr("Предмет из инвентаря или навык","Inventory item or skill"):h.title;
         hint+=keys.hint(Slot1+i);
-        if(h.pid)hint+=h.count?"   x"+num(h.count):"   Нет в запасе";
-        if(h.kind==weapon)hint+="    ПКМ   Во вторую руку";
-        if(h.kind==drug)hint+="    ПКМ   Выбрать цель";
-        if(h.pid || h.skill>=0)hint+="    Ctrl + ПКМ    Убрать";
+        if(h.pid)hint+=h.count?"   x"+num(h.count):tr("   Нет в запасе","   Out of stock");
+        if(h.kind==weapon)hint+=tr("    ПКМ   Во вторую руку","    Right-click for the other hand");
+        if(h.kind==drug)hint+=tr("    ПКМ   Выбрать цель","    Right-click to choose a target");
+        if(h.pid || h.skill>=0)hint+=tr("    Ctrl + ПКМ    Убрать","    Ctrl + right-click    Clear");
         int cost=quickCost(h);
         if(!affordable(cost))p.surface.raster.dim(slot.inner(4));
         p.add(slot,cmd,priceHint(hint,cost));
@@ -40,7 +40,7 @@ struct QuickBelt {
         c.metal(r);
         Act toggle{Verb::BeltLatch};
         bool hot=p.over==toggle;
-        Str hint=(expanded?"Свернуть быстрые слоты":"Показать быстрые слоты")+keys.hint(ToggleBelt);
+        Str hint=(expanded?tr("Свернуть быстрые слоты","Collapse quick slots"):tr("Показать быстрые слоты","Show quick slots"))+keys.hint(ToggleBelt);
         if(!expanded){
             c.panel(119,{0,0,86,32},r.inner(3),5,5);
             c.decal(83,11,12);

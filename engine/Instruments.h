@@ -4,11 +4,11 @@ namespace refit {
 Byte noticeColor(const Str& message){
     Str s=normalized(message);
     auto has=[&](const char* word){return s.find(word)!=Str::npos;};
-    if(has("ОПЫТ") || has("УРОВЕНЬ") || has("EXPERIENCE") || has("LEVEL UP"))return amber;
+    if(has("ОПЫТ") || has("УРОВЕНЬ") || has("EXPERIENCE") || has("LEVELUP") || has("NEWLEVEL"))return amber;
     if(has("ВОССТАНОВ") || has("ВЫЛЕЧ") || has("ИСЦЕЛ") || has("HEAL") || has("CURED"))return green;
     if(has("УРОН") || has("ПОВРЕЖД") || has("УБИТ") || has("ПОПАДАНИ") || has("РАНЕН") ||
         has("HITPOINT") || has("DAMAGE") || has("KILLED"))return red;
-    if(has("ЗАДАНИ") || has("НЕХВАТАЕТ") || has("ЗАПЕРТ") || has("LOCKED") || has("QUEST"))return sand;
+    if(has("ЗАДАНИ") || has("НЕХВАТАЕТ") || has("ЗАПЕРТ") || (has("LOCKED") && !has("UNLOCKED")) || has("QUEST") || has("NOTENOUGH"))return sand;
     return soft;
 }
 // The game stores a line, not a message, in each slot. Join continuation rows
@@ -56,7 +56,7 @@ struct DisplayLog {
         auto& c=p.surface.raster;
         bool compactLog=r.h<=100;
         Rect box{r.x+21,r.y+13,r.w-42,r.h-26};
-        p.add(r,{Verb::History},"Колесо мыши   /   Прокрутить журнал");
+        p.add(r,{Verb::History},tr("Колесо мыши   /   Прокрутить журнал","Mouse wheel   /   Scroll log"));
         if(compactLog){
             // Preserve the rounded monitor, its retaining screws and lip.
             c.panel(16,{0,0,212,99},r,28,27,false);
@@ -68,19 +68,19 @@ struct DisplayLog {
                 bool ok=session.noticeOk;
                 Rect lamp{r.x+28,r.y+3,tab.x-r.x-(logbook.offset?65:31),18};
                 c.slit(lamp);c.decal(ok?83:85,lamp.x+6,lamp.cy()-2);
-                c.text({lamp.x+15,lamp.y,lamp.w-19,lamp.h},ok?"Сохранено":"Ошибка",ok?green:red);
+                c.text({lamp.x+15,lamp.y,lamp.w-19,lamp.h},ok?tr("Сохранено","Saved"):tr("Ошибка","Error"),ok?green:red);
                 p.add(lamp,{Verb::Indicator,7},session.notice);
             }
-            p.keycap(tab,expand,logbook.expanded?"-":"+",(logbook.expanded?"Свернуть":"Раскрыть")+keys.hint(Expand));
-            if(logbook.offset)p.keycap({tab.x-34,tab.y,33,19},{Verb::Bottom},"v","К последним событиям");
+            p.keycap(tab,expand,logbook.expanded?"-":"+",(logbook.expanded?tr("Свернуть","Collapse"):tr("Раскрыть","Expand"))+keys.hint(Expand));
+            if(logbook.offset)p.keycap({tab.x-34,tab.y,33,19},{Verb::Bottom},"v",tr("К последним событиям","Latest events"));
         }else{
             c.glass(r);
             c.part(16,{0,39,19,45},{r.x,r.cy()-22,19,45},true);
             c.part(16,{192,39,19,45},{r.right()-19,r.cy()-22,19,45},true);
-            c.text({box.x,box.y,box.w-65,20},logbook.offset?"ИСТОРИЯ  /  "+num(logbook.offset):"СОБЫТИЯ",brass);
-            p.keycap({box.right()-62,box.y,30,20},{Verb::Bottom},"v","Вернуться к событиям",false,logbook.offset>0);
+            c.text({box.x,box.y,box.w-65,20},logbook.offset?tr("ИСТОРИЯ  /  ","HISTORY  /  ")+num(logbook.offset):tr("СОБЫТИЯ","MESSAGES"),brass);
+            p.keycap({box.right()-62,box.y,30,20},{Verb::Bottom},"v",tr("Вернуться к событиям","Return to messages"),false,logbook.offset>0);
             p.keycap({box.right()-30,box.y,30,20},expand,logbook.expanded?"-":"+",
-                (logbook.expanded?"Свернуть журнал":"Раскрыть журнал")+keys.hint(Expand));
+                (logbook.expanded?tr("Свернуть журнал","Collapse log"):tr("Раскрыть журнал","Expand log"))+keys.hint(Expand));
             box.y+=25;box.h-=25;
             c.line(box.x,box.y-4,box.right()-1,box.y-4,olive,true);
         }
@@ -108,7 +108,7 @@ struct DisplayLog {
     }
 };
 Str injuries(Obj* who){
-    static const char* labels[]={"Левая нога","Правая нога","Левая рука","Правая рука","Слепота"};
+    const char* labels[]={tr("Левая нога","Left leg"),tr("Правая нога","Right leg"),tr("Левая рука","Left hand"),tr("Правая рука","Right hand"),tr("Слепота","Blind")};
     Str r;
     if(who)for(int i=0;i<5;++i)if(who->critter.damageFlags&(4<<i))r+=(r.empty()?Str{}:", ")+labels[i];
     return r;
@@ -116,7 +116,7 @@ Str injuries(Obj* who){
 Str addictions(Obj* who){
     if(!who || !world::partyMemberCount || world::partyMemberList[0].object!=who)return {};
     static const int ids[]={21,22,23,24,25,26,295,296};
-    static const char* names[]={"Ядер-кола","Баффаут","Ментаты","Психо","Антирадин","Алкоголь","Трагик","Джет"};
+    const char* names[]={tr("Ядер-кола","Nuka-Cola"),tr("Баффаут","Buffout"),tr("Ментаты","Mentats"),tr("Психо","Psycho"),tr("Антирадин","RadAway"),tr("Алкоголь","Alcohol"),tr("Трагик","Tragic"),tr("Джет","Jet")};
     Str r;
     for(int i=0;i<8;++i)if(globalValue(ids[i])>0)r+=(r.empty()?Str{}:", ")+names[i];
     return r;
@@ -142,7 +142,7 @@ void vitals(Panel& p,Rect r,int cost,int moveOnly=0){
     // Health and action points occupy the same positions in every turn.
     // Keep the four status lamps. Their labels appear on hover or on illness.
     int row=hp*4<=maxHp?2:hp*2<=maxHp?1:0;
-    c.text({x+7,y+3,28,22},"ОЗ",cream,0,true);
+    c.text({x+7,y+3,28,22},tr("ОЗ","HP"),cream,0,true);
     c.slit({x+w-92,y+3,84,22});
     counter(c,x+w-85,y+6,hp,3,row);
     c.text({x+w-56,y+3,13,21},"/",sand,1);
@@ -150,12 +150,12 @@ void vitals(Panel& p,Rect r,int cost,int moveOnly=0){
     segments(c,{x+5,y+26,w-11,13},hp,maxHp);
     int poison=who->critter.poison,rads=who->critter.rads;
     const bool lit[]={poison>0,rads>=100,!habit.empty(),!injury.empty()};
-    const Str info[]={"Отравление    "+num(poison),"Облучение    "+num(rads),
-        habit.empty()?"Зависимостей нет":"Зависимость    "+habit,injury.empty()?"Травм нет":injury};
-    const char* tags[]={"ЯД","РД","ЗВ","ТР"};
-    Str health=nameOf(who)+"   /   Здоровье   "+statsPair(hp,maxHp)+
-        "    Класс брони   "+num(stat(who,9))+"    Инициатива   "+num(stat(who,13));
-    p.add({x,y,w,39},{Verb::Trigger,Character},health+"    Открыть карточку"+keys.hint(Character));
+    const Str info[]={tr("Отравление    ","Poison    ")+num(poison),tr("Облучение    ","Radiation    ")+num(rads),
+        habit.empty()?tr("Зависимостей нет","No addictions"):tr("Зависимость    ","Addiction    ")+habit,injury.empty()?tr("Травм нет","No injuries"):injury};
+    const char* tags[]={tr("ЯД","PS"),tr("РД","RD"),tr("ЗВ","AD"),tr("ТР","IN")};
+    Str health=nameOf(who)+tr("   /   Здоровье   ","   /   Health   ")+statsPair(hp,maxHp)+
+        tr("    Класс брони   ","    Armor Class   ")+num(stat(who,9))+tr("    Инициатива   ","    Sequence   ")+num(stat(who,13));
+    p.add({x,y,w,39},{Verb::Trigger,Character},health+tr("    Открыть карточку","    Open character sheet")+keys.hint(Character));
     for(int i=0;i<4;++i){
         int step=(w-10)/4,sx=x+5+i*step;
         Rect lamp{sx,y+39,step,16};
@@ -178,7 +178,7 @@ void vitals(Panel& p,Rect r,int cost,int moveOnly=0){
     }
     Rect charge{x+3,y+55,w-6,r.h-55};
     c.slit(charge);
-    c.text({x+10,y+56,24,17},"ОД",green);
+    c.text({x+10,y+56,24,17},tr("ОД","AP"),green);
     c.text({x+34,y+56,w-45,17},statsPair(points,maxAP)+(bonus?" +"+num(bonus):""),
         cost>points?red:cost>0?amber:green,2);
     int lights=std::min(32,std::max(points,maxAP)+bonus);
@@ -197,7 +197,7 @@ void vitals(Panel& p,Rect r,int cost,int moveOnly=0){
             c.rim({px-1,py-1,7,7},brass,cream);c.pixel(px+1,py+1,cream);
         }else if(i<points)c.decal(i>=points-cost?84:83,px,py);
     }
-    p.add(charge,{Verb::Indicator,6},"Очки действия   "+statsPair(points,maxAP)+
-        (bonus?"    Только движение   "+num(bonus):"")+(cost>0?"    Расход   "+num(cost):""));
+    p.add(charge,{Verb::Indicator,6},tr("Очки действия   ","Action Points   ")+statsPair(points,maxAP)+
+        (bonus?tr("    Только движение   ","    Movement only   ")+num(bonus):"")+(cost>0?tr("    Расход   ","    Cost   ")+num(cost):""));
 }
 } // namespace refit

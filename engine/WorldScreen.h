@@ -61,14 +61,14 @@ void WorldView::draw(){
     bool car=map.driving();
     int hour=now.minutes/60;
     c.fit(artBase+365,{panel.x+17,25,59,35},100,0,(hour+12)%24);
-    c.text({panel.x+97,17,panel.w-97,29},"КАРТА МИРА",brass,1,true);
+    c.text({panel.x+97,17,panel.w-97,29},tr("КАРТА МИРА","WORLD MAP"),brass,1,true);
     c.text({panel.x+99,51,panel.w-101,22},now.date()+"  "+now.time(),green,1);
-    c.text({panel.x+99,77,panel.w-101,22},car?"Бак   "+num(game::wmCarGasAmount()/800)+"%":(moving()?"В пути":"Пешком"),amber,1);
-    tubeSearch({x,y,w,26},0,query,typing,"Город");
+    c.text({panel.x+99,77,panel.w-101,22},car?tr("Бак   ","Fuel   ")+num(game::wmCarGasAmount()/800)+"%":(moving()?tr("В пути","Traveling"):tr("Пешком","On foot")),amber,1);
+    tubeSearch({x,y,w,26},0,query,typing,tr("Город","Town"));
     y+=32;
     auto towns=list();
     first=limit(first,0,int(towns.size())-lines);
-    if(towns.empty())c.text({x,y,w,55},query.empty()?"Нет известных мест":"Ничего не найдено",olive,1);
+    if(towns.empty())c.text({x,y,w,55},query.empty()?tr("Нет известных мест","No known locations"):tr("Ничего не найдено","No results"),olive,1);
     for(int i=0;i<lines && i+first<int(towns.size());++i){
         auto& t=*towns[first+i];
         Rect row{x,y+23*i,w,22};
@@ -79,47 +79,47 @@ void WorldView::draw(){
         int q=quests.count(t.id);
         c.text({x+7,row.y,w-39,22},t.title,on || hot?green:soft);
         if(q)c.text({x+w-33,row.y,26,22},num(q),amber,2);
-        ui.add(row,a,t.title+"    Активных заданий "+num(q));
+        ui.add(row,a,t.title+tr("    Активных заданий ","    Active quests ")+num(q));
     }
     y+=141;
     pageDirections({x,y,w,23},first,lines,int(towns.size()));
     y+=30;
     c.line(x,y,x+w-1,y,90);
     auto* place=map.find(goal.x>=0?selected:int(world::WorldMapCurrArea));
-    Str title=place?place->title:goal.x>=0?"Точка на карте":"Пустошь";
+    Str title=place?place->title:goal.x>=0?tr("Точка на карте","Waypoint"):tr("Пустошь","Wasteland");
     {
         Font f(103);c.text({x,y+3,w,29},upper(title),green,1);
     }
     int known=place?services(place->id):0;
     Str labels;
     for(int n=Shop;n<=Inn;++n)if(known&(1<<n)){if(!labels.empty())labels+=" / ";labels+=placeTypes[n];}
-    c.text({x,y+31,w,21},place?"Активных заданий   "+num(quests.count(place->id)):"За пределами города",soft,1);
-    c.text({x,y+52,w,20},labels.empty()?(place?"Нет известных услуг":""):labels,olive,1);
+    c.text({x,y+31,w,21},place?tr("Активных заданий   ","Active quests   ")+num(quests.count(place->id)):tr("За пределами города","Outside town"),soft,1);
+    c.text({x,y+52,w,20},labels.empty()?(place?tr("Нет известных услуг","No known services"):""):labels,olive,1);
     y+=77;
     c.line(x,y,x+w-1,y,90);
     if(goal.x>=0 && !here()){
         Journey f=map.forecast(goal);
         auto eta=now.after(f.minutes);
         c.text({x,y+5,w,20},"~ "+f.length()+"     "+f.duration(),green,1);
-        c.text({x,y+28,w,20},"Ожидаем   "+eta.date()+"   "+eta.time(),soft,1);
-        if(car)c.text({x,y+51,w,20},"Расход   ~ "+num(f.gas/800)+","+num(f.gas%800/80)+"% бака",
+        c.text({x,y+28,w,20},tr("Ожидаем   ","ETA   ")+eta.date()+"   "+eta.time(),soft,1);
+        if(car)c.text({x,y+51,w,20},tr("Расход   ~ ","Fuel   ~ ")+num(f.gas/800)+tr(",",".")+num(f.gas%800/80)+tr("% бака","% of tank"),
                 f.gas>game::wmCarGasAmount()?red:soft,1);
-        c.text({x,y+84,w,21},f.unknown?"Часть пути не разведана":"Без остановок и встреч",olive,1);
+        c.text({x,y+84,w,21},f.unknown?tr("Часть пути не разведана","Part of this route is unexplored"):tr("Без остановок и встреч","Excludes stops and encounters"),olive,1);
     }else{
-        c.paragraph({x+10,y+12,w-20,82},moving()?"В пути. Выберите точку, чтобы изменить курс.":
-            "Выберите город или точку на карте, чтобы оценить путь. Двойной щелчок начинает движение.",olive);
+        c.paragraph({x+10,y+12,w-20,82},moving()?tr("В пути. Выберите точку, чтобы изменить курс.","Traveling. Select a point to change course."):
+            tr("Выберите город или точку на карте, чтобы оценить путь. Двойной щелчок начинает движение.","Select a town or point on the map to preview a route. Double-click to travel."),olive);
     }
     bool sameRoute=moving() && pending.x==goal.x && pending.y==goal.y;
-    ui.keycap({panel.x,551,75,37},{Verb::Cancel},"Сброс","Снять выбор, вернуться к отряду");
+    ui.keycap({panel.x,551,75,37},{Verb::Cancel},tr("Сброс","Reset"),tr("Снять выбор, вернуться к отряду","Clear selection and return to party"));
     ui.action({panel.x+80,551,panel.w-80,37},{Verb::Confirm},
-        here()?(place?"Войти":"Осмотреться"):sameRoute?"В пути":moving()?"Сменить курс":"Отправиться",0,
-        here()?"Войти в локацию   [T]":"Подтвердить маршрут   [Enter]",!sameRoute);
+        here()?(place?tr("Войти","Enter"):tr("Осмотреться","Explore")):sameRoute?tr("В пути","Traveling"):moving()?tr("Сменить курс","Reroute"):tr("Отправиться","Travel"),0,
+        here()?tr("Войти в локацию   [T]","Enter location   [T]"):tr("Подтвердить маршрут   [Enter]","Confirm route   [Enter]"),!sameRoute);
     c.text({chart.x+4,567,chart.w-270,26},!ui.status.empty()?ui.status:
-            (moving()?"Отряд в пути":"Отряд   "+(map.find(int(world::WorldMapCurrArea))?areaName(int(world::WorldMapCurrArea)):"Пустошь")),green,1);
+            (moving()?tr("Отряд в пути","Party traveling"):tr("Отряд   ","Party   ")+(map.find(int(world::WorldMapCurrArea))?areaName(int(world::WorldMapCurrArea)):tr("Пустошь","Wasteland"))),green,1);
     x=chart.right()-248;
-    ui.keycap({x,563,107,32},{Verb::Source},"К отряду","Вернуться к отряду"+keys.hint(Center),following);
-    ui.keycap({x+111,563,38,32},{Verb::Minus},"-","Уменьшить",false,zoom>50);
+    ui.keycap({x,563,107,32},{Verb::Source},tr("К отряду","To party"),tr("Вернуться к отряду","Return to party")+keys.hint(Center),following);
+    ui.keycap({x+111,563,38,32},{Verb::Minus},"-",tr("Уменьшить","Zoom out"),false,zoom>50);
     c.slit({x+151,567,58,24});c.text({x+151,567,58,24},num(zoom)+"%",green,1);
-    ui.keycap({x+211,563,38,32},{Verb::Plus},"+","Увеличить",false,zoom<200);
+    ui.keycap({x+211,563,38,32},{Verb::Plus},"+",tr("Увеличить","Zoom in"),false,zoom<200);
 }
 } // namespace refit

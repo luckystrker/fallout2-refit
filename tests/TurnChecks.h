@@ -40,15 +40,19 @@ void dumpField(const char* name){
 }
 void tacticsChecks(){
     settings.defaults();settings.apply();
+    // The character-sheet fixture deliberately grants Awareness. Begin
+    // both field passes with identical, unperked perception.
+    auto previousAwareness=preview::ranks[fo::PERK_bonus_awareness];
+    preview::ranks[fo::PERK_bonus_awareness]=0;preview::awareness=false;
     enterField();
     fieldBackdrop(-108,-52);
     hero->tile=20100;friend1->tile=20504;
-    logbook={};logbook.add("Сулик подходит ближе.");logbook.add("Вы видите вывеску заведения.");
+    logbook={};logbook.add(tr("Сулик подходит ближе.","Sulik moves closer."));logbook.add(tr("Вы видите вывеску заведения.","You see a sign."));
     placeActor(hero);placeActor(friend1);
     deck.pane.changed=true;deck.update(true);dumpField("field-explore");
     tapAt(Dock::Belt,{Verb::BeltLatch});dumpField("field-folded");
     tapAt(Dock::Belt,{Verb::BeltLatch});
-    auto* enemy=personAt(610,5,"Бандит",34);
+    auto* enemy=personAt(610,5,tr("Бандит","Raider"),34);
     auto* hidden=personAt(611,14,"Не виден",18);
     hero->tile=20100;friend1->tile=20504;
     enemy->tile=20095;hidden->tile=20493;
@@ -61,8 +65,8 @@ void tacticsChecks(){
     auto& stripe=tactics.order;
     stripe.collect();
     check(stripe.entries.size()==3 && stripe.entries[0].done && stripe.selected==1,"Combat order filters hidden enemies");
-    auto row=stripe.entries[2];check(row.detail().find("ОЗ")==Str::npos,"No metagame information");
-    preview::awareness=true;check(row.detail().find("ОЗ")!=Str::npos,"Awareness perk");preview::awareness=false;
+    auto row=stripe.entries[2];check(row.detail().find(tr("ОЗ","HP"))==Str::npos,"No metagame information");
+    preview::awareness=true;check(row.detail().find(tr("ОЗ","HP"))!=Str::npos,"Awareness perk");preview::awareness=false;
     check(expense(4,4).left==4 && expense(4,4).attack && !expense(5,4).attack,"Movement before an attack");
     hero->critter.damageFlags=4;
     check(expense(2,1).left==0 && !expense(3,1).reachable,"Crippled leg changes AP threshold");
@@ -78,8 +82,8 @@ void tacticsChecks(){
     auto pos=mapCell(tile);
     preview::mx=pos.x;preview::my=pos.y;
     world::gmouse_3d_current_mode=0;
-    logbook={};logbook.add("Начинается бой.",amber);logbook.add("Сулик попадает по цели.");
-    logbook.add("Бандит получает 11 ед. урона.",red);
+    logbook={};logbook.add(tr("Начинается бой.","Combat begins."),amber);logbook.add(tr("Сулик попадает по цели.","Sulik hits the target."));
+    logbook.add(tr("Бандит получает 11 ед. урона.","Raider takes 11 points of damage."),red);
     preview::obstacles[20101]=hidden;
     heldKeys[DIK_V]=true;deck.pane.changed=true;
     deck.update(true);
@@ -105,5 +109,6 @@ void tacticsChecks(){
     world::combat_free_move=0;world::combat_turn_obj=nullptr;preview::flags=0;
     preview::obstacles.clear();
     leaveField();
+    preview::ranks[fo::PERK_bonus_awareness]=previousAwareness;
 }
 }

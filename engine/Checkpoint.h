@@ -106,7 +106,7 @@ struct SaveSession {
         automatic=false;
         if(result!=1){
             time.elapsed=0;
-            if(!noticeAt || nowMs()-noticeAt>1000)notify("Не удалось сохранить игру",false);
+            if(!noticeAt || nowMs()-noticeAt>1000)notify(tr("Не удалось сохранить игру","Could not save the game"),false);
         }
     }
     void tick(DWORD now){
@@ -142,8 +142,8 @@ void saveComplete(){
     if(!a.error && catalogue.completed(a.writing,a.run,a.kind,a.token)){
         catalogue.remember(a.run);
         a.time.written();
-        a.notify(a.kind==Automatic?"Автосохранение":a.kind==Quick?"Быстрое сохранение":"Игра сохранена",true);
-    }else a.notify("Не удалось проверить запись. Ячейка защищена.",false);
+        a.notify(a.kind==Automatic?tr("Автосохранение","Autosave"):a.kind==Quick?tr("Быстрое сохранение","Quicksave"):tr("Игра сохранена","Game saved"),true);
+    }else a.notify(tr("Не удалось проверить запись. Ячейка защищена.","Unable to verify this save. Slot protected."),false);
     a.writing=0;
 }
 } // namespace refit

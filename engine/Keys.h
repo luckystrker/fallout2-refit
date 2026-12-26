@@ -14,71 +14,71 @@ enum Command {
     DimScreen, Brighten, VolumeDown, VolumeUp, Gather, Spread, Holster, HealTeam,
     CommandCount
 };
-struct CommandInfo {const char* ini;const char* label;int modern;int classic;int original;};
+struct CommandInfo {const char* ini;Phrase label;int modern;int classic;int original;};
 constexpr CommandInfo commands[]={
     {"None","",0,0,0},
-    {"Inventory","Инвентарь",DIK_I,DIK_I,DIK_I},
+    {"Inventory",Phrase{"Инвентарь","Inventory"},DIK_I,DIK_I,DIK_I},
     {"PipBoy","Pip-Boy",DIK_P,DIK_P,DIK_P},
-    {"Map","Карта местности",DIK_TAB,DIK_TAB,DIK_TAB},
-    {"Preview","Быстрый просмотр карты",DIK_M,0,0},
-    {"Skills","Навыки",DIK_K,DIK_S,DIK_S},
-    {"Character","Персонаж",DIK_C,DIK_C,DIK_C},
-    {"Wait","Отдых",DIK_Z,DIK_Z,DIK_Z},
-    {"Save","Сохранение",DIK_F4,DIK_F4,DIK_F4},
-    {"Load","Загрузка",DIK_F5,DIK_F5,DIK_F5},
-    {"QuickSave","Быстрое сохранение",DIK_F6,DIK_F6,DIK_F6},
-    {"QuickLoad","Быстрая загрузка",DIK_F7,DIK_F7,DIK_F7},
-    {"Center","К управляемому персонажу",DIK_HOME,DIK_HOME,DIK_HOME},
-    {"Up","Камера вверх",DIK_W,DIK_UP,0},
-    {"Left","Камера влево",DIK_A,DIK_LEFT,0},
-    {"Down","Камера вниз",DIK_S,DIK_DOWN,0},
-    {"Right","Камера вправо",DIK_D,DIK_RIGHT,0},
-    {"Hand","Сменить руку",DIK_B,DIK_B,DIK_B},
-    {"Mode","Следующий режим атаки",DIK_X,DIK_N,DIK_N},
-    {"Reload","Перезарядка",DIK_R,0,0},
-    {"Combat","Начать бой",DIK_F,DIK_A,DIK_A},
-    {"EndTurn","Завершить ход",DIK_SPACE,DIK_SPACE,DIK_SPACE},
-    {"EndCombat","Завершить бой",DIK_RETURN,DIK_RETURN,DIK_RETURN},
-    {"Reach","Показать зону движения",DIK_V,DIK_V,0},
-    {"Outline","Подсветка объектов",DIK_LSHIFT,DIK_LSHIFT,0},
-    {"Labels","Подписи предметов",DIK_LMENU,DIK_LMENU,0},
-    {"Log","Журнал событий",DIK_J,0,0},
-    {"Orders","Приказы отряду",DIK_G,0,0},
-    {"Hud","Скрыть панели",DIK_H,0,0},
-    {"Slot1","Быстрый слот 1",DIK_1,Ctrl+DIK_1,0},
-    {"Slot2","Быстрый слот 2",DIK_2,Ctrl+DIK_2,0},
-    {"Slot3","Быстрый слот 3",DIK_3,Ctrl+DIK_3,0},
-    {"Slot4","Быстрый слот 4",DIK_4,Ctrl+DIK_4,0},
-    {"Slot5","Быстрый слот 5",DIK_5,Ctrl+DIK_5,0},
-    {"Slot6","Быстрый слот 6",DIK_6,Ctrl+DIK_6,0},
-    {"Slot7","Быстрый слот 7",DIK_7,Ctrl+DIK_7,0},
-    {"Slot8","Быстрый слот 8",DIK_8,Ctrl+DIK_8,0},
-    {"Slot9","Быстрый слот 9",DIK_9,Ctrl+DIK_9,0},
-    {"Slot10","Быстрый слот 0",DIK_0,Ctrl+DIK_0,0},
-    {"Skill1","Скрытность",Ctrl+DIK_1,DIK_1,DIK_1},
-    {"Skill2","Взлом",Ctrl+DIK_2,DIK_2,DIK_2},
-    {"Skill3","Кража",Ctrl+DIK_3,DIK_3,DIK_3},
-    {"Skill4","Ловушки",Ctrl+DIK_4,DIK_4,DIK_4},
-    {"Skill5","Первая помощь",Ctrl+DIK_5,DIK_5,DIK_5},
-    {"Skill6","Доктор",Ctrl+DIK_6,DIK_6,DIK_6},
-    {"Skill7","Наука",Ctrl+DIK_7,DIK_7,DIK_7},
-    {"Skill8","Ремонт",Ctrl+DIK_8,DIK_8,DIK_8},
-    {"ToggleBelt","Быстрые слоты",DIK_Q,0,0},
-    {"Pointer","Сменить режим курсора",DIK_Y,DIK_M,DIK_M},
-    {"Options","Меню игры",DIK_O,DIK_O,DIK_O},
-    {"Help","Справка",DIK_F1,DIK_F1,DIK_F1},
-    {"Time","Показать дату и время",DIK_SLASH,DIK_SLASH,DIK_SLASH},
-    {"Pause","Пауза",Ctrl+DIK_P,Ctrl+DIK_P,Ctrl+DIK_P},
-    {"TurnLeft","Повернуться влево",DIK_COMMA,DIK_COMMA,DIK_COMMA},
-    {"TurnRight","Повернуться вправо",DIK_PERIOD,DIK_PERIOD,DIK_PERIOD},
-    {"Dim","Уменьшить яркость",DIK_MINUS,DIK_MINUS,DIK_MINUS},
-    {"Bright","Увеличить яркость",DIK_EQUALS,DIK_EQUALS,DIK_EQUALS},
-    {"Quieter","Уменьшить громкость",DIK_F2,DIK_F2,DIK_F2},
-    {"Louder","Увеличить громкость",DIK_F3,DIK_F3,DIK_F3},
-    {"Regroup","Собраться",Ctrl+DIK_R,DIK_R,0},
-    {"Spread","Рассредоточиться",Ctrl+DIK_X,DIK_X,0},
-    {"Holster","Убрать оружие",Ctrl+DIK_H,DIK_H,0},
-    {"HealTeam","Вылечиться",Ctrl+DIK_F,DIK_F,0}
+    {"Map",Phrase{"Карта местности","Local map"},DIK_TAB,DIK_TAB,DIK_TAB},
+    {"Preview",Phrase{"Быстрый просмотр карты","Quick map"},DIK_M,0,0},
+    {"Skills",Phrase{"Навыки","Skills"},DIK_K,DIK_S,DIK_S},
+    {"Character",Phrase{"Персонаж","Character"},DIK_C,DIK_C,DIK_C},
+    {"Wait",Phrase{"Отдых","Rest"},DIK_Z,DIK_Z,DIK_Z},
+    {"Save",Phrase{"Сохранение","Save Game"},DIK_F4,DIK_F4,DIK_F4},
+    {"Load",Phrase{"Загрузка","Load Game"},DIK_F5,DIK_F5,DIK_F5},
+    {"QuickSave",Phrase{"Быстрое сохранение","Quicksave"},DIK_F6,DIK_F6,DIK_F6},
+    {"QuickLoad",Phrase{"Быстрая загрузка","Quickload"},DIK_F7,DIK_F7,DIK_F7},
+    {"Center",Phrase{"К управляемому персонажу","Center on active character"},DIK_HOME,DIK_HOME,DIK_HOME},
+    {"Up",Phrase{"Камера вверх","Pan up"},DIK_W,DIK_UP,0},
+    {"Left",Phrase{"Камера влево","Pan left"},DIK_A,DIK_LEFT,0},
+    {"Down",Phrase{"Камера вниз","Pan down"},DIK_S,DIK_DOWN,0},
+    {"Right",Phrase{"Камера вправо","Pan right"},DIK_D,DIK_RIGHT,0},
+    {"Hand",Phrase{"Сменить руку","Switch hands"},DIK_B,DIK_B,DIK_B},
+    {"Mode",Phrase{"Следующий режим атаки","Next attack mode"},DIK_X,DIK_N,DIK_N},
+    {"Reload",Phrase{"Перезарядка","Reload"},DIK_R,0,0},
+    {"Combat",Phrase{"Начать бой","Start combat"},DIK_F,DIK_A,DIK_A},
+    {"EndTurn",Phrase{"Завершить ход","End turn"},DIK_SPACE,DIK_SPACE,DIK_SPACE},
+    {"EndCombat",Phrase{"Завершить бой","End combat"},DIK_RETURN,DIK_RETURN,DIK_RETURN},
+    {"Reach",Phrase{"Показать зону движения","Show movement range"},DIK_V,DIK_V,0},
+    {"Outline",Phrase{"Подсветка объектов","Highlight objects"},DIK_LSHIFT,DIK_LSHIFT,0},
+    {"Labels",Phrase{"Подписи предметов","Item labels"},DIK_LMENU,DIK_LMENU,0},
+    {"Log",Phrase{"Журнал событий","Message log"},DIK_J,0,0},
+    {"Orders",Phrase{"Приказы отряду","Party orders"},DIK_G,0,0},
+    {"Hud",Phrase{"Скрыть панели","Hide interface"},DIK_H,0,0},
+    {"Slot1",Phrase{"Быстрый слот 1","Quick slot 1"},DIK_1,Ctrl+DIK_1,0},
+    {"Slot2",Phrase{"Быстрый слот 2","Quick slot 2"},DIK_2,Ctrl+DIK_2,0},
+    {"Slot3",Phrase{"Быстрый слот 3","Quick slot 3"},DIK_3,Ctrl+DIK_3,0},
+    {"Slot4",Phrase{"Быстрый слот 4","Quick slot 4"},DIK_4,Ctrl+DIK_4,0},
+    {"Slot5",Phrase{"Быстрый слот 5","Quick slot 5"},DIK_5,Ctrl+DIK_5,0},
+    {"Slot6",Phrase{"Быстрый слот 6","Quick slot 6"},DIK_6,Ctrl+DIK_6,0},
+    {"Slot7",Phrase{"Быстрый слот 7","Quick slot 7"},DIK_7,Ctrl+DIK_7,0},
+    {"Slot8",Phrase{"Быстрый слот 8","Quick slot 8"},DIK_8,Ctrl+DIK_8,0},
+    {"Slot9",Phrase{"Быстрый слот 9","Quick slot 9"},DIK_9,Ctrl+DIK_9,0},
+    {"Slot10",Phrase{"Быстрый слот 0","Quick slot 0"},DIK_0,Ctrl+DIK_0,0},
+    {"Skill1",Phrase{"Скрытность","Sneak"},Ctrl+DIK_1,DIK_1,DIK_1},
+    {"Skill2",Phrase{"Взлом","Lockpick"},Ctrl+DIK_2,DIK_2,DIK_2},
+    {"Skill3",Phrase{"Кража","Steal"},Ctrl+DIK_3,DIK_3,DIK_3},
+    {"Skill4",Phrase{"Ловушки","Traps"},Ctrl+DIK_4,DIK_4,DIK_4},
+    {"Skill5",Phrase{"Первая помощь","First Aid"},Ctrl+DIK_5,DIK_5,DIK_5},
+    {"Skill6",Phrase{"Доктор","Doctor"},Ctrl+DIK_6,DIK_6,DIK_6},
+    {"Skill7",Phrase{"Наука","Science"},Ctrl+DIK_7,DIK_7,DIK_7},
+    {"Skill8",Phrase{"Ремонт","Repair"},Ctrl+DIK_8,DIK_8,DIK_8},
+    {"ToggleBelt",Phrase{"Быстрые слоты","Quick slots"},DIK_Q,0,0},
+    {"Pointer",Phrase{"Сменить режим курсора","Cycle cursor mode"},DIK_Y,DIK_M,DIK_M},
+    {"Options",Phrase{"Меню игры","Game menu"},DIK_O,DIK_O,DIK_O},
+    {"Help",Phrase{"Справка","Help"},DIK_F1,DIK_F1,DIK_F1},
+    {"Time",Phrase{"Показать дату и время","Show date and time"},DIK_SLASH,DIK_SLASH,DIK_SLASH},
+    {"Pause",Phrase{"Пауза","Pause"},Ctrl+DIK_P,Ctrl+DIK_P,Ctrl+DIK_P},
+    {"TurnLeft",Phrase{"Повернуться влево","Turn left"},DIK_COMMA,DIK_COMMA,DIK_COMMA},
+    {"TurnRight",Phrase{"Повернуться вправо","Turn right"},DIK_PERIOD,DIK_PERIOD,DIK_PERIOD},
+    {"Dim",Phrase{"Уменьшить яркость","Dim screen"},DIK_MINUS,DIK_MINUS,DIK_MINUS},
+    {"Bright",Phrase{"Увеличить яркость","Brighten screen"},DIK_EQUALS,DIK_EQUALS,DIK_EQUALS},
+    {"Quieter",Phrase{"Уменьшить громкость","Volume down"},DIK_F2,DIK_F2,DIK_F2},
+    {"Louder",Phrase{"Увеличить громкость","Volume up"},DIK_F3,DIK_F3,DIK_F3},
+    {"Regroup",Phrase{"Собраться","Regroup"},Ctrl+DIK_R,DIK_R,0},
+    {"Spread",Phrase{"Рассредоточиться","Spread out"},Ctrl+DIK_X,DIK_X,0},
+    {"Holster",Phrase{"Убрать оружие","Holster weapons"},Ctrl+DIK_H,DIK_H,0},
+    {"HealTeam",Phrase{"Вылечиться","Heal up"},Ctrl+DIK_F,DIK_F,0}
 };
 static_assert(sizeof(commands)/sizeof(commands[0])==CommandCount,"Command list");
 bool modifier(int k){return k==DIK_LSHIFT || k==DIK_RSHIFT || k==DIK_LCONTROL || k==DIK_RCONTROL || k==DIK_LMENU || k==DIK_RMENU;}
@@ -94,12 +94,12 @@ Str scanName(int k){
     if(k>=DIK_Z && k<=DIK_M)return Str(1,"ZXCVBNM"[k-DIK_Z]);
     if(k>=DIK_F1 && k<=DIK_F10)return "F"+num(k-DIK_F1+1);
     switch(k){
-        case DIK_SPACE:return "Пробел";case DIK_TAB:return "Tab";case DIK_HOME:return "Home";
+        case DIK_SPACE:return tr("Пробел","Space");case DIK_TAB:return "Tab";case DIK_HOME:return "Home";
         case DIK_RETURN:return "Enter";case DIK_ESCAPE:return "Esc";case DIK_BACK:return "Backspace";
-        case DIK_UP:return "Вверх";case DIK_DOWN:return "Вниз";case DIK_LEFT:return "Влево";case DIK_RIGHT:return "Вправо";
-        case DIK_LMENU:return "Левый Alt";case DIK_RMENU:return "Правый Alt";
-        case DIK_LSHIFT:return "Левый Shift";case DIK_RSHIFT:return "Правый Shift";
-        case DIK_LCONTROL:return "Левый Ctrl";case DIK_RCONTROL:return "Правый Ctrl";
+        case DIK_UP:return tr("Вверх","Up");case DIK_DOWN:return tr("Вниз","Down");case DIK_LEFT:return tr("Влево","Left");case DIK_RIGHT:return tr("Вправо","Right");
+        case DIK_LMENU:return tr("Левый Alt","Left Alt");case DIK_RMENU:return tr("Правый Alt","Right Alt");
+        case DIK_LSHIFT:return tr("Левый Shift","Left Shift");case DIK_RSHIFT:return tr("Правый Shift","Right Shift");
+        case DIK_LCONTROL:return tr("Левый Ctrl","Left Ctrl");case DIK_RCONTROL:return tr("Правый Ctrl","Right Ctrl");
         case DIK_F11:return "F11";case DIK_F12:return "F12";case DIK_GRAVE:return "~";
         case DIK_NEXT:return "PgDn";case DIK_PRIOR:return "PgUp";
         case DIK_COMMA:return ",";case DIK_PERIOD:return ".";case DIK_SLASH:return "/";
@@ -163,11 +163,11 @@ struct Bindings {
         if(widthOf(full)<=width)return full;
         int code=get(i);
         Str key=scanName(code&255);
-        if(key=="Пробел")key="ПР";
-        else if(key=="Влево")key="<";
-        else if(key=="Вправо")key=">";
-        else if(key=="Вверх")key="^";
-        else if(key=="Вниз")key="v";
+        if(key==tr("Пробел","Space"))key=tr("ПР","SP");
+        else if(key==tr("Влево","Left"))key="<";
+        else if(key==tr("Вправо","Right"))key=">";
+        else if(key==tr("Вверх","Up"))key="^";
+        else if(key==tr("Вниз","Down"))key="v";
         Str prefix=Str(code&Ctrl?"C":"")+(code&Shift?"S":"")+(code&Alt?"A":"");
         if(prefix.empty())return ellipsis(key,width);
         return ellipsis(prefix+"+"+key,width);

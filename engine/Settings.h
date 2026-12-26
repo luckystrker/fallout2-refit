@@ -4,12 +4,12 @@ namespace refit {
 // All values stay in the dialog's working copy until Apply. Native preferences
 // pass through PrefEnd_ for the original volume, palette and AI updates.
 enum Section { Play, Graphics, Sounds, Display, Controls, Combat, Party, Saves, Sections };
-const char* groupNames[]={"Игровой процесс","Графика и разрешение","Звук","Интерфейс","Управление","Бой","Спутники","Сохранения"};
+constexpr Captions<8> groupNames={{Phrase{"Игровой процесс","Gameplay"},Phrase{"Графика и разрешение","Graphics and resolution"},Phrase{"Звук","Sound"},Phrase{"Интерфейс","Interface"},Phrase{"Управление","Controls"},Phrase{"Бой","Combat"},Phrase{"Спутники","Companions"},Phrase{"Сохранения","Saved games"}}};
 enum Option {
     Difficulty, Running, Violence, Language, GameSpeed, FastDoors, AutoKeys,
     Resolution, Windowed, Brightness, WorldScale, MouseScale,
     Master, Music, Effects, Voice, Subtitles,
-    WindowScale, FontScale, SpeechScale, BeltMode, ReadSpeed, Hints, ItemGlow, OutlineMode, GroundColor, CorpseColor, ContainerColor, DoorColor, LiftColor, DeviceColor,
+    UiLanguage, WindowScale, FontScale, SpeechScale, BeltMode, ReadSpeed, Hints, ItemGlow, OutlineMode, GroundColor, CorpseColor, ContainerColor, DoorColor, LiftColor, DeviceColor,
     Scheme, ScrollRate, EdgeScroll, Follow, MouseSpeed,
     FightDifficulty, FightSpeed, PlayerSpeed, EnemyGlow, CombatLog, CombatLooks, Taunts, DamageNumbers, SmartCamera, Forecast, Initiative, AutoEnd,
     DirectControl, Portraits, ClearPath, KeepClose, AutoReload,
@@ -19,80 +19,84 @@ enum Store { RefitSetting, EngineInt, EngineReal, EngineVolume, SfallInitial, Hr
 struct OptionDef {
     Section section;
     const char* key;
-    const char* title;
+    Phrase title;
     int low,high,step,initial;
     Store store=RefitSetting;
     DWORD address=0;
-    const char* values="";
-    const char* advice="";
+    Phrase values{};
+    Phrase advice{};
 };
-constexpr char colors[]="Нет|Зеленый|Янтарный|Белый|Красный|Синий|Бирюзовый";
-constexpr char scales[]="Авто|100%|125%|150%|175%|200%";
-constexpr char fonts[]="Авто|100%|110%|125%|150%";
+constexpr Phrase colors={"Нет|Зеленый|Янтарный|Белый|Красный|Синий|Бирюзовый","Off|Green|Amber|White|Red|Blue|Cyan"};
+constexpr Phrase scales={"Авто|100%|125%|150%|175%|200%","Auto|100%|125%|150%|175%|200%"};
+constexpr Phrase fonts={"Авто|100%|110%|125%|150%","Auto|100%|110%|125%|150%"};
 constexpr int sizes[]={100,100,125,150,175,200};
 constexpr int fontSizes[]={100,100,110,125,150};
 constexpr int resolutions[][2]={{0,0},{800,600},{1024,768},{1280,720},{1280,800},{1366,768},{1440,800},{1600,900},{1920,1080},{1920,1200},{2560,1440},{3440,1440},{3840,2160}};
 constexpr OptionDef optionDefs[]={
-    {Play,"game_difficulty","Сложность игры",0,2,1,1,EngineInt,0x6639BC,"Легко|Нормально|Сложно"},
-    {Play,"running","Всегда бежать",0,1,1,1,EngineInt,0x663998},
-    {Play,"violence_level","Жестокость",0,3,1,3,EngineInt,0x6639B8,"Нет|Минимум|Обычно|Максимум"},
-    {Play,"language_filter","Фильтр брани",0,1,1,0,EngineInt,0x663978},
-    {Play,"SpeedMultiInitial","Скорость игры",25,1000,25,100,SfallInitial,0,"","Скорость sfall при запуске. Цифровой блок по-прежнему меняет ее в игре."},
-    {Play,"Doors","Открывать двери по пути",0,1,1,1,RefitSetting,0,"","Только обычные незапертые двери вне боя."},
-    {Play,"Keys","Использовать подходящий ключ",0,1,1,1},
-    {Graphics,"Resolution","Разрешение",0,12,1,0,HrpFile},
-    {Graphics,"WINDOWED","Оконный режим",0,1,1,1,HrpFile},
-    {Graphics,"brightness","Яркость",100,118,1,100,EngineReal,0x6638D0},
-    {Graphics,"WorldScale","Приближение мира",0,5,1,0,RefitSetting,0,scales,"Колесо мыши меняет приближение в игре. Размер панелей сохраняется."},
-    {Graphics,"MouseScale","Размер курсора",0,5,1,0,RefitSetting,0,scales},
-    {Sounds,"master_volume","Общая громкость",0,100,5,68,EngineVolume,0x663980},
-    {Sounds,"music_volume","Музыка",0,100,5,68,EngineVolume,0x663990},
-    {Sounds,"sndfx_volume","Эффекты",0,100,5,68,EngineVolume,0x663970},
-    {Sounds,"speech_volume","Речь",0,100,5,68,EngineVolume,0x66397C},
-    {Sounds,"subtitles","Субтитры",0,1,1,1,EngineInt,0x663974},
-    {Display,"UiScale","Окна и панели",0,5,1,0,RefitSetting,0,scales,"Размер ограничен доступным местом. Авто подбирает масштаб по экрану."},
-    {Display,"FontScale","Основной текст",0,4,1,0,RefitSetting,0,fonts},
-    {Display,"SpeechScale","Текст диалогов",0,4,1,0,RefitSetting,0,fonts},
-    {Display,"Belt","Быстрые слоты справа",0,2,1,0,RefitSetting,0,"Авто|Открыты|Свёрнуты","В автоматическом режиме панель открыта, когда у персонажа есть назначения. Клавиши работают и в свёрнутом виде."},
-    {Display,"text_base_delay","Время показа текста",100,600,50,350,EngineReal,0x6638E0},
-    {Display,"Hints","Задержка подсказок",100,1200,50,400},
-    {Display,"item_highlight","Выделение предметов",0,1,1,1,EngineInt,0x6639A4},
-    {Display,"OutlineMode","Подсветка объектов",0,2,1,2,RefitSetting,0,"Удержание|Переключение|Оба режима","Короткое нажатие переключает подсветку. Удержание временно включает ее."},
-    {Display,"Ground","Предметы на земле",0,6,1,1,RefitSetting,0,colors},
-    {Display,"Corpse","Тела с добычей",0,6,1,2,RefitSetting,0,colors},
-    {Display,"Container","Контейнеры",0,6,1,3,RefitSetting,0,colors},
-    {Display,"Door","Двери и переходы",0,6,1,6,RefitSetting,0,colors},
-    {Display,"Lift","Лестницы и лифты",0,6,1,6,RefitSetting,0,colors},
-    {Display,"Device","Терминалы и устройства",0,6,1,5,RefitSetting,0,colors},
-    {Controls,"Profile","Раскладка",0,2,1,0,KeyboardScheme,0,"Современная|Классическая|Своя","Выберите действие ниже и нажмите сочетание. Backspace снимает назначение."},
-    {Controls,"PanSpeed","Скорость камеры",1,10,1,5},
-    {Controls,"EdgeScroll","Прокрутка у края экрана",0,1,1,1},
-    {Controls,"Follow","Следовать за героем",0,1,1,0},
-    {Controls,"mouse_sensitivity","Чувствительность мыши",100,250,10,100,EngineReal,0x6638E8},
-    {Combat,"combat_difficulty","Сложность боя",0,2,1,1,EngineInt,0x6639B4,"Легко|Нормально|Сложно"},
-    {Combat,"combat_speed","Скорость анимаций",0,50,1,0,EngineInt,0x66399C},
-    {Combat,"player_speedup","Ускорять и свои действия",0,1,1,0,EngineInt,0x663984},
-    {Combat,"target_highlight","Подсветка целей",0,2,1,1,EngineInt,0x6639B0,"Нет|При наведении|Всегда"},
-    {Combat,"combat_messages","Боевые сообщения",0,1,1,1,EngineInt,0x6639AC,"Кратко|Подробно"},
-    {Combat,"combat_looks","Описание противника",0,1,1,1,EngineInt,0x6639C0},
-    {Combat,"combat_taunts","Реплики в бою",0,1,1,1,EngineInt,0x663988},
-    {Combat,"Damage","Числа урона",0,1,1,1},
-    {Combat,"SmartCamera","Следить за важными действиями",0,1,1,1},
-    {Combat,"Forecast","Путь и затраты ОД",0,1,1,1},
-    {Combat,"Initiative","Очередь ходов",0,1,1,1},
-    {Combat,"EndTurn","Автоматически завершать ход",0,1,1,1,RefitSetting,0,"","Когда нет очков действий, бонусного движения и доступных бесплатных действий."},
-    {Party,"Mode","Управление в бою",0,2,1,2,SfallParty,0,"Автономно|Указать цель|Полное"},
-    {Party,"Portraits","Портреты и состояние",0,1,1,1},
-    {Party,"ClearPath","Освобождать проход",0,1,1,1},
-    {Party,"KeepClose","Следовать за героем",0,1,1,1},
-    {Party,"AutoReload","Перезаряжать отряд после боя",0,1,1,1,RefitSetting,0,"","При неоднозначном выборе патронов запись появится в журнале."},
-    {Saves,"Arrival","При входе в локацию",0,1,1,1},
-    {Saves,"Fight","После боя",0,1,1,1},
-    {Saves,"Departure","Перед выходом на карту мира",0,1,1,1},
-    {Saves,"Timer","По таймеру",0,1,1,1},
-    {Saves,"Minutes","Интервал",1,120,1,15},
-    {Saves,"Quick","Быстрых на прохождение",1,15,1,5},
-    {Saves,"Auto","Автоматических на прохождение",1,30,1,10}
+    {Play,"game_difficulty",Phrase{"Сложность игры","Game difficulty"},0,2,1,1,EngineInt,0x6639BC,Phrase{"Легко|Нормально|Сложно","Easy|Normal|Hard"}},
+    {Play,"running",Phrase{"Всегда бежать","Always run"},0,1,1,1,EngineInt,0x663998},
+    {Play,"violence_level",Phrase{"Жестокость","Violence level"},0,3,1,3,EngineInt,0x6639B8,Phrase{"Нет|Минимум|Обычно|Максимум","None|Minimal|Normal|Maximum"}},
+    {Play,"language_filter",Phrase{"Фильтр брани","Language filter"},0,1,1,0,EngineInt,0x663978},
+    {Play,"SpeedMultiInitial",Phrase{"Скорость игры","Game speed"},25,1000,25,100,SfallInitial,0,"",Phrase{"Скорость sfall при запуске. Цифровой блок по-прежнему меняет ее в игре.","Initial sfall speed. You can still change it with the number pad in game."}},
+    {Play,"Doors",Phrase{"Открывать двери по пути","Open doors along your path"},0,1,1,1,RefitSetting,0,"",Phrase{"Только обычные незапертые двери вне боя.","Only ordinary unlocked doors outside combat."}},
+    {Play,"Keys",Phrase{"Использовать подходящий ключ","Use matching keys"},0,1,1,1},
+    {Graphics,"Resolution",Phrase{"Разрешение","Resolution"},0,12,1,0,HrpFile},
+    {Graphics,"WINDOWED",Phrase{"Оконный режим","Windowed mode"},0,1,1,1,HrpFile},
+    {Graphics,"brightness",Phrase{"Яркость","Brightness"},100,118,1,100,EngineReal,0x6638D0},
+    {Graphics,"WorldScale",Phrase{"Приближение мира","World zoom"},0,5,1,0,RefitSetting,0,scales,Phrase{"Колесо мыши меняет приближение в игре. Размер панелей сохраняется.","Use the wheel to zoom in game. Interface size stays the same."}},
+    {Graphics,"MouseScale",Phrase{"Размер курсора","Cursor size"},0,5,1,0,RefitSetting,0,scales},
+    {Sounds,"master_volume",Phrase{"Общая громкость","Master volume"},0,100,5,68,EngineVolume,0x663980},
+    {Sounds,"music_volume",Phrase{"Музыка","Music"},0,100,5,68,EngineVolume,0x663990},
+    {Sounds,"sndfx_volume",Phrase{"Эффекты","Sound effects"},0,100,5,68,EngineVolume,0x663970},
+    {Sounds,"speech_volume",Phrase{"Речь","Speech"},0,100,5,68,EngineVolume,0x66397C},
+    {Sounds,"subtitles",Phrase{"Субтитры","Subtitles"},0,1,1,1,EngineInt,0x663974},
+    {Display,"InterfaceLanguage",Phrase{"Язык интерфейса","Interface language"},0,2,1,AutoLocale,RefitSetting,0,
+        Phrase{"Авто|Русский|English","Auto|Russian|English"},
+        Phrase{"Меняет подписи Refit. Текст игры и диалоги сохраняют язык своей установки.",
+               "Changes Refit labels. In-game content and dialogue keep their installed language."}},
+    {Display,"UiScale",Phrase{"Окна и панели","Windows and panels"},0,5,1,0,RefitSetting,0,scales,Phrase{"Размер ограничен доступным местом. Авто подбирает масштаб по экрану.","Limited by screen size. Auto fits the interface to the screen."}},
+    {Display,"FontScale",Phrase{"Основной текст","Main text"},0,4,1,0,RefitSetting,0,fonts},
+    {Display,"SpeechScale",Phrase{"Текст диалогов","Dialogue text"},0,4,1,0,RefitSetting,0,fonts},
+    {Display,"Belt",Phrase{"Быстрые слоты справа","Quick slots on the right"},0,2,1,0,RefitSetting,0,Phrase{"Авто|Открыты|Свёрнуты","Auto|Open|Collapsed"},Phrase{"В автоматическом режиме панель открыта, когда у персонажа есть назначения. Клавиши работают и в свёрнутом виде.","Auto opens the panel if this character has assigned slots. Hotkeys also work when collapsed."}},
+    {Display,"text_base_delay",Phrase{"Время показа текста","Text duration"},100,600,50,350,EngineReal,0x6638E0},
+    {Display,"Hints",Phrase{"Задержка подсказок","Tooltip delay"},100,1200,50,400},
+    {Display,"item_highlight",Phrase{"Выделение предметов","Item highlights"},0,1,1,1,EngineInt,0x6639A4},
+    {Display,"OutlineMode",Phrase{"Подсветка объектов","Highlight objects"},0,2,1,2,RefitSetting,0,Phrase{"Удержание|Переключение|Оба режима","Hold|Toggle|Both"},Phrase{"Короткое нажатие переключает подсветку. Удержание временно включает ее.","Tap to toggle highlighting. Hold for a temporary highlight."}},
+    {Display,"Ground",Phrase{"Предметы на земле","Ground items"},0,6,1,1,RefitSetting,0,colors},
+    {Display,"Corpse",Phrase{"Тела с добычей","Bodies with loot"},0,6,1,2,RefitSetting,0,colors},
+    {Display,"Container",Phrase{"Контейнеры","Containers"},0,6,1,3,RefitSetting,0,colors},
+    {Display,"Door",Phrase{"Двери и переходы","Doors and exits"},0,6,1,6,RefitSetting,0,colors},
+    {Display,"Lift",Phrase{"Лестницы и лифты","Stairs and elevators"},0,6,1,6,RefitSetting,0,colors},
+    {Display,"Device",Phrase{"Терминалы и устройства","Terminals and devices"},0,6,1,5,RefitSetting,0,colors},
+    {Controls,"Profile",Phrase{"Раскладка","Key bindings"},0,2,1,0,KeyboardScheme,0,Phrase{"Современная|Классическая|Своя","Modern|Classic|Custom"},Phrase{"Выберите действие ниже и нажмите сочетание. Backspace снимает назначение.","Select an action below and press a key combination. Backspace clears it."}},
+    {Controls,"PanSpeed",Phrase{"Скорость камеры","Camera speed"},1,10,1,5},
+    {Controls,"EdgeScroll",Phrase{"Прокрутка у края экрана","Edge scrolling"},0,1,1,1},
+    {Controls,"Follow",Phrase{"Следовать за героем","Follow player"},0,1,1,0},
+    {Controls,"mouse_sensitivity",Phrase{"Чувствительность мыши","Mouse sensitivity"},100,250,10,100,EngineReal,0x6638E8},
+    {Combat,"combat_difficulty",Phrase{"Сложность боя","Combat difficulty"},0,2,1,1,EngineInt,0x6639B4,Phrase{"Легко|Нормально|Сложно","Easy|Normal|Hard"}},
+    {Combat,"combat_speed",Phrase{"Скорость анимаций","Animation speed"},0,50,1,0,EngineInt,0x66399C},
+    {Combat,"player_speedup",Phrase{"Ускорять и свои действия","Speed up player actions"},0,1,1,0,EngineInt,0x663984},
+    {Combat,"target_highlight",Phrase{"Подсветка целей","Target highlighting"},0,2,1,1,EngineInt,0x6639B0,Phrase{"Нет|При наведении|Всегда","Off|On hover|Always"}},
+    {Combat,"combat_messages",Phrase{"Боевые сообщения","Combat messages"},0,1,1,1,EngineInt,0x6639AC,Phrase{"Кратко|Подробно","Brief|Verbose"}},
+    {Combat,"combat_looks",Phrase{"Описание противника","Enemy descriptions"},0,1,1,1,EngineInt,0x6639C0},
+    {Combat,"combat_taunts",Phrase{"Реплики в бою","Combat taunts"},0,1,1,1,EngineInt,0x663988},
+    {Combat,"Damage",Phrase{"Числа урона","Damage numbers"},0,1,1,1},
+    {Combat,"SmartCamera",Phrase{"Следить за важными действиями","Follow important actions"},0,1,1,1},
+    {Combat,"Forecast",Phrase{"Путь и затраты ОД","Path and AP cost"},0,1,1,1},
+    {Combat,"Initiative",Phrase{"Очередь ходов","Turn order"},0,1,1,1},
+    {Combat,"EndTurn",Phrase{"Автоматически завершать ход","Auto end turn"},0,1,1,1,RefitSetting,0,"",Phrase{"Когда нет очков действий, бонусного движения и доступных бесплатных действий.","End your turn when you run out of AP, bonus movement and free actions."}},
+    {Party,"Mode",Phrase{"Управление в бою","Combat control"},0,2,1,2,SfallParty,0,Phrase{"Автономно|Указать цель|Полное","AI|Pick target|Full"}},
+    {Party,"Portraits",Phrase{"Портреты и состояние","Portraits and status"},0,1,1,1},
+    {Party,"ClearPath",Phrase{"Освобождать проход","Step out of the way"},0,1,1,1},
+    {Party,"KeepClose",Phrase{"Следовать за героем","Follow player"},0,1,1,1},
+    {Party,"AutoReload",Phrase{"Перезаряжать отряд после боя","Reload party after combat"},0,1,1,1,RefitSetting,0,"",Phrase{"При неоднозначном выборе патронов запись появится в журнале.","If there are several ammo types, skip reloading and leave a log entry."}},
+    {Saves,"Arrival",Phrase{"При входе в локацию","On entering an area"},0,1,1,1},
+    {Saves,"Fight",Phrase{"После боя","After combat"},0,1,1,1},
+    {Saves,"Departure",Phrase{"Перед выходом на карту мира","Before entering the world map"},0,1,1,1},
+    {Saves,"Timer",Phrase{"По таймеру","Timed autosave"},0,1,1,1},
+    {Saves,"Minutes",Phrase{"Интервал","Interval"},1,120,1,15},
+    {Saves,"Quick",Phrase{"Быстрых на прохождение","Quicksaves per game"},1,15,1,5},
+    {Saves,"Auto",Phrase{"Автоматических на прохождение","Autosaves per game"},1,30,1,10}
 };
 static_assert(sizeof(optionDefs)/sizeof(optionDefs[0])==OptionCount,"All options have a descriptor");
 Str partName(const char* values,int index){
@@ -101,7 +105,12 @@ Str partName(const char* values,int index){
     auto* q=std::strchr(p,'|');
     return q?Str(p,size_t(q-p)):Str(p);
 }
-const Str prefsPath=".\\RefitPrefs.ini",hrpPath=".\\f2_res.ini",enginePath=".\\ddraw.ini",partyPath=".\\mods\\sfall-mods.ini";
+#ifdef REFIT_PREVIEW
+const Str& prefsPath=preview::prefsFile;
+#else
+const Str prefsPath=".\\RefitPrefs.ini";
+#endif
+const Str hrpPath=".\\f2_res.ini",enginePath=".\\ddraw.ini",partyPath=".\\mods\\sfall-mods.ini";
 double readReal(DWORD address){
     long halves[2]={world::getInt(address),world::getInt(address+4)};
     double result=0;
@@ -150,16 +159,17 @@ struct Preferences {
     }
     Str format(int i)const{
         auto& d=optionDefs[i];int n=value[i];
-        if(*d.values)return partName(d.values,n-d.low);
+        if(*d.values())return partName(d.values(),n-d.low);
         if(i==Resolution)return num(n?resolutions[n][0]:initialW)+" x "+num(n?resolutions[n][1]:initialH);
-        if(d.high==1)return n?"Вкл.":"Выкл.";
-        if(i==Period)return num(n)+" мин.";
-        if(i==ReadSpeed)return num(n/100)+","+num(n%100/10)+" с";
-        if(i==Hints)return num(n)+" мс";
+        if(d.high==1)return n?tr("Вкл.","On"):tr("Выкл.","Off");
+        if(i==Period)return num(n)+tr(" мин."," min");
+        if(i==ReadSpeed)return num(n/100)+tr(",",".")+num(n%100/10)+tr(" с"," s");
+        if(i==Hints)return num(n)+tr(" мс"," ms");
         if(i==GameSpeed || i==MouseSpeed || i==Brightness || d.store==EngineVolume)return num(n)+"%";
         return num(n);
     }
     void apply()const{
+        setLocale(value[UiLanguage]);
         textPercent=fontSizes[value[FontScale]];
         uiScale=value[WindowScale]?sizes[value[WindowScale]]*10:0;
         tooltipDelay=value[Hints];

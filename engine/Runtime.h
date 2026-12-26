@@ -188,6 +188,7 @@ void startScreen(Screen k) {
     auto* view=viewFor(k);
     if(!view)return;
     ui.kind=k;
+    ui.english=gameEnglish;
     if(!view->available()){ui.kind=Screen::None;return;}
     auto r=view->layout();
     auto target=view->placement(r);
@@ -216,7 +217,7 @@ void closeScreen() {
     if(current)current->close();else sfall::TapKey(DIK_ESCAPE);
 }
 void fieldAfterClose(unsigned scan) {
-    if (inFight() && (scan==DIK_P || scan==DIK_Z)) {ui.message("Недоступно во время боя");return;}
+    if (inFight() && (scan==DIK_P || scan==DIK_Z)) {ui.message(tr("Недоступно во время боя","Unavailable in combat"));return;}
     nextScreenKey=scan;requestedAt=nowMs();
     closeScreen();
 }
@@ -463,7 +464,7 @@ void install() {
     installRecord();
     installUseOn();
     sfall::LoadGameHook::OnAfterGameInit() += fitGameWindow;
-    sfall::LoadGameHook::OnAfterGameInit() += [](){settings.read();settings.apply();};
+    sfall::LoadGameHook::OnAfterGameInit() += [](){gameEnglish=detectEnglish();settings.read();settings.apply();};
     sfall::LoadGameHook::OnGameModeChange() += changeMode;
     sfall::LoadGameHook::OnAfterNewGame() += [](){session.begin(0);};
     sfall::LoadGameHook::OnCombatEnd() += [](){session.time.request(EndCombat,nowMs());field.pendingRefill=option(AutoReload)!=0;};

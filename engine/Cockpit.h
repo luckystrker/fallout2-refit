@@ -165,7 +165,7 @@ struct Cockpit {
             auto quick=shortcut(player(),a.n);
             if(g.right && quick.kind==drug && quick.count){
                 bool cancel=field.targetSlot==a.n;makeRoom();field.targetSlot=cancel?-1:a.n;
-                if(field.targetSlot>=0)logbook.add(quick.title+"   /   Выберите портрет или нажмите Esc",amber);
+                if(field.targetSlot>=0)logbook.add(quick.title+tr("   /   Выберите портрет или нажмите Esc","   /   Choose a portrait or press Esc"),amber);
                 return -1;
             }
             if(g.right && quick.kind==weapon){useQuick(a.n,true);return -1;}

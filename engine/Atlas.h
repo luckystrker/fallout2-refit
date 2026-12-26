@@ -89,12 +89,12 @@ struct Atlas {
     void draw(Rect r) {
         auto& c=canvas();
         int left=r.w*35/100;
-        c.text({r.x,r.y,left,25},"ИЗУЧЕННЫЕ КАРТЫ",green);
-        tubeKey({r.x+left+14,r.y,r.w-left-119,25},{Verb::Display},"Текущая локация",false,"Текстуры пола, выходы и спутники");
-        tubeKey({r.right()-99,r.y,47,25},{Verb::Minus},"-",false,"Уменьшить",zoom>1);
-        tubeKey({r.right()-47,r.y,47,25},{Verb::Plus},"+",false,"Увеличить",zoom<3);
+        c.text({r.x,r.y,left,25},tr("ИЗУЧЕННЫЕ КАРТЫ","VISITED AREAS"),green);
+        tubeKey({r.x+left+14,r.y,r.w-left-119,25},{Verb::Display},tr("Текущая локация","Current area"),false,tr("Текстуры пола, выходы и спутники","Floor tiles, exits and party members"));
+        tubeKey({r.right()-99,r.y,47,25},{Verb::Minus},"-",false,tr("Уменьшить","Zoom out"),zoom>1);
+        tubeKey({r.right()-47,r.y,47,25},{Verb::Plus},"+",false,tr("Увеличить","Zoom in"),zoom<3);
         if(known.empty()) {
-            c.paragraph({r.x,r.y+72,r.w,70},"В памяти прибора пока нет карт посещенных мест.",olive);
+            c.paragraph({r.x,r.y+72,r.w,70},tr("В памяти прибора пока нет карт посещенных мест.","No maps of visited areas stored yet."),olive);
             return;
         }
         int step=std::max(29,2*fontHeight()+4);
@@ -112,7 +112,7 @@ struct Atlas {
         pageDirections({r.x,r.bottom()-29,left,27},start,capacity,int(known.size()));
         Rect view{r.x+left+14,r.y+38,r.w-left-14,r.h-45};
         c.rim(view,90,92);ui.add(view,{Verb::Inspect});
-        if(!hasMap) {c.text(view,"Карта недоступна",olive,1);return;}
+        if(!hasMap) {c.text(view,tr("Карта недоступна","Map unavailable"),olive,1);return;}
         int x1=199,x2=0,y1=199,y2=0;
         for(int y=0;y<200;++y)for(int x=0;x<200;++x)if(value(x,y)) {
             x1=std::min(x1,x);x2=std::max(x2,x);y1=std::min(y1,y);y2=std::max(y2,y);

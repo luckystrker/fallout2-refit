@@ -10,13 +10,13 @@ struct GuideView final:View {
     bool open=false,finished=false;
     int topic=0,offset=0,rows=0;
     static const char* name(int tab){
-        static const char* names[]={"Основное","Камера","Предметы","Бой","Отряд","Быстрые слоты","Навыки","Игра"};
+        const char* names[]={tr("Основное","Basics"),tr("Камера","Camera"),tr("Предметы","Items"),tr("Бой","Combat"),tr("Отряд","Party"),tr("Быстрые слоты","Quick slots"),tr("Навыки","Skills"),tr("Игра","Game")};
         return names[limit(tab,0,TopicCount-1)];
     }
     Rect layout()const override{return {0,0,screenW()>=960?940:790,screenH()>=586?570:472};}
     void section(int tab){
         topic=limit(tab,0,TopicCount-1);offset=0;entries.clear();
-        auto action=[this](int cmd){entries.push_back({commands[cmd].label,keys.name(cmd),cmd});};
+        auto action=[this](int cmd){entries.push_back({commands[cmd].label(),keys.name(cmd),cmd});};
         auto list=[&](std::initializer_list<int> ids){for(int k:ids)action(k);};
         auto note=[this](const Str& text,const Str& key){entries.push_back({text,key});};
         switch(topic){
@@ -25,54 +25,54 @@ struct GuideView final:View {
             break;
         case Viewport:
             list({North,West,South,East,Center,TurnLeft,TurnRight});
-            note("Изменить масштаб","Колесо");
-            note("Двигать камеру","Удерживать СКМ");
-            note("Переключить руку","Нажать СКМ");
-            note("Развернуть карту","Пробел на карте");
+            note(tr("Изменить масштаб","Zoom"),tr("Колесо","Wheel"));
+            note(tr("Двигать камеру","Pan"),tr("Удерживать СКМ","Hold middle button"));
+            note(tr("Переключить руку","Switch hands"),tr("Нажать СКМ","Middle-click"));
+            note(tr("Развернуть карту","Expand map"),tr("Пробел на карте","Space on map"));
             break;
         case Objects:
             list({Outline,Labels});
-            note("Действия с объектом","ПКМ");
-            note("Поиск в текущем списке","Ctrl+F");
-            note("Между РУ и EN","Tab при поиске");
-            note("Сменить категорию","1 - 7");
-            note("Перенести один предмет","Двойной щелчок");
-            note("Переместить стопку","Shift + ЛКМ");
-            note("Указать количество","Ctrl + ЛКМ");
-            note("Выбрать получателя","Кнопка Кому");
-            note("Назначить слот","Перетащить вверх");
-            note("Отменить выбор","Esc");
+            note(tr("Действия с объектом","Object actions"),tr("ПКМ","Right-click"));
+            note(tr("Поиск в текущем списке","Search current list"),"Ctrl+F");
+            note(tr("Между РУ и EN","Toggle RU and EN"),tr("Tab при поиске","Tab in search"));
+            note(tr("Сменить категорию","Switch category"),"1 - 7");
+            note(tr("Перенести один предмет","Transfer one item"),tr("Двойной щелчок","Double-click"));
+            note(tr("Переместить стопку","Move stack"),tr("Shift + ЛКМ","Shift + click"));
+            note(tr("Указать количество","Choose quantity"),tr("Ctrl + ЛКМ","Ctrl + click"));
+            note(tr("Выбрать получателя","Choose recipient"),tr("Кнопка Кому","To button"));
+            note(tr("Назначить слот","Assign slot"),tr("Перетащить вверх","Drag up"));
+            note(tr("Отменить выбор","Cancel selection"),"Esc");
             break;
         case Skirmish:
             list({Fight,ChangeHand,ChangeMode,Reload,Range,EndTurn,EndFight});
-            note("Список атак","Кнопка режима");
-            note("Следующий режим","ПКМ по оружию");
-            note("Выбрать патроны","Счётчик патронов");
-            note("Выбрать цель лечения","ПКМ по лекарству");
+            note(tr("Список атак","Attack list"),tr("Кнопка режима","Mode button"));
+            note(tr("Следующий режим","Next mode"),tr("ПКМ по оружию","Right-click weapon"));
+            note(tr("Выбрать патроны","Select ammo"),tr("Счётчик патронов","Ammo counter"));
+            note(tr("Выбрать цель лечения","Choose healing target"),tr("ПКМ по лекарству","Right-click meds"));
             break;
         case Friends:
             list({Orders,Gather,Spread,Holster,HealTeam});
-            note("Посмотреть рюкзак","ЛКМ по портрету");
-            note("Приказы спутнику","ПКМ по портрету");
-            note("Помочь лекарством","На портрет");
-            note("Найти участника боя","ЛКМ в очереди");
+            note(tr("Посмотреть рюкзак","View pack"),tr("ЛКМ по портрету","Click portrait"));
+            note(tr("Приказы спутнику","Companion orders"),tr("ПКМ по портрету","Right-click portrait"));
+            note(tr("Помочь лекарством","Use meds on ally"),tr("На портрет","On portrait"));
+            note(tr("Найти участника боя","Find combatant"),tr("ЛКМ в очереди","Click turn order"));
             break;
         case BeltKeys:
             action(ToggleBelt);
             for(int i=0;i<10;++i)action(Slot1+i);
-            note("Освободить слот","Ctrl + ПКМ");
-            note("Поменять местами","Перетащить");
-            note("Оружие во вторую руку","ПКМ по слоту");
+            note(tr("Освободить слот","Clear slot"),tr("Ctrl + ПКМ","Ctrl + right-click"));
+            note(tr("Поменять местами","Swap"),tr("Перетащить","Drag"));
+            note(tr("Оружие во вторую руку","Equip in other hand"),tr("ПКМ по слоту","Right-click slot"));
             break;
         case Expertise:
             action(Skills);
             for(int i=0;i<8;++i)entries.push_back({skillTitle(i),keys.name(Skill1+i),Skill1+i});
-            note("Положить на панель","Перетащить навык");
+            note(tr("Положить на панель","Add to panel"),tr("Перетащить навык","Drag a skill"));
             break;
         case System:
             list({Save,Load,QuickSave,QuickLoad,GamePause,DimScreen,Brighten,VolumeDown,VolumeUp});
-            note("Исходный интерфейс","F8");
-            note("Вернуться из окна","Esc");
+            note(tr("Исходный интерфейс","Original interface"),"F8");
+            note(tr("Вернуться из окна","Close window"),"Esc");
             break;
         }
     }
@@ -87,17 +87,17 @@ struct GuideView final:View {
     void draw()override{
         auto& c=canvas();
         int top=72,bt=c.h-121;
-        {Font f(103);c.text({34,29,172,30},"СПРАВКА",brass,1,true);}
+        {Font f(103);c.text({34,29,172,30},tr("СПРАВКА","HELP"),brass,1,true);}
         for(int i=0;i<TopicCount;++i){
             int y=top+(bt-top)*i/TopicCount;
             int bottom=top+(bt-top)*(i+1)/TopicCount;
             ui.keycap({28,y,184,bottom-y-2},{Verb::Group,i},name(i),"",topic==i);
         }
         c.text({35,c.h-112,169,30},settings.format(Scheme),soft,1);
-        ui.push({30,c.h-69,180,36},{Verb::Close},"Закрыть","Назад   [Esc]");
+        ui.push({30,c.h-69,180,36},{Verb::Close},tr("Закрыть","Close"),tr("Назад   [Esc]","Back   [Esc]"));
         int x=259,w=c.w-x-39;
         c.text({x,43,w-180,27},upper(name(topic)),green);
-        c.text({x+w-177,43,177,27},"КЛАВИША",soft,2);
+        c.text({x+w-177,43,177,27},tr("КЛАВИША","KEY"),soft,2);
         c.line(x,75,x+w,75,olive,true);
         int step=topic==Expertise?37:std::max(29,fontHeight()+9);
         rows=std::max(1,(c.h-171)/step);
@@ -120,7 +120,7 @@ struct GuideView final:View {
         if(int(entries.size())>rows)rail({x+w+6,81,3,rows*step},offset,rows,int(entries.size()));
         c.line(x,c.h-84,x+w,c.h-84,olive,true);
         pageDirections({x,c.h-77,w,25},offset,rows,int(entries.size()));
-        c.text({x,c.h-52,w,23},"Переназначение в настройках управления",olive,1);
+        c.text({x,c.h-52,w,23},tr("Переназначение в настройках управления","Rebind in control settings"),olive,1);
     }
     void close()override{finished=true;}
     void scroll(Act,int delta)override{offset+=delta;}

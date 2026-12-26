@@ -23,10 +23,10 @@ void inventoryBackdrop(Canvas& c) {
     }
 }
 void selector(Rect rect,int index,Verb action,const Str& title) {
-    ui.keycap({rect.x,rect.y,30,rect.h},{action,-1},"<","Предыдущий персонаж");
+    ui.keycap({rect.x,rect.y,30,rect.h},{action,-1},"<",tr("Предыдущий персонаж","Previous character"));
     ui.header({rect.x+32,rect.y,rect.w-64,rect.h},title);
-    ui.keycap({rect.right()-30,rect.y,30,rect.h},{action,1},">","Следующий персонаж");
-    ui.add({rect.x+32,rect.y,rect.w-64,rect.h},{action,1},"Переключить персонажа");
+    ui.keycap({rect.right()-30,rect.y,30,rect.h},{action,1},">",tr("Следующий персонаж","Next character"));
+    ui.add({rect.x+32,rect.y,rect.w-64,rect.h},{action,1},tr("Переключить персонажа","Switch character"));
 }
 void listControls(Rect r,int pane) {
     BagList& list=bag.list[pane];
@@ -37,14 +37,14 @@ void listControls(Rect r,int pane) {
     for(int i=0;i<7;++i) {
         int bw=(i==6?r.right()-x:(narrow?r.w/7:widths[i]));
         Str t=categories[i];
-        if(narrow && i) {const char* shortNames[]={"Все","Оруж.","Броня","Боепр.","Леч.","Квест","Разн."};t=shortNames[i];}
+        if(narrow && i) {const char* shortNames[]={tr("Все","All"),tr("Оруж.","Arms"),tr("Броня","Armor"),tr("Боепр.","Ammo"),tr("Леч.","Meds"),tr("Квест","Quest"),tr("Разн.","Misc")};t=shortNames[i];}
         ui.keycap({x,r.y+28,bw-1,24},{Verb::Filter,i,pane},t,num(i+1)+"  "+categories[i],i==list.cat);
         x+=bw;
     }
     int half=(r.w-36)/2;
-    ui.keycap({r.x,r.y+55,half,24},{Verb::Sort,0,pane},sortNames[list.order],"Сортировка. ПКМ в обратном порядке");
-    ui.keycap({r.x+half+2,r.y+55,32,24},{Verb::Direction,0,pane},list.reverse?"-":"+","Обратить порядок строк");
-    ui.keycap({r.x+half+36,r.y+55,r.w-half-36,24},{Verb::Show,0,pane},extraNames[list.show],"Все, избранное или на продажу",list.show!=0);
+    ui.keycap({r.x,r.y+55,half,24},{Verb::Sort,0,pane},sortNames[list.order],tr("Сортировка. ПКМ в обратном порядке","Change sort order. Right-click to go back"));
+    ui.keycap({r.x+half+2,r.y+55,32,24},{Verb::Direction,0,pane},list.reverse?"-":"+",tr("Обратить порядок строк","Reverse list order"));
+    ui.keycap({r.x+half+36,r.y+55,r.w-half-36,24},{Verb::Show,0,pane},extraNames[list.show],tr("Все, избранное или на продажу","All items, favorites or items for sale"),list.show!=0);
 }
 
 void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
@@ -59,18 +59,18 @@ void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
     int each=(r.h-47)/rows;
     int left=x+iconWidth;
     int right=x+w;
-    ui.add(r,{Verb::Scroll,0,pane},"Колесо прокручивает список");
+    ui.add(r,{Verb::Scroll,0,pane},tr("Колесо прокручивает список","Use the wheel to scroll the list"));
     Str count=num(int(list.rows.size()));
     if(scrolling && !slim)count=num(list.start+1)+"-"+num(list.start+rows)+" / "+count;
-    c.text({x+4,y,w-margin-8,15},"ПРЕДМЕТЫ  "+count,sand);
-    c.text({right-margin-1,y,margin/2,15},"ШТ.",sand,2);
-    c.text({right-margin/2,y,margin/2-3,15},"ВЕС",sand,2);
+    c.text({x+4,y,w-margin-8,15},tr("ПРЕДМЕТЫ  ","ITEMS  ")+count,sand);
+    c.text({right-margin-1,y,margin/2,15},tr("ШТ.","QTY"),sand,2);
+    c.text({right-margin/2,y,margin/2-3,15},tr("ВЕС","WT"),sand,2);
     y+=17;
     c.fill({x,y,w,1},87);
     if (list.rows.empty()) {
-        c.text({x+3,y+31,w-6,22},list.query.empty()?"Здесь пусто":"Нет совпадений",olive,1);
+        c.text({x+3,y+31,w-6,22},list.query.empty()?tr("Здесь пусто","Empty"):tr("Нет совпадений","No matches"),olive,1);
         if (!list.query.empty() || list.cat || list.show)
-            ui.keycap({x+8,y+64,w-16,24},{Verb::Clear,1,pane},"Сбросить фильтры");
+            ui.keycap({x+8,y+64,w-16,24},{Verb::Clear,1,pane},tr("Сбросить фильтры","Reset filters"));
     }
     for (int j=0;j<rows && list.start+j<int(list.rows.size());++j) {
         int idx=list.start+j;
@@ -93,7 +93,7 @@ void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
         stockName({left+extra,rr.y,freeWidth,rr.h},name,active?green:soft);
         c.text({right-margin,rr.y,margin/2-1,rr.h},num(a.qty),active?green:cream,2);
         c.text({right-margin/2,rr.y,margin/2-3,rr.h},num(a.weight*a.qty),active?green:olive,2);
-        ui.add(rr,act,name+"   "+num(a.weight)+" за шт.   $"+num(a.price));
+        ui.add(rr,act,name+"   "+num(a.weight)+tr(" за шт.   $"," each   $")+num(a.price));
     }
     if(scrolling)stockRail({right,y+2,11,each*rows-1},pane,rows);
 }
@@ -127,7 +127,7 @@ void drawGear(int slot,Rect window,Obj* owner) {
         }
     }
     c.text({window.x-3,window.y-18,window.w+6,18},upper(slots[slot]),brass,1,true);
-    ui.add({window.x,window.y-16,window.w,window.h+16},a,row.it?row.title+"   ПКМ: снять":"Перетащите предмет в этот слот");
+    ui.add({window.x,window.y-16,window.w,window.h+16},a,row.it?row.title+tr("   ПКМ: снять","   Right-click to unequip"):tr("Перетащите предмет в этот слот","Drag an item to this slot"));
 }
 void drawRack() {
     auto& c=canvas();
@@ -136,9 +136,9 @@ void drawRack() {
     if (bag.twoBags) {
         c.metal({26,53,252,169});
         c.glass({25,87,254,341});
-        ui.keycap({27,57,250,26},{Verb::Other,1},"Кому: "+nameOf(bag.receiver()),"Выберите получателя");
+        ui.keycap({27,57,250,26},{Verb::Other,1},tr("Кому: ","To ")+nameOf(bag.receiver()),tr("Выберите получателя","Choose a recipient"));
         listRowsView({25,87,254,341},1);
-        c.text({25,429,258,25},"Свободно   "+num(spare(bag.receiver())),sand,1,true);
+        c.text({25,429,258,25},tr("Свободно   ","Free   ")+num(spare(bag.receiver())),sand,1,true);
         return;
     }
     int hp=p->critter.health, maxHP=stat(p,7);
@@ -146,20 +146,20 @@ void drawRack() {
     if (p==world::inven_dude) body=world::i_fid;
     c.fit(body,{47,74,89,122},166,bag.rotation);
     c.line(143,80,143,187,88,true);
-    c.text({155,79,102,15},"ОЗ    "+statsPair(hp,maxHP),green);
+    c.text({155,79,102,15},tr("ОЗ    ","HP    ")+statsPair(hp,maxHP),green);
     gauge({155,97,96,16},hp,maxHP,hp*3<maxHP?red:green);
-    c.text({155,121,102,15},"КБ    "+num(stat(p,9)),soft);
-    c.text({155,142,102,15},"СЛ    "+num(stat(p,0)),soft);
-    c.text({155,163,102,15},"ОД    "+num(inFight()?p->critter.movePoints:stat(p,8)),soft);
+    c.text({155,121,102,15},tr("КБ    ","AC    ")+num(stat(p,9)),soft);
+    c.text({155,142,102,15},tr("СЛ    ","ST    ")+num(stat(p,0)),soft);
+    c.text({155,163,102,15},tr("ОД    ","AP    ")+num(inFight()?p->critter.movePoints:stat(p,8)),soft);
     drawGear(0,{34,235,108,79},p);
     c.emblem(147,237);
     auto* protection=gear(p,0);
-    c.text({148,290,125,25},protection?nameOf(protection):"Без брони",protection?cream:211,1,true);
+    c.text({148,290,125,25},protection?nameOf(protection):tr("Без брони","No armor"),protection?cream:211,1,true);
     drawGear(1,{34,340,108,78},p);
     drawGear(2,{162,340,108,78},p);
     for(int i=0;i<2;i++) {
         auto* it=gear(p,1+i);
-        c.text({29+i*126,420,118,29},it?nameOf(it):"Свободно",it?cream:118,1,true);
+        c.text({29+i*126,420,118,29},it?nameOf(it):tr("Свободно","Free"),it?cream:118,1,true);
     }
 }
 
@@ -173,7 +173,7 @@ void attribute(int dx,int& y,Str name,Str val,int delta=0) {
 void inspect(const Row& a,Obj* who,int dx=0) {
     auto& c=canvas();
     if (!a.it) {
-        c.text({dx+785,150,283,26},"Выберите предмет",olive,1);
+        c.text({dx+785,150,283,26},tr("Выберите предмет","Select an item"),olive,1);
         return;
     }
     fo::Proto* proto=nullptr;
@@ -191,38 +191,38 @@ void inspect(const Row& a,Obj* who,int dx=0) {
     c.line(dx+793,159,dx+1066,159,88,true);
     int y=161;
     if (a.kind==weapon || a.kind==armor) {
-        Str vs=same?"Сравнение: "+nameOf(ref):(ref==a.it?"Экипировано":"Слот: "+Str(slots[t]));
+        Str vs=same?tr("Сравнение: ","Compare with ")+nameOf(ref):(ref==a.it?tr("Экипировано","Equipped"):tr("Слот: ","Slot ")+Str(slots[t]));
         c.text({dx+792,y,275,16},vs,sand);
         y+=17;
     }
     if(a.kind==weapon) {
         auto gun=stats.weapon;
-        attribute(dx,y,"Урон",num(gun.minDamage)+"-"+num(gun.maxDamage),same?gun.maxDamage-b->item.weapon.maxDamage:0);
-        attribute(dx,y,"Дальность",num(gun.maxRange[0]),same?gun.maxRange[0]-b->item.weapon.maxRange[0]:0);
+        attribute(dx,y,tr("Урон","Damage"),num(gun.minDamage)+"-"+num(gun.maxDamage),same?gun.maxDamage-b->item.weapon.maxDamage:0);
+        attribute(dx,y,tr("Дальность","Range"),num(gun.maxRange[0]),same?gun.maxRange[0]-b->item.weapon.maxRange[0]:0);
         Str mode=attacks(stats);
         bool legal=who==player() || game::ai_can_use_weapon(who,a.it,bag.hand==1?2:0);
-        Str verdict=legal?(stat(who,0)<gun.minStrength?"Не хватает силы":nameOf(who)):"Не может использовать";
+        Str verdict=legal?(stat(who,0)<gun.minStrength?tr("Не хватает силы","Not enough Strength"):nameOf(who)):tr("Не может использовать","Cannot use");
         c.text({dx+792,y,275,16},mode,soft);y+=17;
-        c.text({dx+792,y,275,16},"Сила "+num(gun.minStrength)+"    "+verdict,
+        c.text({dx+792,y,275,16},tr("Сила ","Strength ")+num(gun.minStrength)+"    "+verdict,
                legal && stat(who,0)>=gun.minStrength?olive:amber);y+=17;
         if (gun.maxAmmo>0) {
             int pid=a.it->item.ammoPid>0?a.it->item.ammoPid:gun.ammoPid;
-            attribute(dx,y,"Магазин",statsPair(a.it->item.charges,gun.maxAmmo)+"   +"+num(roundsOf(who,pid)));
+            attribute(dx,y,tr("Магазин","Capacity"),statsPair(a.it->item.charges,gun.maxAmmo)+"   +"+num(roundsOf(who,pid)));
             c.text({dx+792,y,275,16},protoName(pid),soft);
             y+=17;
         }
     } else if(a.kind==armor) {
-        attribute(dx,y,"Класс брони",num(stats.armor.armorClass),same?stats.armor.armorClass-b->item.armor.armorClass:0);
-        const char* types[]={"Обычный","Лазер","Огонь","Плазма","Электричество","ЭМИ","Взрыв"};
+        attribute(dx,y,tr("Класс брони","Armor Class"),num(stats.armor.armorClass),same?stats.armor.armorClass-b->item.armor.armorClass:0);
+        const char* types[]={tr("Обычный","Normal"),tr("Лазер","Laser"),tr("Огонь","Fire"),tr("Плазма","Plasma"),tr("Электричество","Electric"),tr("ЭМИ","EMP"),tr("Взрыв","Explosive")};
         for (int n:{0,1,2,3,6}) {
             int i=n;
             attribute(dx,y,types[i],statsPair(stats.armor.damageThreshold[n],stats.armor.damageResistance[n])+"%",same?stats.armor.damageResistance[n]-b->item.armor.damageResistance[n]:0);
         }
     } else if(a.kind==ammo) {
-        attribute(dx,y,"Кол-во патронов",num(a.rounds()));
-        attribute(dx,y,"Множитель",statsPair(stats.ammo.damageMult,stats.ammo.damageDiv));
-        attribute(dx,y,"КБ цели",signedNum(stats.ammo.acAdjust));
-        attribute(dx,y,"Сопротивление",signedNum(stats.ammo.drAdjust)+"%");
+        attribute(dx,y,tr("Кол-во патронов","Rounds"),num(a.rounds()));
+        attribute(dx,y,tr("Множитель","Multiplier"),statsPair(stats.ammo.damageMult,stats.ammo.damageDiv));
+        attribute(dx,y,tr("КБ цели","Target AC"),signedNum(stats.ammo.acAdjust));
+        attribute(dx,y,tr("Сопротивление","Resistance"),signedNum(stats.ammo.drAdjust)+"%");
     } else {
         c.paragraph({dx+793,166,271,118},protoName(a.pid,1),soft,bag.detailOffset);
         y=285;
@@ -231,58 +231,58 @@ void inspect(const Row& a,Obj* who,int dx=0) {
         c.paragraph({dx+793,y+3,272,284-y},protoName(a.pid,1),olive,bag.detailOffset);
     }
     c.line(dx+793,285,dx+1066,285,88,true);
-    c.text({dx+792,287,275,17},"Вес "+num(a.weight)+" x "+num(a.qty)+"   Всего "+num(a.weight*a.qty),soft);
-    c.text({dx+792,304,275,17},"Цена $"+num(a.price)+(a.qty>1?"   Стопка $"+num(a.stackCost()):""),green);
+    c.text({dx+792,287,275,17},tr("Вес ","Weight ")+num(a.weight)+" x "+num(a.qty)+tr("   Всего ","   Total ")+num(a.weight*a.qty),soft);
+    c.text({dx+792,304,275,17},tr("Цена $","Value $")+num(a.price)+(a.qty>1?tr("   Стопка $","   Stack $")+num(a.stackCost()):""),green);
     ui.add({dx+778,70,303,263},{Verb::Inspect},protoName(a.pid,1));
 }
 Str defaultVerb(const Row& a) {
-    if (bag.equip>=0) return "Снять";
-    if(a.kind==container) return "Открыть";
-    if(a.kind==drug) return "Принять";
-    if(a.kind==weapon) return "Взять в руку";
-    if(a.kind==armor) return "Надеть";
-    if(a.kind==ammo) return "Зарядить";
-    return "Применить";
+    if (bag.equip>=0) return tr("Снять","Unequip");
+    if(a.kind==container) return tr("Открыть","Open");
+    if(a.kind==drug) return tr("Принять","Take");
+    if(a.kind==weapon) return tr("Взять в руку","Equip");
+    if(a.kind==armor) return tr("Надеть","Wear");
+    if(a.kind==ammo) return tr("Зарядить","Reload");
+    return tr("Применить","Use");
 }
 void drawInspector() {
     auto a=bag.selected();
     auto& c=canvas();
-    ui.header({772,25,167,26},"Осмотр");
-    ui.keycap({943,25,144,26},{Verb::Hand},bag.hand==1?"Правая рука":"Левая рука","Выбрать руку для сравнения и экипировки");
+    ui.header({772,25,167,26},tr("Осмотр","Inspect"));
+    ui.keycap({943,25,144,26},{Verb::Hand},bag.hand==1?tr("Правая рука","Right hand"):tr("Левая рука","Left hand"),tr("Выбрать руку для сравнения и экипировки","Choose a hand to compare or equip"));
     inspect(a,bag.comparison());
     if(!a.it) return;
     bool own=bag.equip<0 && isMember(a.bag);
     bool canUse=(!inFight() || a.bag==player()) && (own || bag.equip>=0 || a.kind==container);
     bool give=!inFight() && bag.equip<0 && (bag.outgoing()!=a.bag);
-    ui.keycap({771,352,153,29},{Verb::ItemUse},defaultVerb(a),canUse?"Действие с предметом":"В бою доступен только активный персонаж",false,canUse);
-    ui.keycap({929,352,159,29},{Verb::Transfer},"Передать",give?"Передать получателю. Ctrl: часть, Shift: всё":inFight()?"В бою обмен недоступен":"Нет второго получателя",false,give);
-    ui.keycap({771,385,153,29},{Verb::Pin},a.fav?"В избранном":"Избранное","Запомнить тип предмета",a.fav);
-    ui.keycap({929,385,159,29},{Verb::Mark},"На продажу",a.protectedItem?"Защищён от массовой продажи":"Пометить одну стопку",a.junk,!a.protectedItem && bag.equip<0);
-    ui.keycap({771,418,153,29},{Verb::Shortcut},"Быстрый слот","Выберите слот или перетащите предмет на панель",false,own || bag.equip>=0);
-    ui.keycap({929,418,159,29},{Verb::More},"Действия","Меню предмета");
+    ui.keycap({771,352,153,29},{Verb::ItemUse},defaultVerb(a),canUse?tr("Действие с предметом","Use the selected item"):tr("В бою доступен только активный персонаж","Only the active character can act in combat"),false,canUse);
+    ui.keycap({929,352,159,29},{Verb::Transfer},tr("Передать","Give"),give?tr("Передать получателю. Ctrl: часть, Shift: всё","Give to the recipient. Ctrl for quantity, Shift for all"):inFight()?tr("В бою обмен недоступен","Cannot transfer items in combat"):tr("Нет второго получателя","No other recipient"),false,give);
+    ui.keycap({771,385,153,29},{Verb::Pin},a.fav?tr("В избранном","Favorite"):tr("Избранное","Favorites"),tr("Запомнить тип предмета","Keep this item type in favorites"),a.fav);
+    ui.keycap({929,385,159,29},{Verb::Mark},tr("На продажу","For sale"),a.protectedItem?tr("Защищён от массовой продажи","Excluded from Sell Junk"):tr("Пометить одну стопку","Mark one stack for sale"),a.junk,!a.protectedItem && bag.equip<0);
+    ui.keycap({771,418,153,29},{Verb::Shortcut},tr("Быстрый слот","Quick slot"),tr("Выберите слот или перетащите предмет на панель","Pick a slot or drag the item to the panel"),false,own || bag.equip>=0);
+    ui.keycap({929,418,159,29},{Verb::More},tr("Действия","Actions"),tr("Меню предмета","Item menu"));
 }
 void drawInventory() {
     auto& c=canvas();
     drawRack();
     auto& list=bag.list[0];
-    ui.header({304,25,201,26},"Инвентарь");
-    ui.keycap({509,25,104,26},{Verb::Group},bag.group?"Весь отряд":"Отряд","Общий список с указанием владельцев",bag.group);
-    ui.keycap({617,25,127,26},{Verb::Display},bag.twoBags?"Экипировка":"Два рюкзака","Показать рюкзак получателя",bag.twoBags);
-    if (!list.path.empty()) ui.keycap({304,25,201,26},{Verb::Back},"<  Назад");
+    ui.header({304,25,201,26},tr("Инвентарь","Inventory"));
+    ui.keycap({509,25,104,26},{Verb::Group},bag.group?tr("Весь отряд","Entire party"):tr("Отряд","Party"),tr("Общий список с указанием владельцев","List everyone's items by owner"),bag.group);
+    ui.keycap({617,25,127,26},{Verb::Display},bag.twoBags?tr("Экипировка","Equipment"):tr("Два рюкзака","Two packs"),tr("Показать рюкзак получателя","Show the recipient's pack"),bag.twoBags);
+    if (!list.path.empty()) ui.keycap({304,25,201,26},{Verb::Back},tr("<  Назад","<  Back"));
     listControls({304,56,440,80},0);
     listRowsView({302,139,444,317},0,listRows,bag.group);
     drawInspector();
     Obj* who=bag.who();
     int kg=burden(who), limitKg=stat(who,12);
-    c.text({34,474,96,19},"ВЕС",brass,0,true);
+    c.text({34,474,96,19},tr("ВЕС","WT"),brass,0,true);
     c.text({100,474,169,19},statsPair(kg,limitKg),kg>limitKg?red:cream,2,true);
     gauge({33,494,238,15},kg,limitKg,kg>limitKg?red:green);
-    ui.keycap({300,478,210,29},{Verb::Other,1},party().size()>1?"Кому: "+nameOf(bag.outgoing()):"Без спутников",
-        "ЛКМ открывает список получателей, ПКМ переключает по кругу",false,party().size()>1);
+    ui.keycap({300,478,210,29},{Verb::Other,1},party().size()>1?tr("Кому: ","To ")+nameOf(bag.outgoing()):tr("Без спутников","No companions"),
+        tr("ЛКМ открывает список получателей, ПКМ переключает по кругу","Click to choose a recipient. Right-click to cycle"),false,party().size()>1);
     c.slit({519,478,414,29});
-    Str msg=ui.status.empty()?"Деньги отряда  $"+num(partyMoney())+"    Свободно: "+num(spare(who)):ui.status;
-    if(inFight() && ui.status.empty())msg="Рюкзак открыт    /    Действия внутри   0 ОД";
+    Str msg=ui.status.empty()?tr("Деньги отряда  $","Party cash  $")+num(partyMoney())+tr("    Свободно: ","    Free ")+num(spare(who)):ui.status;
+    if(inFight() && ui.status.empty())msg=tr("Рюкзак открыт    /    Действия внутри   0 ОД","Pack open    /    Actions inside   0 AP");
     c.text({529,478,395,29},msg,ui.status.empty()?soft:sand);
-    ui.push({943,478,139,29},{Verb::Close},"ГОТОВО","Закрыть инвентарь"+keys.closeHint(Bag));
+    ui.push({943,478,139,29},{Verb::Close},tr("ГОТОВО","DONE"),tr("Закрыть инвентарь","Close inventory")+keys.closeHint(Bag));
 }
 } // namespace refit

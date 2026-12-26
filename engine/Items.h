@@ -6,10 +6,10 @@ constexpr int moneyPid=41;
 constexpr int wornMask=0x07000000;
 constexpr int listRows=9;
 enum ItemCategory { All, Weapons, Armor, Ammo, Aid, Quest, Other };
-const char* categories[]={"Все","Оружие","Броня","Патроны","Лечение","Задания","Разное"};
-const char* sortNames[]={"Порядок","Название","Вес","Цена","Цена / вес","Количество"};
-const char* extraNames[]={"Все вещи","Избранное","На продажу"};
-const char* slots[]={"Броня","Правая рука","Левая рука"};
+constexpr Captions<7> categories={{Phrase{"Все","All"},Phrase{"Оружие","Weapons"},Phrase{"Броня","Armor"},Phrase{"Патроны","Ammo"},Phrase{"Лечение","Meds"},Phrase{"Задания","Quests"},Phrase{"Разное","Misc"}}};
+constexpr Captions<6> sortNames={{Phrase{"Порядок","Original"},Phrase{"Название","Name"},Phrase{"Вес","Weight"},Phrase{"Цена","Value"},Phrase{"Цена / вес","Value / wt."},Phrase{"Количество","Quantity"}}};
+constexpr Captions<3> extraNames={{Phrase{"Все вещи","All items"},Phrase{"Избранное","Favorites"},Phrase{"На продажу","For sale"}}};
+constexpr Captions<3> slots={{Phrase{"Броня","Armor"},Phrase{"Правая рука","Right hand"},Phrase{"Левая рука","Left hand"}}};
 enum ItemKind { armor,container,drug,weapon,ammo,misc,keyItem };
 
 bool storyItem(int pid,int kind) {
@@ -32,17 +32,17 @@ bool storyItem(int pid,int kind) {
     return kind==keyItem || ids.count(pid)!=0;
 }
 Str attackLabel(int flags,int mode=0) {
-    static const char* names[]={"","Удар","Ногой","Замах","Укол","Бросок","Одиночный","Очередь","Струя"};
+    const char* names[]={"",tr("Удар","Punch"),tr("Ногой","Kick"),tr("Замах","Swing"),tr("Укол","Thrust"),tr("Бросок","Throw"),tr("Одиночный","Single"),tr("Очередь","Burst"),tr("Струя","Flame")};
     int n=(flags>>(mode*4))&15;
     return n<9?names[n]:"";
 }
 Str attacks(fo::Proto::Item& it) {
     if(it.type!=weapon) return "";
     Str first=attackLabel(it.flagsExt), second=attackLabel(it.flagsExt,1);
-    if (first.empty()) first="Атака";
+    if (first.empty()) first=tr("Атака","Attack");
     first+=" "+num(it.weapon.movePointCost[0]);
     if (!second.empty()) first+="   "+second+" "+num(it.weapon.movePointCost[1]);
-    return first+" ОД";
+    return first+tr(" ОД"," AP");
 }
 int groupOf(int pid,int kind) {
     if (storyItem(pid,kind)) return Quest;

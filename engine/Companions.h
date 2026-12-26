@@ -89,16 +89,16 @@ struct PartyGrowth {
         auto& x=a->critter;auto& y=b->critter;
         using Stats=fo::Proto::Critter::Stats;
         struct Field {const char* title;long Stats::*value;};
-        static Field fields[]={
-            {"ОЗ",&Stats::health},{"ОД",&Stats::movePoints},{"КБ",&Stats::armorClass},{"Сила",&Stats::strength},
-            {"Восприятие",&Stats::perception},{"Выносл.",&Stats::endurance},{"Обаяние",&Stats::charisma},
-            {"Интеллект",&Stats::intelligence},{"Ловкость",&Stats::agility},{"Удача",&Stats::luck},
-            {"Урон вблизи",&Stats::meleeDamage},{"Груз",&Stats::carryWeight},{"Инициатива",&Stats::sequence},
-            {"Лечение",&Stats::healingRate},{"Крит. удар",&Stats::criticalChance},
-            {"Сопр. ядам",&Stats::poisonResistance},{"Рад. защита",&Stats::radiationResistance}};
+        const Field fields[]={
+            {tr("ОЗ","HP"),&Stats::health},{tr("ОД","AP"),&Stats::movePoints},{tr("КБ","AC"),&Stats::armorClass},{tr("Сила","Strength"),&Stats::strength},
+            {tr("Восприятие","Perception"),&Stats::perception},{tr("Выносл.","Endurance"),&Stats::endurance},{tr("Обаяние","Charisma"),&Stats::charisma},
+            {tr("Интеллект","Intelligence"),&Stats::intelligence},{tr("Ловкость","Agility"),&Stats::agility},{tr("Удача","Luck"),&Stats::luck},
+            {tr("Урон вблизи","Melee damage"),&Stats::meleeDamage},{tr("Груз","Carry weight"),&Stats::carryWeight},{tr("Инициатива","Sequence"),&Stats::sequence},
+            {tr("Лечение","Healing"),&Stats::healingRate},{tr("Крит. удар","Crit. chance"),&Stats::criticalChance},
+            {tr("Сопр. ядам","Poison res."),&Stats::poisonResistance},{tr("Рад. защита","Rad. res."),&Stats::radiationResistance}};
         for(auto f:fields)change(f.title,y.base.*f.value+y.bonus.*f.value-x.base.*f.value-x.bonus.*f.value);
         for(int i=0;i<18;++i)if(x.skills[i]!=y.skills[i]){
-            auto title=label(game::skill_name(i));
+            auto title=abilityName(i);
             if(!title.empty())change(title,y.skills[i]-x.skills[i]);
         }
         return values;
@@ -106,7 +106,7 @@ struct PartyGrowth {
 };
 PartyGrowth growth;
 enum class Order { Talk, Approach, MoveAside, Stow, Treat, Tactics, Inventory, Study };
-static const char* dispositions[]={"Особое","Осторожное","Оборона","Нападение","Ярость"};
+constexpr Captions<5> dispositions={{Phrase{"Особое","Custom"},Phrase{"Осторожное","Coward"},Phrase{"Оборона","Defensive"},Phrase{"Нападение","Aggressive"},Phrase{"Ярость","Berserk"}}};
 bool mayOrder(Obj* npc){
     return npc && npc!=player() && !inFight() && worldInputAllowed() && isMember(npc) && shown(npc) &&
         npc->critter.IsActiveNotDead() && !game::anim_busy(npc);
@@ -185,7 +185,7 @@ int partyCommand(Command cmd){
         if(cmd==Gather || cmd==Spread)ok=reposition(who,cmd==Spread,claimed);
         if(ok)++n;
     }
-    logbook.add(Str(commands[cmd].label)+"   /   "+(n?"Выполняют   "+num(n):"Нет доступных действий"),n?soft:amber);
+    logbook.add(Str(commands[cmd].label())+"   /   "+(n?tr("Выполняют   ","Responding   ")+num(n):tr("Нет доступных действий","No actions available")),n?soft:amber);
     return n;
 }
 } // namespace refit

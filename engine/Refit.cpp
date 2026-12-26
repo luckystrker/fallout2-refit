@@ -34,6 +34,8 @@
 #include "Preview.h"
 #endif
 #include "Canvas.h"
+#include "RefitLocale.h"
+#include "Terms.h"
 #include "InterfaceCore.h"
 #include "Keys.h"
 #include "Items.h"

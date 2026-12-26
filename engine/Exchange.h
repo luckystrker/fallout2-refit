@@ -83,7 +83,7 @@ struct Offer {
     }
     void quote() {
         if (!changed || !trading()) return;
-        if(!valid()) {clear();ui.message("Состав вещей изменился. Предложение сброшено");}
+        if(!valid()) {clear();ui.message(tr("Состав вещей изменился. Предложение сброшено","The items changed. Offer cleared"));}
         QuoteTable sell(world::ptable,goods[0]), buy(world::btable,goods[1]);
         auto* saved=world::btable;
         world::btable=&buy.header;
@@ -108,7 +108,7 @@ struct Offer {
                 fo::Proto* proto=nullptr;
                 if (util::GetProto(row.pid,&proto) &&
                     (part.it->item.charges!=proto->item.ammo.packSize || row.it->item.charges!=proto->item.ammo.packSize)) {
-                    ui.message("Продайте неполные пачки разных владельцев отдельно");return false;
+                    ui.message(tr("Продайте неполные пачки разных владельцев отдельно","Trade each owner's partial ammo packs separately"));return false;
                 }
             }
         }
@@ -193,14 +193,14 @@ void returnReceipt(Obj* recipient,int amount) {
         int n=std::min<int>(amount,stack.count);
         if (!game::item_move_force(recipient,player(),stack.object,n)) amount-=n;
     }
-    if (amount) ui.message("Часть выручки осталась у получателя");
+    if (amount) ui.message(tr("Часть выручки осталась у получателя","The recipient kept some of the proceeds"));
 }
 void completeDeal(bool accepted) {
     if (!trading() || inFight() || !exchangeAllowed(Screen::Trade)) return;
-    if (offer.empty()) {ui.message("Сначала выберите товары");return;}
-    if (!offer.valid()) {offer.clear();ui.message("Проверьте состав предложения");return;}
+    if (offer.empty()) {ui.message(tr("Сначала выберите товары","Select items first"));return;}
+    if (!offer.valid()) {offer.clear();ui.message(tr("Проверьте состав предложения","Check the items in the offer"));return;}
     int diff=offer.delta();
-    if (diff<0) {ui.message("Не хватает $"+num(-diff));return;}
+    if (diff<0) {ui.message(tr("Не хватает $","Short by $")+num(-diff));return;}
     auto* recipient=bag.receiver();
     if (offer.weightAfter(recipient)<0) {offer.capacity=true;return;}
     if (diff>0 && !accepted) {offer.warning=true;return;}
@@ -211,7 +211,7 @@ void completeDeal(bool accepted) {
         // party() puts the player first. Proceeds always go back to that player.
         for (Obj* m:party()) fillPurse(sell,m,remainder);
     } else fillPurse(buy,contact(),remainder);
-    if (remainder || sell.empty()) {ui.message("Денег уже недостаточно");offer.refresh();return;}
+    if (remainder || sell.empty()) {ui.message(tr("Денег уже недостаточно","The cash is no longer available"));offer.refresh();return;}
     Checkout sale;
     sale.moved.reserve(sell.size()+buy.size());
     bool ok=true;
@@ -229,14 +229,14 @@ void completeDeal(bool accepted) {
     auto proceeds=-offer.cash;
     offer.clear();bag.fresh();bag.focus=0;
     if (ok) {
-        ui.message("Обмен завершён.   "+nameOf(recipient)+"   $"+num(pc));
+        ui.message(tr("Обмен завершён.   ","Trade complete.   ")+nameOf(recipient)+"   $"+num(pc));
         returnReceipt(recipient,proceeds);
         if (diagnostics) trace("dealt party="+num(funds())+" seller="+num(spendable(contact())));
     } else {
         bool back=sale.revert();
         if (diagnostics) trace(Str("barter refused ")+(back?"returned":"engine tables retained"));
         if (!back) {fallback();return;}
-        ui.message("Сделка отклонена. Вещи возвращены. Цена игры $"+num(npc));
+        ui.message(tr("Сделка отклонена. Вещи возвращены. Цена игры $","Trade declined. Items returned. Asking price $")+num(npc));
     }
 }
 
@@ -258,7 +258,7 @@ void collectAll() {
         total+=row.qty;
         if(moveRow(row,receiver,row.qty)) n+=row.qty;
     }
-    ui.message("Взято "+num(n)+" из "+num(total)+"   "+nameOf(receiver));
+    ui.message(tr("Взято ","Taken ")+num(n)+tr(" из "," of ")+num(total)+"   "+nameOf(receiver));
     if (diagnostics) trace("loot batch="+statsPair(n,total)+" spare="+num(spare(receiver)));
 }
 void addJunk() {
@@ -270,6 +270,6 @@ void addJunk() {
         int count=r.qty-offer.reserved(0,r);
         if (count>0 && offer.deposit(0,r,count)) n+=count;
     }
-    ui.message(n?"В предложении ещё "+num(n)+" шт.":"Нет вещей с отметкой продажи");
+    ui.message(n?tr("В предложении ещё ","Still in offer ")+num(n)+tr(" шт."," pcs."):tr("Нет вещей с отметкой продажи","Nothing marked for sale"));
 }
 } // namespace refit

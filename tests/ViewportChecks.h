@@ -173,6 +173,7 @@ struct Sample {
     }
     void run()const{
         settings.defaults();settings.value[WindowScale]=uiSize;
+        settings.value[UiLanguage]=preview::englishPass?English:Russian;
         settings.value[FontScale]=settings.value[SpeechScale]=font;
         settings.apply();
         world::inven_dude=hero;world::target_stack[0]=chest;
@@ -216,7 +217,14 @@ void screens(){
         {1280,720,1,4,"wide-type",true},{1440,800,0,0,"regular",false},
         {1920,1080,3,2,"full-hd",false},{2560,1080,4,3,"ultrawide",false},
         {3840,2160,5,4,"uhd",false}};
-    for(auto& sample:sizes)sample.run();
+    for(bool en:{false,true}){
+        preview::englishPass=en;
+        for(auto& sample:sizes){
+            sample.run();
+            check(uiEnglish==en,"Language survives all screens "+sample.id);
+        }
+    }
+    preview::englishPass=false;
     preview::layout.close();
     check(!preview::clippedText,"Clipped or out-of-bounds text in layout.tsv");
     settings.defaults();settings.apply();

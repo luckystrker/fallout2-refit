@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 namespace refit {
-const char* questFilters[]={"Все","Активные","Выполнено","Провалено","Избранное","За неделю","Здесь"};
+constexpr Captions<7> questFilters={{Phrase{"Все","All"},Phrase{"Активные","Active"},Phrase{"Выполнено","Completed"},Phrase{"Провалено","Failed"},Phrase{"Избранное","Favorites"},Phrase{"За неделю","Recent"},Phrase{"Здесь","Here"}}};
 struct QuestLine {
     int entry=-1,place=-1,count=0;
 };
@@ -59,8 +59,8 @@ struct Journal {
         auto& c=canvas();
         auto* q=selection();
         if(!q) {
-            c.text({r.x,r.y+65,r.w,21},query.empty()?"Нет заданий":"Ничего не найдено",soft,1);
-            tubeKey({r.cx()-87,r.y+104,174,26},{Verb::Filter,0,1},"Показать все");
+            c.text({r.x,r.y+65,r.w,21},query.empty()?tr("Нет заданий","No quests"):tr("Ничего не найдено","No results"),soft,1);
+            tubeKey({r.cx()-87,r.y+104,174,26},{Verb::Filter,0,1},tr("Показать все","Show all"));
             return;
         }
         c.text({r.x,r.y,r.w,23},upper(areaName(q->place)),green);
@@ -73,22 +73,22 @@ struct Journal {
         scroll=limit(scroll,0,count-lines);
         c.paragraph({r.x,top,r.w-10,lines*step},title,soft,scroll,step);
         rail({r.right()-4,top,3,lines*step},scroll,lines,count);
-        ui.add({r.x,top-3,r.w,lines*step+6},{Verb::Scroll,0,1},"Прокрутить описание");
+        ui.add({r.x,top-3,r.w,lines*step+6},{Verb::Scroll,0,1},tr("Прокрутить описание","Scroll description"));
         int y=bottom+8;
-        c.text({r.x,y,r.w,21},"ХОД ЗАДАНИЯ",green);
+        c.text({r.x,y,r.w,21},tr("ХОД ЗАДАНИЯ","QUEST HISTORY"),green);
         c.line(r.x,y+24,r.right()-1,y+24,88,true);
         int history=pref('E',q->textId);
-        if (!history)c.paragraph({r.x,y+34,r.w,60},"Записей об изменениях пока нет.",olive);
+        if (!history)c.paragraph({r.x,y+34,r.w,60},tr("Записей об изменениях пока нет.","No changes recorded yet."),olive);
         for(int i=0;i<4;++i) {
             int event=(history>>(i*3))&7;
             if (!event || event>4)break;
             auto t=Clock::unpack(pref(char('a'+i),q->textId));
-            Str prefix=digits(t.day)+"."+digits(t.month)+" "+t.time();
+            Str prefix=dayAndMonth(t.day,t.month)+" "+t.time();
             c.text({r.x,y+31+i*20,r.w,20},prefix+"    "+events[event],i?olive:soft);
         }
         int w=r.w>289?141:(r.w-4)/2;
-        tubeKey({r.x,r.bottom()-27,w,26},{Verb::Pin},q->favorite()?"В избранном":"Избранное",q->favorite(),"Сменить отметку   [F]");
-        tubeKey({r.x+w+4,r.bottom()-27,r.w-w-4,26},{Verb::Show},q->unread()?"Прочитано":"Прочтено",false,"Убрать отметку нового задания",q->unread());
+        tubeKey({r.x,r.bottom()-27,w,26},{Verb::Pin},q->favorite()?tr("В избранном","Favorite"):tr("Избранное","Favorites"),q->favorite(),tr("Сменить отметку   [F]","Toggle favorite   [F]"));
+        tubeKey({r.x+w+4,r.bottom()-27,r.w-w-4,26},{Verb::Show},q->unread()?tr("Прочитал","Mark read"):tr("Прочтено","Read"),false,tr("Убрать отметку нового задания","Clear the new quest marker"),q->unread());
     }
     void draw(Rect r) {
         auto& c=canvas();
@@ -100,9 +100,9 @@ struct Journal {
         right={r.x+split+11,sy+35,r.w-split-11,left.h};
         page=std::max(1,(left.h-37)/lineH);
         collect();
-        tubeSearch({r.x,r.y,r.w*62/100,27},0,query,editing,splitFilters?"Поиск":"Найти задание");
+        tubeSearch({r.x,r.y,r.w*62/100,27},0,query,editing,splitFilters?tr("Поиск","Search"):tr("Найти задание","Find a quest"));
         int count=0;for(auto& l:list) if(l.entry==-1)count+=l.count;
-        c.text({r.x+r.w*62/100+7,r.y,r.w-r.w*62/100-7,27},"ЗАДАНИЯ  "+num(count),green,2);
+        c.text({r.x+r.w*62/100+7,r.y,r.w-r.w*62/100-7,27},tr("ЗАДАНИЯ  ","QUESTS  ")+num(count),green,2);
         int widths[]={8,15,16,16,16,17,12};
         int x=r.x;
         for(int i=0;i<7;i++) {
@@ -114,7 +114,7 @@ struct Journal {
                 w=i==3||i==6?r.right()-x:r.w/(i<4?4:3);
             }
             tubeKey({x,y,w-3,26},{Verb::Filter,i},questFilters[i],i==filter,
-                i==6?"Текущая локация":i==5?"Обновлены за 7 игровых дней":questFilters[i]);
+                i==6?tr("Текущая локация","Current area"):i==5?tr("Обновлены за 7 игровых дней","Updated in the past 7 game days"):questFilters[i]);
             x+=w;
         }
         c.line(r.x+split-2,sy+34,r.x+split-2,r.bottom(),88);
@@ -128,7 +128,7 @@ struct Journal {
                 bool collapsed=closed.count(l.place) && query.empty();
                 c.fill(box,ui.over==act?92:94);
                 c.text({box.x+5,y,box.w-12,box.h},Str(collapsed?"[+]  ":"[-]  ")+upper(areaName(l.place))+"   "+num(l.count),green);
-                ui.add(box,act,query.empty()?"Свернуть или развернуть город":"Очистите поиск, чтобы свернуть город",query.empty());
+                ui.add(box,act,query.empty()?tr("Свернуть или развернуть город","Expand or collapse town"):tr("Очистите поиск, чтобы свернуть город","Clear the search to collapse a town"),query.empty());
                 continue;
             }
             auto& q=quests.entries[l.entry];

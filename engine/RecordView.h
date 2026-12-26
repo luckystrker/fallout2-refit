@@ -38,7 +38,16 @@ struct RecordView final:View {
         c.panel(177,{12,353,317,123},{left(),105,right()-left(),bottom()-105},18,11,false);
         for(int i=0;i<7;++i){
             int trim=60-dialX();
-            c.part(177,{12+trim,32+i*33,82-trim,33},{13,55+i*33,82-trim,33});
+            // This FRM includes initials in the language of its art pack.
+            // On a language switch keep the dials, stamp the initials anew.
+            int crop=uiEnglish || gameEnglish?std::max(38,trim):trim;
+            c.part(177,{12+crop,32+i*33,82-crop,33},{13+crop-trim,55+i*33,82-crop,33});
+            if(!trim && crop){
+                constexpr Captions<7> initials={{Phrase{"СЛ","ST"},Phrase{"ВС","PE"},Phrase{"ВН","EN"},
+                    Phrase{"ВЗ","CH"},Phrase{"ИН","IN"},Phrase{"ЛВ","AG"},Phrase{"УД","LK"}}};
+                Font font(103);TextSize normal(100);
+                c.text({15,55+33*i,36,33},initials[i],brass,1,true);
+            }
             c.slit({95-trim,59+i*33,left()-105+trim,25});
         }
         c.panel(177,{12,353,317,123},{13,289,left()-21,bottom()-297},14,9,false);
@@ -71,7 +80,7 @@ struct RecordView final:View {
     }
     void learn(bool plus){
         if(canTrain(selected,plus))pressNative(plus?'+':'-',selected);
-        else ui.message(plus?"Не хватает очков или достигнут предел.":"Вернуть можно только вложенные сейчас очки.");
+        else ui.message(plus?tr("Не хватает очков или достигнут предел.","Not enough points or limit reached."):tr("Вернуть можно только вложенные сейчас очки.","You can only refund points spent here."));
     }
     void close()override{pressNative(502);}
     void scroll(Act hit,int delta)override{
@@ -88,7 +97,7 @@ struct RecordView final:View {
         int keyId=keys.find(chord(k,e.ctrl,e.shift,e.alt));
         if(k==DIK_ESCAPE)closeScreen();
         else if(changed && keyId>=Bag && keyId<=Wait){
-            ui.message("Сначала подтвердите или отмените изменения.");
+            ui.message(tr("Сначала подтвердите или отмените изменения.","Apply or discard your changes first."));
         }
         else if(k==DIK_RETURN || k==DIK_D)pressNative(500);
         else if(k==DIK_P && e.ctrl)pressNative(501);
@@ -126,17 +135,17 @@ struct RecordView final:View {
         int x=left()+57;
         int lvl=116;
         c.slit({x,12,lvl,30});
-        c.text({x+5,12,lvl-10,30},"Уровень  "+num(file.level),brass,1);
+        c.text({x+5,12,lvl-10,30},tr("Уровень  ","Level  ")+num(file.level),brass,1);
         x+=lvl+4;
         int totals=166;
         int line=w-x-19-totals;
         c.slit({x,12,line,30});
-        Str exp="Опыт   "+num(file.xp)+(file.nextLevel>0?" / "+num(file.nextLevel):"");
+        Str exp=tr("Опыт   ","Experience   ")+num(file.xp)+(file.nextLevel>0?" / "+num(file.nextLevel):"");
         c.text({x+8,13,line-16,26},exp,green,1);
         if(file.nextLevel>0)c.fill({x+7,37,int(int64_t(line-14)*limit(file.xp,0,file.nextLevel)/file.nextLevel),2},soft);
         c.plate({w-13-totals,11,totals,32});
-        Str points="Очки навыков   "+num(file.points);
-        if(widthOf(points)>totals-12)points="Очки   "+num(file.points);
+        Str points=tr("Очки навыков   ","Skill points   ")+num(file.points);
+        if(widthOf(points)>totals-12)points=tr("Очки   ","Points   ")+num(file.points);
         c.text({w-7-totals,12,totals-12,30},points,file.points?cream:brass,1,true);
     }
     void summary(){
@@ -165,17 +174,17 @@ struct RecordView final:View {
             c.text({x+w-digits,y+row*index,digits,row},value,alert?red:green,2);
         };
         TextSize trim(std::min(textPercent,110));
-        info(0,"Здоровье",statsPair(p->critter.health,stat(p,7)),p->critter.health<stat(p,7)/3);
-        info(1,"Броня",num(stat(p,9)));
-        info(2,"Очки действия",num(stat(p,8)),spare(p)<0);
-        info(3,"Вес",statsPair(burden(p),stat(p,12)),spare(p)<0);
-        info(4,"Яд",num(p->critter.poison),p->critter.poison>0);
-        info(5,"Радиация",num(p->critter.rads),p->critter.rads>=100);
-        ui.add({x,y,w,h},{Verb::Group,Tab::Effects},"Показать действующие эффекты");
+        info(0,tr("Здоровье","Health"),statsPair(p->critter.health,stat(p,7)),p->critter.health<stat(p,7)/3);
+        info(1,tr("Броня","Armor"),num(stat(p,9)));
+        info(2,tr("Очки действия","Action Points"),num(stat(p,8)),spare(p)<0);
+        info(3,tr("Вес","Weight"),statsPair(burden(p),stat(p,12)),spare(p)<0);
+        info(4,tr("Яд","Poison"),num(p->critter.poison),p->critter.poison>0);
+        info(5,tr("Радиация","Radiation"),num(p->critter.rads),p->critter.rads>=100);
+        ui.add({x,y,w,h},{Verb::Group,Tab::Effects},tr("Показать действующие эффекты","Show current effects"));
     }
     void list(){
         auto& c=canvas();
-        static const char* captions[]={"Навыки","Параметры","Способности","Эффекты","Репутация","Победы"};
+        const char* captions[]={tr("Навыки","Skills"),tr("Параметры","Stats"),tr("Способности","Perks"),tr("Эффекты","Effects"),tr("Репутация","Reputation"),tr("Победы","Kills")};
         {TextSize labels(std::min(110,textPercent));
         for(int i=0;i<Tab::SectionCount;i++){
             int cell=(right()-left()-3)/3;
@@ -186,7 +195,7 @@ struct RecordView final:View {
         top=limit(top,0,std::max(0,count()-listCount));
         ui.add(r,{Verb::Scroll});
         if(!count()){
-            c.text({r.x,r.cy()-20,r.w,40},tab==Tab::Effects?"Нет активных эффектов":tab==Tab::Kills?"Нет побед":"Нет записей",soft,1);
+            c.text({r.x,r.cy()-20,r.w,40},tab==Tab::Effects?tr("Нет активных эффектов","No active effects"):tab==Tab::Kills?tr("Нет побед","No kills"):tr("Нет записей","No records"),soft,1);
         }
         for(int i=top;i<std::min(count(),top+listCount);++i){
             auto& line=file.groups[tab][i];
@@ -200,13 +209,13 @@ struct RecordView final:View {
         }
         TextSize trim(100);
         int y=bottom()-39;
-        tubeKey({r.x+4,y,29,25},{Verb::Prev},"<",false,"Предыдущая страница",top>0);
-        tubeKey({r.right()-34,y,29,25},{Verb::Next},">",false,"Следующая страница",top+listCount<count());
+        tubeKey({r.x+4,y,29,25},{Verb::Prev},"<",false,tr("Предыдущая страница","Previous page"),top>0);
+        tubeKey({r.right()-34,y,29,25},{Verb::Next},">",false,tr("Следующая страница","Next page"),top+listCount<count());
         if(tab==Tab::SkillsList && primary<0 && file.isPlayer){
             int n=selected;
-            ui.keycap({r.x+36,y-1,33,27},{Verb::Minus},"-","Вернуть вложенные сейчас очки",false,canTrain(n,false));
-            ui.keycap({r.right()-70,y-1,33,27},{Verb::Plus},"+","Повысить навык",false,canTrain(n,true));
-            Str value=game::skill_level(file.who,n)>=300?"Предел":"Цена   "+num(price(n));
+            ui.keycap({r.x+36,y-1,33,27},{Verb::Minus},"-",tr("Вернуть вложенные сейчас очки","Refund points spent here"),false,canTrain(n,false));
+            ui.keycap({r.right()-70,y-1,33,27},{Verb::Plus},"+",tr("Повысить навык","Raise skill"),false,canTrain(n,true));
+            Str value=game::skill_level(file.who,n)>=300?tr("Предел","Limit"):tr("Цена   ","Cost   ")+num(price(n));
             c.text({r.x+70,y,r.w-140,24},value,brass,1);
         }else c.text({r.x+38,y,r.w-76,24},count()?statsPair(selected+1,count()):"",olive,1);
     }
@@ -247,15 +256,15 @@ struct RecordView final:View {
         int rows=std::max(1,(r.h-27)/step);
         detailLimit=std::max(0,int(data.facts.size())-rows);
         detail=limit(detail,0,detailLimit);
-        c.text({r.x+35,r.y,r.w-70,20},data.kind==Card::Effect?"Состояние":"Подробности",brass,1);
+        c.text({r.x+35,r.y,r.w-70,20},data.kind==Card::Effect?tr("Состояние","Status"):tr("Подробности","Details"),brass,1);
         c.fill({r.x,r.y+22,r.w,1},olive);
         ui.add(r,{Verb::Scroll,0,1});
         if(detailLimit){
-            tubeKey({r.x,r.y-3,29,23},{Verb::Prev,0,1},"<",false,"Строкой выше",detail>0);
-            tubeKey({r.right()-29,r.y-3,29,23},{Verb::Next,0,1},">",false,"Строкой ниже",detail<detailLimit);
+            tubeKey({r.x,r.y-3,29,23},{Verb::Prev,0,1},"<",false,tr("Строкой выше","Previous row"),detail>0);
+            tubeKey({r.right()-29,r.y-3,29,23},{Verb::Next,0,1},">",false,tr("Строкой ниже","Next row"),detail<detailLimit);
         }
         if(data.facts.empty()){
-            Str subject=data.kind==Card::Trait?"Особенность":data.kind==Card::Perk?"Способность":data.kind==Card::Kill?"Побед":data.title;
+            Str subject=data.kind==Card::Trait?tr("Особенность","Trait"):data.kind==Card::Perk?tr("Способность","Perk"):data.kind==Card::Kill?tr("Побед","Kills"):data.title;
             c.text({r.x,r.y+30,r.w,step},subject,green,1);
             c.text({r.x,r.y+30+step,r.w,step},data.amount,soft,1);
         }
@@ -275,17 +284,17 @@ struct RecordView final:View {
         else{
             auto r=paper().inner(18);
             c.fit((10<<24)|(tab==Tab::Effects?34:46),{r.cx()-67,r.cy()-63,134,104},130);
-            c.text({r.x,r.cy()+41,r.w,23},tab==Tab::Effects?"Нет активных эффектов":"Нет записей",black,1);
-            c.text(ledger().inner(19),"Нет записей",olive,1);
+            c.text({r.x,r.cy()+41,r.w,23},tab==Tab::Effects?tr("Нет активных эффектов","No active effects"):tr("Нет записей","No records"),black,1);
+            c.text(ledger().inner(19),tr("Нет записей","No records"),olive,1);
         }
         int y=bottom()+6;
-        ui.push({14,y,137,33},{Verb::Button},"Печать","Сохранить характеристики в текстовый файл   Ctrl+P");
-        ui.push({c.w-294,y,132,33},{Verb::Close},"Отмена","Выйти без изменений   Esc");
-        ui.push({c.w-158,y,144,33},{Verb::Confirm},"Готово","Применить изменения   Enter");
+        ui.push({14,y,137,33},{Verb::Button},tr("Печать","Print"),tr("Сохранить характеристики в текстовый файл   Ctrl+P","Save character sheet to a text file   Ctrl+P"));
+        ui.push({c.w-294,y,132,33},{Verb::Close},tr("Отмена","Cancel"),tr("Выйти без изменений   Esc","Discard and exit   Esc"));
+        ui.push({c.w-158,y,144,33},{Verb::Confirm},tr("Готово","Done"),tr("Применить изменения   Enter","Apply changes   Enter"));
         Rect status={154,y+2,c.w-451,29};
         c.slit(status);
-        Str message=!ui.status.empty()?ui.status:changed?"Есть изменения навыков":injuries(file.who);
-        if(message.empty())message="Возраст   "+num(stat(file.who,33))+"     /     "+(stat(file.who,34)?Str("Женщина"):Str("Мужчина"));
+        Str message=!ui.status.empty()?ui.status:changed?tr("Есть изменения навыков","Unsaved skill changes"):injuries(file.who);
+        if(message.empty())message=tr("Возраст   ","Age   ")+num(stat(file.who,33))+"     /     "+(stat(file.who,34)?Str(tr("Женщина","Female")):Str(tr("Мужчина","Male")));
         c.text(status.inner(4),message,ui.status.empty() && !changed?green:brass,1);
     }
 };

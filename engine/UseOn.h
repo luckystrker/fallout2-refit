@@ -45,11 +45,11 @@ struct UseOn final:View {
         if(!row.valid())return;
         if(row.kind==container){
             auto& list=bag.list[0];
-            if(list.path.size()>=9){ui.message("Слишком много вложенных контейнеров.");return;}
+            if(list.path.size()>=9){ui.message(tr("Слишком много вложенных контейнеров.","Too many nested containers."));return;}
             list.path.push_back({row.id,row.pid});
             list.clearFilters();info=0;bag.edit=-1;return;
         }
-        if(!enough()){ui.message("Для применения нужны 2 ОД.");return;}
+        if(!enough()){ui.message(tr("Для применения нужны 2 ОД.","Using an item costs 2 AP."));return;}
         pending=row;clickSound();
     }
     long deliver(Obj* originalTarget){
@@ -59,9 +59,9 @@ struct UseOn final:View {
         Obj* who=player();
         if(subject!=originalTarget || !subject || subject->id!=targetId || !who)return 27;
         if(bag.list[0].resolve(who)!=pick.bag || !pick.valid() || (pick.it->flags&(wornMask|1))){
-            ui.message("Предмет больше недоступен.");return -1;
+            ui.message(tr("Предмет больше недоступен.","Item no longer available."));return -1;
         }
-        if(!enough()){ui.message("Не хватает ОД.");return -1;}
+        if(!enough()){ui.message(tr("Не хватает ОД.","Not enough AP."));return -1;}
         bool combat=inFight();
         // Mirror use_inventory_on_ for the installed 1.02d version. The action
         // checks range, scripts, animation and the target. Failed uses are free.
@@ -114,14 +114,14 @@ struct UseOn final:View {
         auto& list=bag.list[0];
         auto row=bag.selected();
         bool nested=!list.path.empty();
-        if(nested)ui.keycap({18,18,66,28},{Verb::Back},"Назад");
+        if(nested)ui.keycap({18,18,66,28},{Verb::Back},tr("Назад","Back"));
         int x=nested?86:18;
-        ui.header({x,17,446-x,31},nested?nameOf(list.resolve(player())):"Применить предмет");
+        ui.header({x,17,446-x,31},nested?nameOf(list.resolve(player())):tr("Применить предмет","Use item"));
         ui.header({455,17,318,31},nameOf(subject));
         listControls({22,54,420,79},0);
         listRowsView({14,135,436,c.h-194},0,lines());
         Rect monitor={478,73,271,c.h-164};
-        ui.add(monitor,{Verb::Inspect},"Колесо прокручивает описание");
+        ui.add(monitor,{Verb::Inspect},tr("Колесо прокручивает описание","Use the wheel to scroll the description"));
         if(row.it){
             int h=std::min(105,monitor.h/3);
             itemIcon(row,{monitor.x+10,monitor.y,monitor.w-20,h},155);
@@ -141,20 +141,20 @@ struct UseOn final:View {
                 c.text({monitor.x,y+step*j,monitor.w,step},body[j+info],soft);
             int by=monitor.bottom()-19;
             if(pages){
-                tubeKey({monitor.x,by,26,23},{Verb::Prev},"<",false,"Выше",info>0);
-                tubeKey({monitor.right()-26,by,26,23},{Verb::Next},">",false,"Ниже",info<pages);
+                tubeKey({monitor.x,by,26,23},{Verb::Prev},"<",false,tr("Выше","Up"),info>0);
+                tubeKey({monitor.right()-26,by,26,23},{Verb::Next},">",false,tr("Ниже","Down"),info<pages);
             }
-            c.text({monitor.x+30,by,monitor.w-60,23},"В рюкзаке   "+num(row.qty),brass,1);
-        }else c.text(monitor,"Выберите предмет",olive,1);
+            c.text({monitor.x+30,by,monitor.w-60,23},tr("В рюкзаке   ","In pack   ")+num(row.qty),brass,1);
+        }else c.text(monitor,tr("Выберите предмет","Select an item"),olive,1);
         int bottom=c.h-51;
-        ui.keycap({18,bottom,122,33},{Verb::Close},"Отмена","Esc");
+        ui.keycap({18,bottom,122,33},{Verb::Close},tr("Отмена","Cancel"),"Esc");
         c.slit({145,bottom,300,33});
-        Str cost=inFight()?"   /   2 ОД":"";
-        Str left=inFight()?nameOf(player())+"   /   "+num(player()->critter.movePoints)+" ОД":nameOf(player());
+        Str cost=inFight()?tr("   /   2 ОД","   /   2 AP"):"";
+        Str left=inFight()?nameOf(player())+"   /   "+num(player()->critter.movePoints)+tr(" ОД"," AP"):nameOf(player());
         c.text({153,bottom,284,33},ui.status.empty()?left:ui.status,ui.status.empty()?green:amber,1);
         bool open=row.it && row.kind==container;
-        ui.push({455,bottom,319,33},{Verb::Confirm},open?"Открыть":"Применить"+cost,
-                !open && !enough()?"Для применения нужны 2 ОД.":"Enter или двойной щелчок",row.it && (open || enough()));
+        ui.push({455,bottom,319,33},{Verb::Confirm},open?tr("Открыть","Open"):tr("Применить","Use")+cost,
+                !open && !enough()?tr("Для применения нужны 2 ОД.","Using an item costs 2 AP."):tr("Enter или двойной щелчок","Enter or double-click"),row.it && (open || enough()));
     }
 };
 UseOn useOn;

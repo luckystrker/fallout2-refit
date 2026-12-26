@@ -19,7 +19,10 @@ struct SettingsView final:View {
         if(group==Controls)for(int i=1;i<CommandCount;++i)rows.push_back(OptionCount+i);
     }
     void init()override{
-        before.read(true);draft=before;
+        before.read(true);
+        // A language selected on the title screen may be session-only.
+        before.value[UiLanguage]=settings[UiLanguage];
+        draft=before;
         accepted=false;collect(Play);
         auto& c=ui.background;
         c.body({0,0,c.w,c.h});
@@ -40,15 +43,16 @@ struct SettingsView final:View {
         if(id>=OptionCount){capture=id-OptionCount;waitingMod=0;return;}
         const auto& d=optionDefs[id];
         int next=draft[id]+by*d.step;
-        if(d.high==1 || *d.values || id==Resolution)next=next<d.low?d.high:next>d.high?d.low:next;
+        if(d.high==1 || *d.values() || id==Resolution)next=next<d.low?d.high:next>d.high?d.low:next;
         draft.value[id]=limit(next,d.low,d.high);
         if(id==Scheme)draft.bindings.profile=draft[id];
+        if(id==UiLanguage)previewLanguage();
     }
     void bind(int code){
         if(!capture)return;
         int conflict=draft.bindings.assign(capture,code);
         if(conflict) {
-            ui.message(conflict<0?"Системная клавиша":"Уже назначено   "+Str(commands[conflict].label));
+            ui.message(conflict<0?tr("Системная клавиша","Reserved key"):tr("Уже назначено   ","Already assigned   ")+Str(commands[conflict].label()));
             waitingMod=0;return;
         }
         draft.value[Scheme]=draft.bindings.profile;
@@ -61,16 +65,22 @@ struct SettingsView final:View {
         double f=limit(x-bar.x-10,0,bar.w-21)/double(bar.w-21);
         draft.value[id]=limit(d.low+int(std::lround(f*(d.high-d.low)/d.step))*d.step,d.low,d.high);
     }
+    void previewLanguage(){
+        setLocale(draft[UiLanguage]);
+        ui.status.clear();ui.tip.clear();ui.dirty=true;
+    }
+    void leave()override{setLocale(settings[UiLanguage]);}
     void resetSection(){
         for(auto i:rows)if(i<OptionCount)draft.value[i]=optionDefs[i].initial;
         if(group==Controls)draft.bindings.reset(0);
-        ui.message("Значения раздела восстановлены");
+        if(group==Display)previewLanguage();
+        ui.message(tr("Значения раздела восстановлены","Section defaults restored"));
     }
     void apply(){
-        if(!draft.write(before)){ui.message("Не удалось записать настройки");return;}
+        if(!draft.write(before)){ui.message(tr("Не удалось записать настройки","Could not save settings"));return;}
         accepted=true;settings=draft;settings.apply();closeScreen();
     }
-    void close()override{requestAction(accepted?13:27,accepted?DIK_RETURN:DIK_ESCAPE);}
+    void close()override{setLocale(settings[UiLanguage]);requestAction(accepted?13:27,accepted?DIK_RETURN:DIK_ESCAPE);}
     void key(Event e)override{
         int k=e.code;
         if(capture){
@@ -114,10 +124,10 @@ struct SettingsView final:View {
     }
     Rect range()const{return {canvas().w-286,0,canvas().w>900?156:137,20};}
     Str detail(int id)const {
-        if(id>=OptionCount)return "Нажмите для назначения. Backspace снимает привязку.";
+        if(id>=OptionCount)return tr("Нажмите для назначения. Backspace снимает привязку.","Click to assign. Backspace clears the binding.");
         auto& d=optionDefs[id];
-        if(d.store==HrpFile || d.store==SfallParty)return "Изменение вступит в силу после перезапуска игры.";
-        if(d.advice && *d.advice)return d.advice;
+        if(d.store==HrpFile || d.store==SfallParty)return tr("Изменение вступит в силу после перезапуска игры.","Takes effect after restarting the game.");
+        if(*d.advice())return d.advice();
         return "";
     }
     void drawRow(int n,int y);
@@ -133,7 +143,7 @@ void SettingsView::drawRow(int n,int y){
     bool changed=binding?draft.bindings.get(i-OptionCount)!=before.bindings.get(i-OptionCount):draft[i]!=before[i];
     c.panel(240,{7,41,188,76},row,14,14);
     c.decal(changed?84:hot || line==n?83:85,x+14,y+20);
-    Str label=binding?commands[i-OptionCount].label:optionDefs[i].title;
+    Str label=binding?commands[i-OptionCount].label():optionDefs[i].title();
     int col=right-(w>590?295:251);
     if(widthOf(label)>col-x-34)stockName({x+29,y+4,col-x-34,35},label,hot || line==n?cream:brass);
     else c.text({x+29,y+5,col-x-34,33},label,hot || line==n?cream:brass,0,true);
@@ -142,7 +152,7 @@ void SettingsView::drawRow(int n,int y){
     ui.add(row,a,hint);
     if(binding){
         bool listening=capture==i-OptionCount;
-        ui.keycap({col+5,y+5,right-col-15,34},a,listening?"Нажмите клавишу":draft.bindings.name(i-OptionCount),hint,listening);
+        ui.keycap({col+5,y+5,right-col-15,34},a,listening?tr("Нажмите клавишу","Press a key"):draft.bindings.name(i-OptionCount),hint,listening);
         return;
     }
     auto& d=optionDefs[i];int v=draft[i];
@@ -153,7 +163,7 @@ void SettingsView::drawRow(int n,int y){
         c.text({col+48,y+10,right-col-70,24},value,v?green:olive,1);
         return;
     }
-    if(*d.values || i==Resolution){
+    if(*d.values() || i==Resolution){
         c.part(242,{0,(v%4)*47,46,47},{col-1,y+2,39,40},true);
         ui.keycap({col+42,y+6,30,32},{Verb::Minus,i,n},"<",hint);
         c.slit({col+73,y+9,right-col-117,26});
@@ -171,7 +181,7 @@ void SettingsView::drawRow(int n,int y){
 }
 void SettingsView::draw(){
     auto& c=canvas();
-    {Font title(103);c.text({35,36,193,39},"НАСТРОЙКИ",cream,1,true);}
+    {Font title(103);c.text({35,36,193,39},tr("НАСТРОЙКИ","PREFERENCES"),cream,1,true);}
     for(int i=0;i<Sections;++i)
         ui.keycap({31,84+50*i,201,44},{Verb::Group,i},groupNames[i],"",group==i);
     c.text({250,23,c.w-280,31},upper(groupNames[group]),green,1);
@@ -187,11 +197,11 @@ void SettingsView::draw(){
     pageDirections({257,477,c.w-296,25},first,visible,int(rows.size()));
     bool restart=draft[Resolution]!=before[Resolution] || draft[Windowed]!=before[Windowed] || draft[DirectControl]!=before[DirectControl];
     auto info=ui.status;
-    if(info.empty())info=capture?"Сочетание клавиш    /    Esc отменяет ввод":restart?"Потребуется перезапуск игры":"Tab  Раздел     Стрелки  Изменить     Ctrl + Enter  Применить";
+    if(info.empty())info=capture?tr("Сочетание клавиш    /    Esc отменяет ввод","Key combination    /    Esc to cancel"):restart?tr("Потребуется перезапуск игры","Restart required"):tr("Tab  Раздел     Стрелки  Изменить     Ctrl + Enter  Применить","Tab  Section     Arrows  Change     Ctrl + Enter  Apply");
     c.text({253,509,c.w-285,27},info,restart || !ui.status.empty()?amber:soft,1);
     int step=(c.w-276)/3;
-    ui.keycap({249,540,step-3,37},{Verb::Clear},"Сброс раздела","Восстановить значения только в этом разделе");
-    ui.keycap({249+step,540,step-3,37},{Verb::Cancel},"Отмена","Закрыть без изменений");
-    ui.keycap({249+step*2,540,step,37},{Verb::Confirm},"Применить","Сохранить все изменения   [Ctrl + Enter]");
+    ui.keycap({249,540,step-3,37},{Verb::Clear},tr("Сброс раздела","Reset section"),tr("Восстановить значения только в этом разделе","Restore defaults in this section only"));
+    ui.keycap({249+step,540,step-3,37},{Verb::Cancel},tr("Отмена","Cancel"),tr("Закрыть без изменений","Discard changes and close"));
+    ui.keycap({249+step*2,540,step,37},{Verb::Confirm},tr("Применить","Apply"),tr("Сохранить все изменения   [Ctrl + Enter]","Save all changes   [Ctrl + Enter]"));
 }
 } // namespace refit

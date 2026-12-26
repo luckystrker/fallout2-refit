@@ -120,7 +120,7 @@ void setup() {
     setPref('F',40,1);setPref('J',14,1);
 }
 void begin(Screen k,int w=invW,int h=invH) {
-    ui=Panel{};ui.kind=k;ui.surface.raster.reset(w,h);
+    ui=Panel{};ui.kind=k;ui.english=gameEnglish;ui.surface.raster.reset(w,h);
     ui.surface.rect=centerRect(w,h,0);
 }
 void save(const Str& name) {

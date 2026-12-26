@@ -29,11 +29,13 @@ struct AimView final :View {
         auto& c=ui.background;c.body({0,0,c.w,c.h});
         for(int i=0;i<8;++i){
             auto* text=game::combat_get_loc_name(target,location[i]);
+            constexpr Phrase common[]={{"Голова","Head"},{"Глаза","Eyes"},{"Правая рука","Right arm"},
+                {"Правая нога","Right leg"},{"Торс","Torso"},{"Пах","Groin"},{"Левая рука","Left arm"},{"Левая нога","Left leg"}};
+            // Keep special body parts on non-humans and modded targets.
             names[i]=label(text);
-            if(names[i].empty()){
-                static const char* common[]={"Голова","Глаза","Правая рука","Правая нога","Торс","Пах","Левая рука","Левая нога"};
-                names[i]=common[i];
-            }
+            auto tag=normalized(names[i]);
+            auto& part=common[i];
+            if(tag.empty() || tag==normalized(part.ru) || tag==normalized(part.en))names[i]=part();
         }
         figure={};
         // Use the silhouette selected by the engine, including modded
@@ -71,7 +73,7 @@ struct AimView final :View {
     }
     void draw()override{
         auto& c=canvas();
-        ui.header({17,17,694,36},"ПРИЦЕЛ    /    "+nameOf(target));
+        ui.header({17,17,694,36},tr("ПРИЦЕЛ    /    ","AIM    /    ")+nameOf(target));
         int chosen=ui.over.v==Verb::AimPart?ui.over.n:select;
         TextSize fit(std::min(textPercent,125));
         for(int i=0;i<8;++i){
@@ -101,10 +103,10 @@ struct AimView final :View {
         }
         Arm hand;hand.read(activeHand());
         int cost=game::item_w_mp_cost(player(),hand.current().hit,1);
-        ui.keycap({19,347,142,36},{Verb::Close},"Отмена","Отмена    [Esc]");
+        ui.keycap({19,347,142,36},{Verb::Close},tr("Отмена","Cancel"),tr("Отмена    [Esc]","Cancel    [Esc]"));
         c.slit({169,348,375,34});
-        c.text({180,349,353,32},hand.name+"    /    "+num(cost)+" ОД",soft,1);
-        ui.push({551,347,156,36},{Verb::AimPart,chosen,1},"Выстрел","Выбрать    [Enter]");
+        c.text({180,349,353,32},hand.name+"    /    "+num(cost)+tr(" ОД"," AP"),soft,1);
+        ui.push({551,347,156,36},{Verb::AimPart,chosen,1},tr("Выстрел","Fire"),tr("Выбрать    [Enter]","Select    [Enter]"));
     }
     void choose(int n){if(result<0 && unsigned(n)<8){select=n;result=n;ui.lock=true;}}
     void close()override{result=27;ui.lock=true;}

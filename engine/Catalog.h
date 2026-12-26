@@ -4,7 +4,7 @@ namespace refit {
 // Zero-based slots are used only at the sfall boundary. All catalogue numbers
 // refer to the visible SLOT01 ... SLOT1000 directories.
 enum SaveKind { AllKinds, Manual, Quick, Automatic, Legacy };
-constexpr const char* saveKinds[]={"Все","Ручные","Быстрые","Авто","Старые сохранения"};
+constexpr Captions<5> saveKinds={{Phrase{"Все","All"},Phrase{"Ручные","Manual"},Phrase{"Быстрые","Quick"},Phrase{"Авто","Auto"},Phrase{"Старые сохранения","Old saves"}}};
 using Stamp=unsigned long long;
 Str readIni(const Str& path,const char* group,const Str& key,const Str& fallback=""){
     char data[1024]={};
@@ -19,10 +19,10 @@ Str savedAt(Stamp stamp){
     FILETIME utc{DWORD(stamp),DWORD(stamp>>32)},local{};
     SYSTEMTIME t{};
     if(!FileTimeToLocalFileTime(&utc,&local) || !FileTimeToSystemTime(&local,&t))return "";
-    return digits(t.wDay)+"."+digits(t.wMonth)+"."+num(t.wYear)+"   "+digits(t.wHour)+":"+digits(t.wMinute);
+    return formatDate(t.wDay,t.wMonth,t.wYear)+"   "+digits(t.wHour)+":"+digits(t.wMinute);
 }
 Str playTime(int seconds){
-    return num(seconds/3600)+" ч. "+digits(seconds/60%60)+" мин.";
+    return num(seconds/3600)+tr(" ч. "," h ")+digits(seconds/60%60)+tr(" мин."," min");
 }
 struct SaveInfo {
     int number=0,run=0,kind=Legacy,level=0,seconds=-1,map=-1,nonce=0;
@@ -48,9 +48,9 @@ struct SaveInfo {
         return true;
     }
     Str title()const{
-        if(kind==Quick)return "Быстрое сохранение";
-        if(kind==Automatic)return "Автосохранение";
-        return comment.empty()?("Ячейка "+num(number)):comment;
+        if(kind==Quick)return tr("Быстрое сохранение","Quicksave");
+        if(kind==Automatic)return tr("Автосохранение","Autosave");
+        return comment.empty()?(tr("Ячейка ","Slot ")+num(number)):comment;
     }
     bool canReplace(int thisRun,int type)const{
         if(!managed || run<=0 || run!=thisRun || kind!=type || nonce<=0)return false;

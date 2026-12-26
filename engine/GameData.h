@@ -42,11 +42,24 @@ int currentArea() {
 }
 Str areaName(int n) {
     Str name=n>=0?msg(8,1500+n):"";
-    return name.empty()?"Пустошь":name;
+    return name.empty()?tr("Пустошь","Wasteland"):name;
 }
 Str digits(int v,int n=2) {
     auto s=num(v);
     return Str(std::max(0,n-int(s.size())),'0')+s;
+}
+const char* monthName(int month){
+    static constexpr Captions<12> names={{Phrase{"ЯНВ","Jan"},Phrase{"ФЕВ","Feb"},Phrase{"МАР","Mar"},
+        Phrase{"АПР","Apr"},Phrase{"МАЙ","May"},Phrase{"ИЮН","Jun"},Phrase{"ИЮЛ","Jul"},Phrase{"АВГ","Aug"},
+        Phrase{"СЕН","Sep"},Phrase{"ОКТ","Oct"},Phrase{"НОЯ","Nov"},Phrase{"ДЕК","Dec"}}};
+    return names[limit(month,1,12)-1];
+}
+Str dayAndMonth(int d,int m){
+    if(uiEnglish)return Str(monthName(m))+" "+digits(d);
+    return digits(d)+"."+digits(m);
+}
+Str formatDate(int d,int m,int y){
+    return dayAndMonth(d,m)+tr("."," ")+num(y);
 }
 struct Clock {
     long month=1,day=1,year=2241;
@@ -56,7 +69,7 @@ struct Clock {
         int raw=game::game_time_hour();
         minutes=(raw/100)*60+raw%100;
     }
-    Str date() const {return digits(day)+"."+digits(month)+"."+num(year);}
+    Str date() const {return formatDate(day,month,year);}
     Str time() const {return digits(minutes/60)+":"+digits(minutes%60);}
     int pack() const {
         return int((unsigned(year)&4095u)<<20)|(int(month&15)<<16)|(int(day&31)<<11)|(minutes&2047);
@@ -126,8 +139,8 @@ struct Mission {
         return query.empty() || normalized(areaName(place)+" "+title()).find(query)!=Str::npos;
     }
 };
-const char* states[]={"","Активно","Выполнено","Провалено"};
-const char* events[]={"","Получено","Выполнено","Провалено","Обновлено"};
+constexpr Captions<4> states={{"",Phrase{"Активно","Active"},Phrase{"Выполнено","Completed"},Phrase{"Провалено","Failed"}}};
+constexpr Captions<5> events={{"",Phrase{"Получено","Received"},Phrase{"Выполнено","Completed"},Phrase{"Провалено","Failed"},Phrase{"Обновлено","Updated"}}};
 struct Quests {
     std::vector<Mission> entries;
     bool initialized=false;

@@ -54,12 +54,12 @@ struct LocalView final:View {
             Font f(103);
             c.text({x,41,w-280,28},upper(title),green);
         }
-        c.text({x+w-277,43,277,25},"ЭТАЖ "+num(floorNo()+1)+"      МАСШТАБ "+num(scene.scale())+"%",soft,2);
+        c.text({x+w-277,43,277,25},tr("ЭТАЖ ","LEVEL ")+num(floorNo()+1)+tr("      МАСШТАБ ","      ZOOM ")+num(scene.scale())+"%",soft,2);
         scene.draw(c,viewport);
-        ui.add(viewport,{Verb::Inspect},"Колесо меняет масштаб, ЛКМ сдвигает карту, Home возвращает к герою");
+        ui.add(viewport,{Verb::Inspect},tr("Колесо меняет масштаб, ЛКМ сдвигает карту, Home возвращает к герою","Scroll to zoom, drag to pan, Home to center on your character"));
         if(side) {
             int sy=legend.y;
-            c.text({legend.x,sy,side,20},"ОРИЕНТИРЫ",green);
+            c.text({legend.x,sy,side,20},tr("ОРИЕНТИРЫ","LANDMARKS"),green);
             c.line(legend.x,sy+26,legend.right(),sy+26,88,true);
             rows=std::max(1,(legend.h-102)/27);
             listStart=limit(listStart,0,int(scene.labels.size())-rows);
@@ -71,13 +71,13 @@ struct LocalView final:View {
                 currentRow(row,i==scene.marker,ui.over==a);
                 c.text({row.x+4,row.y,24,25},markSigns[tag.kind],green,1);
                 c.text({row.x+31,row.y,row.w-34,25},tag.name,soft);
-                ui.add(row,a,"Показать на карте");
+                ui.add(row,a,tr("Показать на карте","Show on map"));
             }
-            if(scene.labels.empty())c.paragraph({legend.x,sy+34,side-6,79},"Пока ничего не отмечено",olive);
+            if(scene.labels.empty())c.paragraph({legend.x,sy+34,side-6,79},tr("Пока ничего не отмечено","No markers yet"),olive);
             rail({legend.right()-4,sy+32,3,rows*27},listStart,rows,int(scene.labels.size()));
             c.line(legend.x,legend.bottom()-64,legend.right(),legend.bottom()-64,88,true);
-            c.text({legend.x,legend.bottom()-59,side,20},"^  Вы и отряд  [ ]",soft);
-            c.text({legend.x,legend.bottom()-36,side,21},scene.sensor?"Детектор включён":"Детектор выключен",scene.sensor?green:olive);
+            c.text({legend.x,legend.bottom()-59,side,20},tr("^  Вы и отряд  [ ]","^  You and your party  [ ]"),soft);
+            c.text({legend.x,legend.bottom()-36,side,21},scene.sensor?tr("Детектор включён","Scanner on"):tr("Детектор выключен","Scanner off"),scene.sensor?green:olive);
         }
         int y=c.h-86;
         int x2=x;
@@ -87,15 +87,15 @@ struct LocalView final:View {
         auto button=[&](int bw,Act act,Str title,Str hint,bool lit=false,bool enabled=true){
             tubeKey({x2,y,bw-5,27},act,title,lit,hint,enabled);x2+=bw;
         };
-        button(43,{Verb::Minus},"-","Уменьшить",false,scene.zoom>0);
-        button(43,{Verb::Plus},"+","Увеличить",false,scene.zoom<7);
-        button(87,{Verb::Back},"К герою","Центрировать"+keys.hint(Center));
-        button(w>870?174:126,{Verb::Display},full?"Легенда":"Во весь экран","Пробел",full);
-        button(w>870?142:117,{Verb::Toggle},"Детали","Показать текстуры и декорации",scene.details);
+        button(43,{Verb::Minus},"-",tr("Уменьшить","Zoom out"),false,scene.zoom>0);
+        button(43,{Verb::Plus},"+",tr("Увеличить","Zoom in"),false,scene.zoom<7);
+        button(87,{Verb::Back},tr("К герою","Center"),tr("Центрировать","Center map")+keys.hint(Center));
+        button(w>870?174:126,{Verb::Display},full?tr("Легенда","Legend"):tr("Во весь экран","Full screen"),tr("Пробел","Space"),full);
+        button(w>870?142:117,{Verb::Toggle},tr("Детали","Details"),tr("Показать текстуры и декорации","Show textures and scenery"),scene.details);
         auto* device=detector();
-        button(133,{Verb::Button},"Детектор"+(device?" "+num(device->item.charges):""),"Детектор движения в одной из рук   [S]",scene.sensor,!scene.sensor);
-        button(x+w+5-x2-(startX-x),{Verb::Close},"Закрыть","Закрыть карту"+keys.closeHint(AreaMap));
-        c.text({left,y+32,w-20,17},ui.status.empty()?"Перетаскивание сдвигает карту. Колесо меняет масштаб.":ui.status,ui.status.empty()?olive:green,1);
+        button(133,{Verb::Button},tr("Детектор","Scanner")+(device?" "+num(device->item.charges):""),tr("Детектор движения в одной из рук   [S]","Motion sensor in either hand   [S]"),scene.sensor,!scene.sensor);
+        button(x+w+5-x2-(startX-x),{Verb::Close},tr("Закрыть","Close"),tr("Закрыть карту","Close map")+keys.closeHint(AreaMap));
+        c.text({left,y+32,w-20,17},ui.status.empty()?tr("Перетаскивание сдвигает карту. Колесо меняет масштаб.","Drag to pan. Use the wheel to zoom."):ui.status,ui.status.empty()?olive:green,1);
     }
     void scroll(Act a,int n)override{
         if(a.v==Verb::Scroll || a.v==Verb::Select)listStart+=n;
@@ -110,7 +110,7 @@ struct LocalView final:View {
         if(a.v==Verb::Button && !activeSensor()) {
             Obj* device=detector();
             if(!device || device->item.charges<=0)
-                ui.message(device?"У детектора кончился заряд":"Возьмите детектор движения в руку");
+                ui.message(device?tr("У детектора кончился заряд","The motion sensor is out of charge"):tr("Возьмите детектор движения в руку","Equip the motion sensor"));
             else requestAction('s',DIK_S);
         }
     }
@@ -143,7 +143,7 @@ struct QuickMap {
     void paint(Canvas& c) {
         c.reset(c.w,c.h,0);
         c.slit({0,0,c.w,28});
-        c.text({12,0,c.w-24,28},areaName(currentArea())+"   /   Этаж "+num(floorNo()+1),green,1);
+        c.text({12,0,c.w-24,28},areaName(currentArea())+tr("   /   Этаж ","   /   Level ")+num(floorNo()+1),green,1);
         scene.draw(c,{1,28,c.w-2,c.h-30},true);
     }
     void hide() {

@@ -7,28 +7,28 @@ bool readyGun(Obj* member,Obj* it){
 }
 Str equipment(Obj* who){
     Obj* a=handItem(who,1),*b=handItem(who,0);
-    if(!a && !b)return "Без оружия";
+    if(!a && !b)return tr("Без оружия","Unarmed");
     return (a?nameOf(a):Str{})+(a && b?"   /   ":"")+(b?nameOf(b):Str{});
 }
 Str issues(Obj* who,bool brief){
     Str state;
     auto add=[&](Str s){if(!state.empty())state+="  ";state+=s;};
-    if(!who->critter.IsActiveNotDead())add(brief?"БЕЗ СОЗН.":"Не может действовать");
-    if(who->critter.poison>0)add(brief?"ЯД":"Яд "+num(who->critter.poison));
-    if(who->critter.rads>=100)add(brief?"РД":"Облучение "+num(who->critter.rads));
-    if(auto injury=injuries(who);!injury.empty())add(brief?"ТР":injury);
-    if(!addictions(who).empty())add(brief?"ЗВ":"Зависимость");
-    if(spare(who)<0)add(brief?"ВЕС":"Перегруз "+num(-spare(who)));
-    if(!readyGun(who,handItem(who,1)) || !readyGun(who,handItem(who,0)))add(brief?"ПАТР.":"Нет боеприпасов");
+    if(!who->critter.IsActiveNotDead())add(brief?tr("БЕЗ СОЗН.","OUT COLD"):tr("Не может действовать","Unable to act"));
+    if(who->critter.poison>0)add(brief?tr("ЯД","PS"):tr("Яд ","Poison ")+num(who->critter.poison));
+    if(who->critter.rads>=100)add(brief?tr("РД","RD"):tr("Облучение ","Radiation ")+num(who->critter.rads));
+    if(auto injury=injuries(who);!injury.empty())add(brief?tr("ТР","IN"):injury);
+    if(!addictions(who).empty())add(brief?tr("ЗВ","AD"):tr("Зависимость","Addiction"));
+    if(spare(who)<0)add(brief?tr("ВЕС","WT"):tr("Перегруз ","Overloaded ")+num(-spare(who)));
+    if(!readyGun(who,handItem(who,1)) || !readyGun(who,handItem(who,0)))add(brief?tr("ПАТР.","AMMO"):tr("Нет боеприпасов","Out of ammo"));
     return state;
 }
 Str companionHint(Obj* who){
-    Str info=nameOf(who)+"    ОЗ "+statsPair(who->critter.health,stat(who,7))+"    "+equipment(who)+
-        "    Вес "+statsPair(burden(who),stat(who,12));
+    Str info=nameOf(who)+tr("    ОЗ ","    HP ")+statsPair(who->critter.health,stat(who,7))+"    "+equipment(who)+
+        tr("    Вес ","    Weight ")+statsPair(burden(who),stat(who,12));
     auto warning=issues(who,false);
     if(!warning.empty())info+="    "+warning;
-    if(field.targetSlot>=0)return info+"    Применить "+shortcut(player(),field.targetSlot).title;
-    return info+"    ЛКМ    Инвентарь    ПКМ    Карточка";
+    if(field.targetSlot>=0)return info+tr("    Применить ","    Use ")+shortcut(player(),field.targetSlot).title;
+    return info+tr("    ЛКМ    Инвентарь    ПКМ    Карточка","    Click for inventory    Right-click for character sheet");
 }
 // Portraits use the top of each party member's own standing FRM. This also
 // works for modded companions with no corresponding conversation head.
@@ -76,11 +76,11 @@ struct CrewPanel {
         c.text({x,r.y+3,w,15},nameOf(who),hot?cream:brass,0,true);
         segments(c,{x-2,r.y+19,w+4,13},hp,max);
         c.text({x,r.y+32,w,13},statsPair(hp,max),cream,0,true);
-        if(inFight())c.text({x,r.y+32,w,13},num(std::max(0L,who->critter.movePoints))+" ОД",active?green:sand,2,true);
+        if(inFight())c.text({x,r.y+32,w,13},num(std::max(0L,who->critter.movePoints))+tr(" ОД"," AP"),active?green:sand,2,true);
         if(!warnings.empty())c.text({x,r.y+45,w,13},warnings,amber,0,true);
-        else if(field.targetSlot>=0)c.text({x,r.y+45,w,13},game::obj_dist(player(),who)>1?"ДАЛЕКО":"ЛЕЧИТЬ",green,0,true);
+        else if(field.targetSlot>=0)c.text({x,r.y+45,w,13},game::obj_dist(player(),who)>1?tr("ДАЛЕКО","TOO FAR"):tr("ЛЕЧИТЬ","HEAL"),green,0,true);
         else if(active)c.decal(83,x+2,r.y+48);
-        else c.text({x,r.y+45,w,13},"Вес  "+statsPair(burden(who),stat(who,12)),sand,0,true);
+        else c.text({x,r.y+45,w,13},tr("Вес  ","Weight  ")+statsPair(burden(who),stat(who,12)),sand,0,true);
         p.add(r,id,companionHint(who));
     }
     void toolbar(Panel& p,const std::vector<Obj*>& members,int visible){
@@ -91,32 +91,32 @@ struct CrewPanel {
         int y=visible*60;
         bool more=visible<n;
         if(more){
-            p.keycap({0,y,30,26},{Verb::SquadPage,-1},"<","Выше",false,page>0);
-            p.keycap({c.w-30,y,30,26},{Verb::SquadPage,1},">","Ниже",false,page+visible<n);
+            p.keycap({0,y,30,26},{Verb::SquadPage,-1},"<",tr("Выше","Up"),false,page>0);
+            p.keycap({c.w-30,y,30,26},{Verb::SquadPage,1},">",tr("Ниже","Down"),false,page+visible<n);
         }
         int x=more?30:0;
         if(inFight() || field.targetSlot>=0){
             c.slit({x,y,c.w-x*2,26});
-            c.text({x+6,y+3,c.w-x*2-12,19},field.targetSlot>=0?"ЦЕЛЬ":"ОТРЯД",field.targetSlot>=0?amber:green,1);
-        }else p.keycap({x,y,c.w-x*2,26},{Verb::TeamMenu},"Приказы",keyHint(Orders),commandsOpen);
+            c.text({x+6,y+3,c.w-x*2-12,19},field.targetSlot>=0?tr("ЦЕЛЬ","TARGET"):tr("ОТРЯД","PARTY"),field.targetSlot>=0?amber:green,1);
+        }else p.keycap({x,y,c.w-x*2,26},{Verb::TeamMenu},tr("Приказы","Orders"),keyHint(Orders),commandsOpen);
     }
     void group(Panel& p){
         auto& c=p.surface.raster;
         c.body({0,0,c.w,c.h});
-        p.header({13,12,c.w-54,27},"ОТРЯД");
+        p.header({13,12,c.w-54,27},tr("ОТРЯД","PARTY"));
         p.keycap({c.w-41,12,28,27},{Verb::Cancel},"X");
         for(int i=0;i<4;++i){
             int cmd=Gather+i;
             int y=43+i*32;
             p.keycap({14,y,c.w-28,30},{Verb::TeamOrder,cmd},
-                Str(commands[cmd].label)+keys.hint(cmd),cmd==HealTeam?"Один обычный стимулятор из рюкзака каждого раненого":keyHint(cmd));
+                Str(commands[cmd].label())+keys.hint(cmd),cmd==HealTeam?tr("Один обычный стимулятор из рюкзака каждого раненого","Each wounded member uses one standard Stimpak from their own pack"):keyHint(cmd));
         }
     }
     void details(Panel& p,Obj* who){
         auto& c=p.surface.raster;int w=c.w;
         c.body({0,0,c.w,c.h});
         p.header({14,14,w-58,30},nameOf(who));
-        p.keycap({w-43,14,29,30},{Verb::Cancel},"X","Закрыть карточку");
+        p.keycap({w-43,14,29,30},{Verb::Cancel},"X",tr("Закрыть карточку","Close character sheet"));
         TextSize fit(std::min(textPercent,110));
         auto plan=showGrowth?growth.plan(who):GrowthPlan{};
         bool agent=who!=protagonist() && !inFight();
@@ -126,56 +126,56 @@ struct CrewPanel {
         int t=(w-30)/tabs,index=0;
         for(int i=0;i<3;++i){
             if((i==1 && !plan.valid()) || (i==2 && !agent))continue;
-            const char* labels[]={"Состояние","Рост","Поведение"};
+            const char* labels[]={tr("Состояние","Status"),tr("Рост","Growth"),tr("Поведение","Behavior")};
             p.keycap({15+t*index++,48,t,26},{Verb::Details,i},labels[i],
-                i==1 && !plan.valid()?"У этого персонажа нет ступеней роста":"",i==tab,
+                i==1 && !plan.valid()?tr("У этого персонажа нет ступеней роста","This character has no growth stages"):"",i==tab,
                 i==0 || (i==1?plan.valid():agent));
         }
         c.glass({14,77,w-28,c.h-91});
         int x=32,y=93;
         if(tab==1){
             int level=growth.stage(who),max=int(plan.steps.size());
-            c.text({x,y,w-64,21},"Ступень "+statsPair(level,max)+"    Герой от ур. "+num(plan.minLevel),green);
-            c.text({x,y+22,w-64,21},"Цикл роста    "+num(plan.every)+" ур. вместе",soft);
-            if(level>=max){c.text({x,y+67,w-64,45},"Все улучшения получены",brass,1);return;}
+            c.text({x,y,w-64,21},tr("Ступень ","Stage ")+statsPair(level,max)+tr("    Герой от ур. ","    Player lvl ")+num(plan.minLevel),green);
+            c.text({x,y+22,w-64,21},tr("Цикл роста    ","Growth cycle    ")+num(plan.every)+tr(" ур. вместе"," levels together"),soft);
+            if(level>=max){c.text({x,y+67,w-64,45},tr("Все улучшения получены","All upgrades earned"),brass,1);return;}
             step=limit(step,0,max-level-1);
             int next=level+step;
-            p.keycap({x,y+48,29,24},{Verb::Growth,-1},"<","Назад",false,step>0);
-            p.keycap({w-x-29,y+48,29,24},{Verb::Growth,1},">","Вперёд",false,next+1<max);
-            c.text({x+35,y+48,w-2*x-70,24},"Ступень   "+num(next+1),cream,1);
+            p.keycap({x,y+48,29,24},{Verb::Growth,-1},"<",tr("Назад","Back"),false,step>0);
+            p.keycap({w-x-29,y+48,29,24},{Verb::Growth,1},">",tr("Вперёд","Next"),false,next+1<max);
+            c.text({x+35,y+48,w-2*x-70,24},tr("Ступень   ","Stage   ")+num(next+1),cream,1);
             auto values=growth.deltas(who,plan,next);items=int(values.size());
-            if(!items)c.text({x,y+84,w-64,20},"Нет доступных данных",sand,1);
+            if(!items)c.text({x,y+84,w-64,20},tr("Нет доступных данных","No data available"),sand,1);
             int per=(c.h-28-y-80)/20;
             skip=limit(skip,0,std::max(0,items-per));
             for(int n=0;n<per && n+skip<items;++n)c.text({x,y+80+n*20,w-70,20},values[n+skip],green);
             if(items>per){
-                p.add({x,y+80,w-64,per*20},{Verb::Scroll},"Колесо мыши    /    Все изменения");
+                p.add({x,y+80,w-64,per*20},{Verb::Scroll},tr("Колесо мыши    /    Все изменения","Scroll    /    All changes"));
                 c.text({w-86,c.h-49,57,20},statsPair(skip+per,items),brass,2);
             }
         }else if(tab==2){
             int selected=game::ai_get_disposition(who);
-            c.text({x,y,w-64,20},"Поведение без ручного управления",brass,1);
+            c.text({x,y,w-64,20},tr("Поведение без ручного управления","Behavior under AI control"),brass,1);
             for(int i=0;i<5;++i){
                 bool supported=(game::partyMemberHasAIDisposition(who,i)&1)!=0;
                 p.keycap({x,y+28+i*33,w-64,31},{Verb::Disposition,i},dispositions[i],
-                    supported?"Тактика спутника":"Этот спутник не поддерживает режим",selected==i,supported);
+                    supported?tr("Тактика спутника","Companion tactics"):tr("Этот спутник не поддерживает режим","This companion cannot use this mode"),selected==i,supported);
             }
         }else{
             portrait(c,who,{x,y+1,70,91},who==player(),false);
-            c.text({x+78,y,w-142,21},"ОЗ   "+statsPair(who->critter.health,stat(who,7))+"    КБ   "+num(stat(who,9)),green);
-            c.text({x+78,y+22,w-142,21},"Вес   "+statsPair(burden(who),stat(who,12)),spare(who)<0?amber:soft);
+            c.text({x+78,y,w-142,21},tr("ОЗ   ","HP   ")+statsPair(who->critter.health,stat(who,7))+tr("    КБ   ","    AC   ")+num(stat(who,9)),green);
+            c.text({x+78,y+22,w-142,21},tr("Вес   ","Weight   ")+statsPair(burden(who),stat(who,12)),spare(who)<0?amber:soft);
             c.text({x+78,y+44,w-142,21},equipment(who),cream);
-            c.text({x+78,y+66,w-142,21},"ОД    "+num(inFight()?who->critter.movePoints:stat(who,8)),soft);
+            c.text({x+78,y+66,w-142,21},tr("ОД    ","AP    ")+num(inFight()?who->critter.movePoints:stat(who,8)),soft);
             Str warn=issues(who,false);
-            c.text({x,y+97,w-64,20},warn.empty()?"Состояние в норме":warn,warn.empty()?soft:amber);
-            const char* names[]={"Поговорить","Ко мне","Отойти","Убрать оружие","Вылечиться","Поведение"};
+            c.text({x,y+97,w-64,20},warn.empty()?tr("Состояние в норме","Healthy"):warn,warn.empty()?soft:amber);
+            const char* names[]={tr("Поговорить","Talk"),tr("Ко мне","Follow"),tr("Отойти","Move away"),tr("Убрать оружие","Holster weapons"),tr("Вылечиться","Heal up"),tr("Поведение","Behavior")};
             if(agent)for(int i=0;i<6;++i){
                 int size=(w-64)/2;
                 p.keycap({x+(i%2)*size,y+122+(i/2)*28,size-1,27},{Verb::Order,i,who->id},names[i],
-                    i==4?"Обычный стимулятор из его рюкзака":"",false,mayOrder(who));
+                    i==4?tr("Обычный стимулятор из его рюкзака","Use a standard Stimpak from their pack"):"",false,mayOrder(who));
             }else{
-                p.keycap({x,y+132,w-64,32},{Verb::Order,int(Order::Inventory),who->id},"Инвентарь",keyHint(Bag));
-                if(inFight() && who!=player())c.text({x,y+173,w-64,20},"В бою доступен только просмотр",sand,1);
+                p.keycap({x,y+132,w-64,32},{Verb::Order,int(Order::Inventory),who->id},tr("Инвентарь","Inventory"),keyHint(Bag));
+                if(inFight() && who!=player())c.text({x,y+173,w-64,20},tr("В бою доступен только просмотр","View only during combat"),sand,1);
             }
         }
     }
@@ -261,7 +261,7 @@ struct CrewPanel {
             if(order==Order::Talk)game::action_talk_to(player(),who);
             else if(order==Order::Approach || order==Order::MoveAside)reposition(who,order==Order::MoveAside,positions);
             else if(order==Order::Stow)stow(who);
-            else if(order==Order::Treat && !treat(who))logbook.add(nameOf(who)+"   /   Нет ран или обычного стимулятора",amber);
+            else if(order==Order::Treat && !treat(who))logbook.add(nameOf(who)+tr("   /   Нет ран или обычного стимулятора","   /   No injuries or no standard Stimpak"),amber);
         }
         return -1;
     }

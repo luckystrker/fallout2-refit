@@ -41,7 +41,7 @@ struct SourceFacts {
             if(n<0 || n>=fo::TRAIT_count)continue;
             facts.add(label(world::trait_data[n].name),skill?traitSkill(n,id):traitStat(n,id,who));
         }
-        facts.apply(card,actual,"Особенности");
+        facts.apply(card,actual,tr("Особенности","Traits"));
     }
     static void perks(Card& card,int n,int actual,const int* ranks){
         if(!actual)return;
@@ -63,7 +63,7 @@ struct SourceFacts {
         if(n==15)rank(fo::PERK_salesman_perk,20);
         if(n==16)rank(fo::PERK_gambler_perk,20);
         if(n==17){rank(fo::PERK_survivalist,25);rank(fo::PERK_ranger,15);}
-        facts.apply(card,actual,"Способности");
+        facts.apply(card,actual,tr("Способности","Perks"));
     }
 };
 } // namespace refit

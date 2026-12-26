@@ -19,7 +19,7 @@ void stockRail(Rect track,int pane,int visible){
     int x=track.x+2,y=track.y+offset;
     c.fill({x,y,track.w-4,h},edge);
     for(int dy=-3;dy<=3;dy+=3)c.fill({x,y+h/2+dy,track.w-4,1},ink);
-    ui.add(track,a,"Перетащите ползунок или прокрутите колёсиком");
+    ui.add(track,a,tr("Перетащите ползунок или прокрутите колёсиком","Drag the slider or use the wheel"));
 }
 void scrubStock(int point,bool initial=false){
     Act a=ui.pressed;

@@ -2,15 +2,15 @@
 #pragma once
 namespace refit {
 enum Landmark { Shop, Doctor, Pub, Inn, Building, Stair, Lift, Exit, Car, CountKinds };
-const char* placeTypes[]={"Торговля","Врач","Бар","Гостиница","Здание","Лестница","Лифт","Переход","Автомобиль"};
-const char* markSigns[]={"$","+","Б","Н","*","^","Л",">","А"};
+constexpr Captions<9> placeTypes={{Phrase{"Торговля","Shop"},Phrase{"Врач","Doctor"},Phrase{"Бар","Bar"},Phrase{"Гостиница","Inn"},Phrase{"Здание","Building"},Phrase{"Лестница","Stairs"},Phrase{"Лифт","Elevator"},Phrase{"Переход","Exit"},Phrase{"Автомобиль","Car"}}};
+constexpr Captions<9> markSigns={{"$","+",Phrase{"Б","B"},Phrase{"Н","I"},"*","^",Phrase{"Л","E"},">",Phrase{"А","C"}}};
 int service(const Str& original) {
     auto s=upper(original);
-    if(hasWord(s,{"МАГАЗИН","ОРУЖЕЙНАЯ","ЛАВКА","ТОРГОВАЯ","SUPPLIES","GENERAL STORE","GUNS"}))return Shop;
-    if(hasWord(s,{"КЛИНИК","БОЛЬНИЦ","АПТЕКА","ЛЕЧЕБНИЦ","HOSPITAL","CLINIC"}))return Doctor;
-    if(s=="БАР" || s.find("БАР ")==0 || hasWord(s,{" БАР ","САЛУН","КАБАК","ВЫВЕСКА БАРА","ТРАКТИР","SALOON","TAVERN"}))return Pub;
-    if(hasWord(s,{"ГОСТИНИЦ","ОТЕЛЬ","МОТЕЛЬ","HOTEL","MOTEL","INN "}))return Inn;
-    if(hasWord(s,{"МЭРИЯ","БАНК","ШЕРИФ","РАТУША","ЦЕРКОВЬ","ПОЛИЦИЯ","БИБЛИОТЕКА","ТЮРЬМА","МАСТЕРСКАЯ","SHERIFF","TOWN HALL"}))return Building;
+    if(hasWord(s,{"МАГАЗИН","ОРУЖЕЙНАЯ","ЛАВКА","ТОРГОВАЯ","SUPPLIES","GENERAL STORE","GUNS","GUN SHOP","TRADING POST","MERCHANT"}))return Shop;
+    if(hasWord(s,{"КЛИНИК","БОЛЬНИЦ","АПТЕКА","ЛЕЧЕБНИЦ","HOSPITAL","CLINIC","PHARMACY"}))return Doctor;
+    if(s=="BAR" || s.find("BAR ")==0 || s=="БАР" || s.find("БАР ")==0 || hasWord(s,{" БАР ","САЛУН","КАБАК","ВЫВЕСКА БАРА","ТРАКТИР","SALOON","TAVERN"," BAR "," BAR SIGN"}))return Pub;
+    if(s=="INN" || hasWord(s,{"ГОСТИНИЦ","ОТЕЛЬ","МОТЕЛЬ","HOTEL","MOTEL","INN "}))return Inn;
+    if(hasWord(s,{"МЭРИЯ","БАНК","ШЕРИФ","РАТУША","ЦЕРКОВЬ","ПОЛИЦИЯ","БИБЛИОТЕКА","ТЮРЬМА","МАСТЕРСКАЯ","SHERIFF","TOWN HALL","LIBRARY","POLICE STATION","JAIL","CHURCH"}))return Building;
     return -1;
 }
 int landmark(Obj* o) {
@@ -121,13 +121,19 @@ struct Survey {
         // Third-party mentions ("ask the doctor") and future replies do not count.
         if(!p || !p->IsCritter() || isMember(p) || !shown(p))return;
         auto title=upper(name),said=upper(spoken);
-        if(title=="ВРАЧ" || title.find("ДОКТОР ")==0 || title=="ДОКТОР" ||
+        if(title=="DOCTOR" || title=="DOC" || title.find("DOCTOR ")==0 || title.find("DR. ")==0 ||
+            hasWord(said,{"I CAN HEAL YOU","I CAN PATCH YOU UP","I'M THE LOCAL DOCTOR","I CAN TREAT YOUR WOUNDS"}) ||
+            title=="ВРАЧ" || title.find("ДОКТОР ")==0 || title=="ДОКТОР" ||
             hasWord(said,{"МОГУ ВЫЛЕЧИТЬ","МОГУ ТЕБЯ ВЫЛЕЧИТЬ","ВЫЛЕЧУ ТЕБЯ","МОГУ ПОДЛЕЧИТЬ","Я МЕСТНЫЙ ВРАЧ"}))
             rememberService(p,Doctor);
-        if(title=="БАРМЕН" || title=="БАРМЕНША" || title=="ТРАКТИРЩИК" ||
+        if(title=="BARTENDER" || title=="BARMAID" || title=="BARKEEP" ||
+            hasWord(said,{"WHAT ARE YOU DRINKING","WHAT'LL YOU HAVE TO DRINK","WHAT CAN I POUR YOU","WHAT DO YOU WANT TO DRINK"}) ||
+            title=="БАРМЕН" || title=="БАРМЕНША" || title=="ТРАКТИРЩИК" ||
             hasWord(said,{"ЧТО БУДЕШЬ ПИТЬ","ЧЕГО НАЛИТЬ","ЧТО НАЛИТЬ","ЧТО ТЕБЕ НАЛИТЬ"}))
             rememberService(p,Pub);
-        if(title=="ХОЗЯИН ГОСТИНИЦЫ" || title=="ХОЗЯЙКА ГОСТИНИЦЫ" ||
+        if(title=="INNKEEPER" || title=="HOTEL CLERK" || title=="INN KEEPER" ||
+            hasWord(said,{"I CAN RENT YOU A ROOM","A ROOM FOR THE NIGHT IS","A ROOM COSTS","A ROOM FOR THE NIGHT WILL"}) ||
+            title=="ХОЗЯИН ГОСТИНИЦЫ" || title=="ХОЗЯЙКА ГОСТИНИЦЫ" ||
             hasWord(said,{"МОГУ СДАТЬ КОМНАТУ","КОМНАТА СТОИТ","КОМНАТУ НА НОЧЬ ЗА","НОЧЛЕГ СТОИТ","ЗА НОЧЬ В НОМЕРЕ"}))
             rememberService(p,Inn);
     }

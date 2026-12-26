@@ -38,11 +38,17 @@ struct PipView final:View {
         auto& c=canvas();
         Clock t;t.read();
         counter(c,20,17,t.day,2);counter(c,83,17,t.year,4);
-        c.part(129,{0,15*(limit(t.month,1,12)-1),29,14},{46,18,29,14});
+        if(!uiEnglish && !gameEnglish)c.part(129,{0,15*(limit(t.month,1,12)-1),29,14},{46,18,29,14});
+        else {
+            // The stock calendar strip has the month names baked in.
+            Font face(101);TextSize fixed(100);
+            c.fill({46,18,29,14},ink);
+            c.text({46,18,29,14},upper(monthName(t.month)),cream,1,true);
+        }
         counter(c,155,17,(t.minutes/60)*100+t.minutes%60,4);
         c.decal(ui.pressed.v==Verb::Page && ui.pressed.n==3?131:132,124,12);
-        ui.add({119,6,80,35},{Verb::Page,3},"Будильник и ожидание"+keys.hint(Wait));
-        static const char* names[]={"ЖУРНАЛ","КАРТЫ","АРХИВ","ОЖИДАНИЕ","ВЫХОД"};
+        ui.add({119,6,80,35},{Verb::Page,3},tr("Будильник и ожидание","Alarm clock and rest")+keys.hint(Wait));
+        const char* names[]={tr("ЖУРНАЛ","QUESTS"),tr("КАРТЫ","MAPS"),tr("АРХИВ","ARCHIVE"),tr("ОЖИДАНИЕ","REST"),tr("ВЫХОД","EXIT")};
         for(int i=0;i<5;i++) {
             int y=331+i*43;
             Act act{i==4?Verb::Close:Verb::Page,i};
@@ -51,7 +57,7 @@ struct PipView final:View {
             c.decal(ui.pressed==act?9:8,49,y+9);
             c.text({68,y,97,35},names[i],lit?green:act==ui.over?cream:brass,1,true);
             if (i==0 && quests.unread)c.decal(84,49,y+3);
-            ui.add({41,y,131,36},act,i==4?"Закрыть"+keys.closeHint(Pip):names[i]+keys.hint(i==3?Wait:NoCommand));
+            ui.add({41,y,131,36},act,i==4?tr("Закрыть","Close")+keys.closeHint(Pip):names[i]+keys.hint(i==3?Wait:NoCommand));
         }
     }
     bool canWait()const{return game::critter_can_obj_dude_rest()!=0 && !inFight();}
@@ -63,12 +69,12 @@ struct PipView final:View {
         Clock t;t.read();
         {
             Font f(103);
-            c.text({r.x,r.y,r.w,28},"БУДИЛЬНИК",green,1);
+            c.text({r.x,r.y,r.w,28},tr("БУДИЛЬНИК","ALARM CLOCK"),green,1);
         }
-        c.text({r.x,r.y+37,r.w,24},t.date()+"     "+t.time()+"     ОЗ  "+statsPair(p->critter.health,stat(p,7)),soft,1);
+        c.text({r.x,r.y+37,r.w,24},t.date()+"     "+t.time()+tr("     ОЗ  ","     HP  ")+statsPair(p->critter.health,stat(p,7)),soft,1);
         c.line(r.x,r.y+70,r.right(),r.y+70,88,true);
-        const char* labels[]={"10 минут","30 минут","1 час","2 часа","3 часа","4 часа","5 часов","6 часов",
-            "До утра","До полудня","До вечера","До полуночи","До выздоровления","Вылечить весь отряд"};
+        const char* labels[]={tr("10 минут","10 minutes"),tr("30 минут","30 minutes"),tr("1 час","1 hour"),tr("2 часа","2 hours"),tr("3 часа","3 hours"),tr("4 часа","4 hours"),tr("5 часов","5 hours"),tr("6 часов","6 hours"),
+            tr("До утра","Until morning"),tr("До полудня","Until noon"),tr("До вечера","Until evening"),tr("До полуночи","Until midnight"),tr("До выздоровления","Until healed"),tr("Вылечить весь отряд","Until party healed")};
         int middle=(r.w-14)/2;
         int count=restCount();
         for(int i=0;i<count;i++) {
@@ -80,10 +86,10 @@ struct PipView final:View {
                 title+="    "+t.after(span).time();
             }
             Rect box{x,y,middle,34};
-            tubeKey(box,{Verb::Button,i},title,false,allowed?"Ждать. Esc прерывает ожидание":"Здесь нельзя отдыхать",allowed && !waiting);
+            tubeKey(box,{Verb::Button,i},title,false,allowed?tr("Ждать. Esc прерывает ожидание","Wait. Press Esc to stop resting"):tr("Здесь нельзя отдыхать","You cannot rest here"),allowed && !waiting);
         }
-        c.text({r.x,r.bottom()-60,r.w,28},waiting?"Ожидание...   [Esc] Прервать":
-            allowed?"Выберите продолжительность отдыха":"Здесь нельзя отдыхать",allowed?green:69,1);
+        c.text({r.x,r.bottom()-60,r.w,28},waiting?tr("Ожидание...   [Esc] Прервать","Resting...   [Esc] Stop"):
+            allowed?tr("Выберите продолжительность отдыха","Choose how long to rest"):tr("Здесь нельзя отдыхать","You cannot rest here"),allowed?green:69,1);
     }
     void rest(int n) {
         if(!canWait() || n<0 || n>=restCount() || waiting)return;

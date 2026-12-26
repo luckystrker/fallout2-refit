@@ -47,9 +47,9 @@ struct Archives {
     void draw(Rect r) {
         auto& c=canvas();
         int split=r.w*41/100;
-        c.text({r.x,r.y,split-6,24},"АРХИВ   "+num(int(records.size())),green);
+        c.text({r.x,r.y,split-6,24},tr("АРХИВ   ","ARCHIVE   ")+num(int(records.size())),green);
         if(records.empty()) {
-            c.text({r.x,r.y+82,r.w,26},"В архиве пока нет записей",olive,1);
+            c.text({r.x,r.y+82,r.w,26},tr("В архиве пока нет записей","No records in the archive yet"),olive,1);
             return;
         }
         int step=std::max(32,2*(fontHeight()+2)+1);
@@ -74,11 +74,11 @@ struct Archives {
         c.line(box.x,box.y+28,box.right()-2,box.y+28,88,true);
         if(current.movie>0) {
             c.fit(artBase+133,{box.x+10,box.y+52,box.w-20,box.h-143},110);
-            tubeKey({box.x+12,box.bottom()-67,box.w-24,35},{Verb::Confirm},"Смотреть запись",false,"Воспроизвести   [Enter]");
+            tubeKey({box.x+12,box.bottom()-67,box.w-24,35},{Verb::Confirm},tr("Смотреть запись","View recording"),false,tr("Воспроизвести   [Enter]","Play   [Enter]"));
         } else {
             int h=fontHeight()+4, count=int(wrap(document,box.w-12).size()), lines=std::max(1,(box.h-80)/h);
             offset=limit(offset,0,count-lines);
-            ui.add({box.x,box.y+37,box.w,lines*h},{Verb::Scroll,0,1},"Прокрутить запись");
+            ui.add({box.x,box.y+37,box.w,lines*h},{Verb::Scroll,0,1},tr("Прокрутить запись","Scroll record"));
             c.paragraph({box.x,box.y+37,box.w-12,lines*h},document,soft,offset,h);
             rail({box.right()-5,box.y+37,3,lines*h},offset,lines,count);
             pageDirections({box.x,box.bottom()-27,box.w,26},offset,lines,count,1);

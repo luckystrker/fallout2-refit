@@ -133,8 +133,8 @@ struct RangePreview {
                 c.fill({q.x-3,q.y-2,7,5},black);c.fill({q.x-2,q.y-1,5,3},tone);
             }
         }
-        Str detail="ОД  "+num(bill.points)+(bill.move?"   +"+num(bill.move)+" шаг.":"")+
-            (bill.reachable?"   Ост. "+num(bill.left):"   Не хватает "+num(-bill.left));
+        Str detail=tr("ОД  ","AP  ")+num(bill.points)+(bill.move?"   +"+num(bill.move)+tr(" шаг."," steps"):"")+
+            (bill.reachable?tr("   Ост. ","   Left ")+num(bill.left):tr("   Не хватает ","   Short ")+num(-bill.left));
         TextSize size(std::min(textPercent,125));
         int w=widthOf(detail)+18,h=fontHeight()+10;
         int x=limit(p.x+24,4,screenW()-w-4),y=p.y+23;

@@ -5,8 +5,7 @@ constexpr int skillIds[]={8,9,10,11,6,7,12,13};
 int skillArt(int n){return n>=0 && n<8?(10<<24)+28+skillIds[n]:-1;}
 Str skillTitle(int n){
     if(n<0 || n>=8)return {};
-    auto s=label(game::skill_name(skillIds[n]));
-    return s.empty()?commands[Skill1+n].label:s;
+    return abilityName(skillIds[n]);
 }
 int assignment(Obj* who,int slot){
     if(!who || slot<0 || slot>=10)return 0;

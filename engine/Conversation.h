@@ -21,9 +21,9 @@ Str spokenText(const char* bytes,int number=0){
     auto start=text.find_first_not_of(" \t\r\n");
     return start==Str::npos?Str{}:text.substr(start);
 }
-struct Phrase {Str text; Byte tone=green;};
+struct DialogueLine {Str text; Byte tone=green;};
 struct Transcript {
-    std::vector<Phrase> lines;
+    std::vector<DialogueLine> lines;
     int top=0,rows=1;
     int end()const{return std::max(0,int(lines.size())-rows);}
     void move(int delta){top=limit(top+delta,0,end());}
@@ -52,7 +52,7 @@ struct Conversation final:View {
     enum {Trade=-2,Orders=-3,Waiting=-1};
     struct ExchangeLine {Str who,said,answer;};
     std::vector<ExchangeLine> memory;
-    std::vector<Phrase> answers;
+    std::vector<DialogueLine> answers;
     std::vector<int> offsets;
     Transcript speech,review;
     Str speaker,words;
@@ -86,7 +86,7 @@ struct Conversation final:View {
         for(int i=0;i<n && i<30;i++){
             auto& entry=list[i];
             Str text=spokenText(entry.text,i+1);
-            if(text.empty())text="Дальше";
+            if(text.empty())text=tr("Дальше","Next");
             Byte tone=empathy && entry.reaction==49?soft:empathy && entry.reaction==51?red:green;
             answers.push_back({text,tone});
         }
@@ -151,11 +151,11 @@ struct Conversation final:View {
         for(auto& entry:memory){
             review.append(entry.who,r.w,brass);
             review.append(entry.said,r.w,green);
-            review.append("Вы",r.w,brass);
+            review.append(tr("Вы","You"),r.w,brass);
             review.append(entry.answer,r.w,soft);
             review.lines.push_back({});
         }
-        if(memory.empty())review.append("Разговор только начался.",r.w,soft);
+        if(memory.empty())review.append(tr("Разговор только начался.","Conversation just started."),r.w,soft);
         review.set(r,leading());
         review.top=review.end();
     }
@@ -187,7 +187,7 @@ struct Conversation final:View {
     void talkTrade(){
         if(record || pending!=Waiting)return;
         if(barter)pending=Trade;
-        else ui.message(ally?"Нельзя передать вещи этому спутнику.":"Собеседник не торгует.");
+        else ui.message(ally?tr("Нельзя передать вещи этому спутнику.","Cannot give items to this companion."):tr("Собеседник не торгует.","This character will not trade."));
     }
     void key(Event e)override{
         if(e.code==DIK_R || (record && e.code==DIK_ESCAPE)){history();return;}
@@ -204,7 +204,7 @@ struct Conversation final:View {
         if(e.code==DIK_B)talkTrade();
         if(e.code==DIK_RETURN)respond(choice);
         if(e.code>=DIK_1 && e.code<=DIK_9 && !e.ctrl && !e.alt)respond(e.code-DIK_1);
-        if(e.code==DIK_ESCAPE)ui.message("Для выхода выберите ответ собеседнику.");
+        if(e.code==DIK_ESCAPE)ui.message(tr("Для выхода выберите ответ собеседнику.","Choose a reply to leave the conversation."));
     }
     void click(Act a,Event e,bool)override{
         if(e.code!=0)return;
@@ -253,23 +253,23 @@ struct Conversation final:View {
             int right=c.w-74;
             int col=x+14;
             if(speech.end()>0){
-                ui.keycap({col,214,38,24},{Verb::Prev,0,1},"<","Листать реплику назад",false,speech.top>0);
-                ui.keycap({x+w-34,214,38,24},{Verb::Next,0,1},">","Листать реплику дальше",false,speech.top<speech.end());
+                ui.keycap({col,214,38,24},{Verb::Prev,0,1},"<",tr("Листать реплику назад","Previous part"),false,speech.top>0);
+                ui.keycap({x+w-34,214,38,24},{Verb::Next,0,1},">",tr("Листать реплику дальше","Next part"),false,speech.top<speech.end());
                 c.text({col+43,215,w-98,21},statsPair(speech.top+speech.rows,int(speech.lines.size())),brass,1);
             }
-            ui.keycap({50,246,164,28},{Verb::History},record?"К ответам":"История  [R]","Только текущий разговор",record);
-            if(ally && !record)ui.keycap({219,246,142,28},{Verb::Order},"Тактика","Тактика спутника");
-            if(!record)ui.push({right-231,245,202,30},{Verb::Deal},ally?"Обмен  [B]":"Торговля  [B]",barter?"Обмен вещами":"Недоступно у собеседника",barter);
+            ui.keycap({50,246,164,28},{Verb::History},record?tr("К ответам","Replies"):tr("История  [R]","History  [R]"),tr("Только текущий разговор","Current conversation only"),record);
+            if(ally && !record)ui.keycap({219,246,142,28},{Verb::Order},tr("Тактика","Tactics"),tr("Тактика спутника","Companion tactics"));
+            if(!record)ui.push({right-231,245,202,30},{Verb::Deal},ally?tr("Обмен  [B]","Trade  [B]"):tr("Торговля  [B]","Barter  [B]"),barter?tr("Обмен вещами","Exchange items"):tr("Недоступно у собеседника","Unavailable for this character"),barter);
             int offset=record?review.top:first,max=record?review.end():shown;
-            ui.keycap({c.w-58,255,39,34},{Verb::Prev},"^","Прокрутить вверх",false,offset>0);
-            ui.keycap({c.w-58,c.h-58,39,34},{Verb::Next},"v","Прокрутить вниз",false,offset<max);
+            ui.keycap({c.w-58,255,39,34},{Verb::Prev},"^",tr("Прокрутить вверх","Scroll up"),false,offset>0);
+            ui.keycap({c.w-58,c.h-58,39,34},{Verb::Next},"v",tr("Прокрутить вниз","Scroll down"),false,offset<max);
             Rect rail={c.w-44,299,11,c.h-369};
             c.slit(rail);c.fill({rail.x+3,rail.y+3,5,rail.h-6},black);
             int y=rail.y+(rail.h-27)*offset/std::max(1,max);
             c.plate({rail.cx()-16,y,32,27});
             c.slit({c.w/2-191,c.h-41,322,27});
             c.text({66,c.h-38,c.w-192,22},!ui.status.empty()?ui.status:record?
-                "История разговора":"Ответы     "+statsPair(choice+1,int(answers.size())),ui.status.empty()?sand:amber,1,true);
+                tr("История разговора","Dialogue history"):tr("Ответы     ","Replies     ")+statsPair(choice+1,int(answers.size())),ui.status.empty()?sand:amber,1,true);
         }
     }
 };

@@ -92,11 +92,11 @@ struct WorldView final:View {
             entry=1;lastStep=nowMs();ui.events.clear();return;
         }
         if(!map.valid(goal.x,goal.y) || (goal.x==pos().x && goal.y==pos().y))return;
-        if (game::wmWorldPosInvalid(goal.x,goal.y)&1){ui.message("Туда не пройти. Выберите другую точку.");return;}
+        if (game::wmWorldPosInvalid(goal.x,goal.y)&1){ui.message(tr("Туда не пройти. Выберите другую точку.","Impassable. Pick another destination."));return;}
         pending=goal;travellingTo=selected;
         game::wmPartyInitWalking(goal.x,goal.y);
         center();wasMoving=moving();
-        if(!wasMoving){pending={-1,-1};travellingTo=-1;ui.message("Движение недоступно");}
+        if(!wasMoving){pending={-1,-1};travellingTo=-1;ui.message(tr("Движение недоступно","Travel unavailable"));}
     }
     // Called once by the outer game map loop, never by a nested town selector.
     // Translate Enter into the two game mouse events expected for the party
@@ -111,7 +111,7 @@ struct WorldView final:View {
         if(entry==1)game::wmInterfaceCenterOnParty();
         int x=22+pos().x-world::wmWorldOffsetX,y=21+pos().y-world::wmWorldOffsetY;
         if(x<22 || x>=from->width || y<21 || y>=from->height){
-            entry=0;ui.message("Вернитесь к отряду");return;
+            entry=0;ui.message(tr("Вернитесь к отряду","Return to your party"));return;
         }
         game::mouse_set_position(from->wRect.left+x,from->wRect.top+y);
         world::mouse_buttons=entry==1?1:16;
@@ -130,7 +130,7 @@ struct WorldView final:View {
     void tick(DWORD now)override{
         if(ui.dragging && ui.downButton==0 && chart.inside(ui.downX,ui.downY))panTo(ui.mx,ui.my);
         else sliding=false;
-        if(entry && now-lastStep>1200){entry=0;ui.message("Выбор входа недоступен. F8 открывает старую карту.");}
+        if(entry && now-lastStep>1200){entry=0;ui.message(tr("Выбор входа недоступен. F8 открывает старую карту.","Entrance selection unavailable. F8 opens the original map."));}
         if(now-lastUpdate<65)return;
         lastUpdate=now;
         auto p=pos();
@@ -149,7 +149,7 @@ struct WorldView final:View {
         if(entry)return;
         if(typing && e.code==DIK_RETURN && !query.empty()){
             auto found=list();
-            if(found.empty()){ui.message("Нет известных мест с таким названием");return;}
+            if(found.empty()){ui.message(tr("Нет известных мест с таким названием","No known locations match"));return;}
             auto* t=found[limit(first,0,int(found.size())-1)];
             select({t->x,t->y},t->id);focus=goal;following=false;clamp();
             typing=false;return;

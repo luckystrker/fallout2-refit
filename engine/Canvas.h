@@ -301,6 +301,7 @@ struct Canvas {
     }
     void text(Rect r,const Str& s,Byte c,int align=0,bool shadow=false) {
 #ifdef REFIT_PREVIEW
+        preview::verifyAlphabet(s);
         if(!s.empty() && (r.x<0 || r.w<1 || r.right()>w || r.y<0 || r.bottom()>h))
             preview::measure("bounds",s,r.x,r.y,r.w,widthOf(s));
 #endif

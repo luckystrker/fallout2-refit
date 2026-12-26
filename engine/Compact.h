@@ -51,17 +51,17 @@ void slimInventory() {
         panelAt(leftColumn,52,17,[] {canvas().metal(leftColumn);canvas().glass({27,55,250,160});drawRack();});
     }
     auto& list=bag.list[0];
-    if (list.path.empty()) ui.header({372,25,158,26},"Инвентарь");
-    else ui.keycap({372,25,158,26},{Verb::Back},"< Назад");
-    ui.keycap({532,25,98,26},{Verb::Group},"Отряд","Кто что несёт",bag.group);
-    ui.keycap({632,25,132,26},{Verb::Display},bag.twoBags?"Экипировка":"Два рюкзака","Второй список",bag.twoBags);
+    if (list.path.empty()) ui.header({372,25,158,26},tr("Инвентарь","Inventory"));
+    else ui.keycap({372,25,158,26},{Verb::Back},tr("< Назад","< Back"));
+    ui.keycap({532,25,98,26},{Verb::Group},tr("Отряд","Party"),tr("Кто что несёт","Show items by owner"),bag.group);
+    ui.keycap({632,25,132,26},{Verb::Display},bag.twoBags?tr("Экипировка","Equipment"):tr("Два рюкзака","Two packs"),tr("Второй список","Second list"),bag.twoBags);
     listControls({372,56,392,80},0);
     listRowsView({370,139,396,317},0,listRows,bag.group);
-    ui.keycap({26,480,144,27},{Verb::Compact},bag.drawer?"Экипировка":"Осмотр","Пробел",bag.drawer);
-    ui.keycap({173,480,143,27},{Verb::Other,1},"Кому: "+nameOf(bag.outgoing()),"Список получателей",false,party().size()>1);
+    ui.keycap({26,480,144,27},{Verb::Compact},bag.drawer?tr("Экипировка","Equipment"):tr("Осмотр","Inspect"),tr("Пробел","Space"),bag.drawer);
+    ui.keycap({173,480,143,27},{Verb::Other,1},tr("Кому: ","To ")+nameOf(bag.outgoing()),tr("Список получателей","Choose recipient"),false,party().size()>1);
     c.slit({320,479,314,29});
-    c.text({332,479,291,29},ui.status.empty()?"Вес "+statsPair(burden(bag.who()),stat(bag.who(),12))+"     Отряд $"+num(partyMoney()):ui.status,soft,1);
-    ui.push({638,478,122,30},{Verb::Close},"Готово","Закрыть инвентарь"+keys.closeHint(Bag));
+    c.text({332,479,291,29},ui.status.empty()?tr("Вес ","Weight ")+statsPair(burden(bag.who()),stat(bag.who(),12))+tr("     Отряд $","     Party $")+num(partyMoney()):ui.status,soft,1);
+    ui.push({638,478,122,30},{Verb::Close},tr("Готово","Done"),tr("Закрыть инвентарь","Close inventory")+keys.closeHint(Bag));
 }
 void slimExchange() {
     exchangeLists();
@@ -72,9 +72,9 @@ void slimExchange() {
             auto* folder=stock.resolve(index?contact():bag.who());
             ui.keycap({x,25,334,26},{Verb::Back,0,index},"< "+nameOf(folder));
         } else if (!index) {
-            selector({x,25,trading()?246:334,26},bag.owner,Verb::Source,bag.group?"Отряд":nameOf(bag.who()));
-            if (trading())ui.keycap({x+249,25,84,26},{Verb::Group},"Все","Рюкзаки отряда",bag.group);
-        } else ui.header({x,25,334,26},nameOf(contact()).empty()?"Добыча":nameOf(contact()));
+            selector({x,25,trading()?246:334,26},bag.owner,Verb::Source,bag.group?tr("Отряд","Party"):nameOf(bag.who()));
+            if (trading())ui.keycap({x+249,25,84,26},{Verb::Group},tr("Все","All"),tr("Рюкзаки отряда","Party packs"),bag.group);
+        } else ui.header({x,25,334,26},nameOf(contact()).empty()?tr("Добыча","Loot"):nameOf(contact()));
         listControls({x,56,333,79},index);
         listRowsView({x-2,139,336,317},index,listRows,!index && bag.group);
     };
@@ -87,16 +87,16 @@ void slimExchange() {
         } else {canvas().glass({398,55,320,292});drawLootInfo();}
     });
     pane(1,422);
-    ui.keycap({26,480,148,27},{Verb::Compact},bag.drawer?"К спискам":trading()?"Сделка":"Осмотр","Пробел",bag.drawer);
-    if(bag.drawer)ui.keycap({177,480,145,27},{Verb::Inspect},"Описание","Открыть полное описание предмета",false,bag.selected().it);
-    else if (trading())ui.push({177,480,145,27},{Verb::Deal},"Обменять","Заключить сделку",!offer.empty());
-    else ui.push({177,480,145,27},{Verb::TakeAll},"Забрать всё");
+    ui.keycap({26,480,148,27},{Verb::Compact},bag.drawer?tr("К спискам","To lists"):trading()?tr("Сделка","Offer"):tr("Осмотр","Inspect"),tr("Пробел","Space"),bag.drawer);
+    if(bag.drawer)ui.keycap({177,480,145,27},{Verb::Inspect},tr("Описание","Description"),tr("Открыть полное описание предмета","Read the full item description"),false,bag.selected().it);
+    else if (trading())ui.push({177,480,145,27},{Verb::Deal},tr("Обменять","Trade"),tr("Заключить сделку","Complete the trade"),!offer.empty());
+    else ui.push({177,480,145,27},{Verb::TakeAll},tr("Забрать всё","Take all"));
     c.slit({326,479,307,29});
-    Str desc=trading()?"Мы $"+num(offer.leftValue())+"   Они $"+num(offer.rightValue())+"   "+signedNum(offer.delta()):
-        nameOf(bag.who())+"    Свободно "+num(spare(bag.who()));
+    Str desc=trading()?tr("Мы $","Us $")+num(offer.leftValue())+tr("   Они $","   Them $")+num(offer.rightValue())+"   "+signedNum(offer.delta()):
+        nameOf(bag.who())+tr("    Свободно ","    Free ")+num(spare(bag.who()));
     c.text({333,479,292,29},ui.status.empty()?desc:ui.status,trading() && offer.delta()?amber:green,1);
-    ui.add({326,479,307,29},{Verb::Owner},"Получатель и свободный вес");
-    ui.push({637,478,126,30},{Verb::Close},ui.kind==Screen::Trade?"К диалогу":"Готово");
+    ui.add({326,479,307,29},{Verb::Owner},tr("Получатель и свободный вес","Recipient and free capacity"));
+    ui.push({637,478,126,30},{Verb::Close},ui.kind==Screen::Trade?tr("К диалогу","Talk"):tr("Готово","Done"));
     if (offer.capacity || offer.amount || offer.warning) {
         ui.areas.clear();
         panelAt({350,0,416,invH},188,0,[] {

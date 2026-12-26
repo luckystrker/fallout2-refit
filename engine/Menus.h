@@ -8,8 +8,8 @@ struct MenuView final:View {
     static constexpr unsigned mainKeys[]={0,DIK_N,DIK_L,DIK_O,DIK_I,DIK_C,DIK_E};
     static constexpr unsigned pauseKeys[]={DIK_ESCAPE,DIK_S,DIK_L,DIK_P,DIK_E};
     const char* caption(int i)const {
-        static const char* main[]={"Продолжить","Новая игра","Загрузить","Настройки","Вступление","Авторы","Выход"};
-        static const char* pause[]={"Продолжить игру","Сохранить","Загрузить","Настройки","Выход"};
+        const char* main[]={tr("Продолжить","Continue"),tr("Новая игра","New Game"),tr("Загрузить","Load Game"),tr("Настройки","Preferences"),tr("Вступление","Intro"),tr("Авторы","Credits"),tr("Выход","Exit")};
+        const char* pause[]={tr("Продолжить игру","Resume game"),tr("Сохранить","Save Game"),tr("Загрузить","Load Game"),tr("Настройки","Preferences"),tr("Выход","Exit")};
         return title?main[i]:pause[i];
     }
     explicit MenuView(bool title):title(title){}
@@ -55,14 +55,33 @@ struct MenuView final:View {
                 c.text({61,row.y+1,132,34},label,hot?cream:on?brass:209,1,true);
                 ui.add(row,a,"",on);
             }
+            {
+                Font labels(101);
+                ui.keycap({16,433,58,29},{Verb::Language,Russian},"RU",
+                    tr("Русский интерфейс","Russian interface")+Str("   [Ctrl+L]"),!uiEnglish);
+                ui.keycap({75,433,58,29},{Verb::Language,English},"EN",
+                    tr("Английский интерфейс","English interface")+Str("   [Ctrl+L]"),uiEnglish);
+                if(!ui.status.empty())c.text({16,405,280,22},ui.status,amber);
+            }
         }else{
-            c.text({20,19,c.w-40,33},"ПАУЗА",cream,1,true);
+            c.text({20,19,c.w-40,33},tr("ПАУЗА","PAUSED"),cream,1,true);
             for(int i=0;i<count();++i){
                 Act a{Verb::Button,i};
                 ui.keycap({28,62+45*i,c.w-56,42},a,caption(i),"",i==focus && ui.over.v==Verb::None);
             }
             Clock now;now.read();c.text({28,c.h-45,c.w-56,25},now.date()+"    "+now.time(),green,1);
         }
+    }
+    void switchTo(int choice){
+        if(!title || sent || (choice!=Russian && choice!=English))return;
+        if(settings[UiLanguage]==choice)return;
+        ui.tip.clear();ui.status.clear();
+        std::vector<IniEdit> entries{{prefsPath,"Options",optionDefs[UiLanguage].key,num(choice),{}}};
+        bool saved=persist(entries);
+        settings.value[UiLanguage]=choice;
+        setLocale(choice);
+        if(!saved)ui.message(tr("Язык изменён до выхода из игры","Language changed for this session only"));
+        ui.dirty=true;
     }
     void choose(int i){
         if(!ready(i) || sent)return;
@@ -77,10 +96,12 @@ struct MenuView final:View {
     void close()override{choose(title?6:0);}
     void click(Act a,Event e,bool)override{
         if(e.code){if(!title)choose(0);return;}
+        if(a.v==Verb::Language)switchTo(a.n);
         if(a.v==Verb::Button)choose(a.n);
     }
     void key(Event e)override{
         int k=e.code;
+        if(title && e.ctrl && k==DIK_L){switchTo(uiEnglish?Russian:English);return;}
         if(k==DIK_UP || k==DIK_DOWN || k==DIK_TAB) {
             int n=k==DIK_UP || (k==DIK_TAB && e.shift)?-1:1;
             do{focus=(focus+count()+n)%count();}while(!ready(focus));

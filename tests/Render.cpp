@@ -23,6 +23,7 @@
 #include "FlowChecks.h"
 #include "StackChecks.h"
 #include "ViewportChecks.h"
+#include "LanguageChecks.h"
 
 int main(int argc,char** argv) {
     try {
@@ -39,6 +40,7 @@ int main(int argc,char** argv) {
             }
             return 0;
         }
+        scene::TestPreferences settingsFile;
         scene::setup();
         scene::inventory();
         scene::exchange();
@@ -67,6 +69,7 @@ int main(int argc,char** argv) {
         scene::distribution();
         scene::combatBags();
         scene::screens();
+        scene::languages();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {

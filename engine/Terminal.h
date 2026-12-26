@@ -27,14 +27,14 @@ void tubeKey(Rect r,Act action,const Str& text,bool selected=false,Str hint="",b
     c.text(r.inner(2),text,!enabled?88:selected?green:over?69:soft,1);
     ui.add(r,action,hint.empty()?text:hint,enabled);
 }
-void tubeSearch(Rect r,int pane,const Str& text,bool focus,const Str& empty="Поиск") {
+void tubeSearch(Rect r,int pane,const Str& text,bool focus,const Str& empty=tr("Поиск","Search")) {
     auto& c=canvas();
     Rect box{r.x,r.y,r.w-87,r.h};
     c.fill(box,100);c.rim(box,focus?217:90,93);
     c.text({box.x+9,box.y,box.w-18,box.h},text.empty()&&!focus?empty+"  [Ctrl+F]":text+(focus?"_":""),focus?green:(text.empty()?olive:soft));
-    ui.add(box,{Verb::Find,0,pane},"Начать поиск   [Ctrl+F]");
-    tubeKey({box.right()+4,r.y,45,r.h},{Verb::Language,0,pane},ui.english?"EN":"РУ",false,"Tab меняет раскладку");
-    tubeKey({r.right()-34,r.y,34,r.h},{Verb::Clear,0,pane},"X",false,"Очистить поиск");
+    ui.add(box,{Verb::Find,0,pane},tr("Начать поиск   [Ctrl+F]","Start search   [Ctrl+F]"));
+    tubeKey({box.right()+4,r.y,45,r.h},{Verb::Language,0,pane},ui.english?"EN":tr("РУ","RU"),false,tr("Tab меняет раскладку","Tab switches the keyboard layout"));
+    tubeKey({r.right()-34,r.y,34,r.h},{Verb::Clear,0,pane},"X",false,tr("Очистить поиск","Clear search"));
 }
 bool filterKey(Event e,Str& query,bool& typing) {
     int k=e.code;
@@ -57,9 +57,9 @@ bool filterClick(Act a,Str& query,bool& typing) {
 }
 void pageDirections(Rect r,int first,int count,int total,int pane=0) {
     auto& c=canvas();
-    tubeKey({r.x,r.y,35,r.h},{Verb::Prev,0,pane},"<",false,"Предыдущая страница",first>0);
+    tubeKey({r.x,r.y,35,r.h},{Verb::Prev,0,pane},"<",false,tr("Предыдущая страница","Previous page"),first>0);
     c.text({r.x+39,r.y,r.w-78,r.h},total?num(first+1)+"-"+num(std::min(first+count,total))+" / "+num(total):"0 / 0",olive,1);
-    tubeKey({r.right()-35,r.y,35,r.h},{Verb::Next,0,pane},">",false,"Следующая страница",first+count<total);
+    tubeKey({r.right()-35,r.y,35,r.h},{Verb::Next,0,pane},">",false,tr("Следующая страница","Next page"),first+count<total);
 }
 void terminalFrame(Canvas& c,Rect r) {
     c.panel(127,{220,0,420,480},r,34,33,false);

@@ -116,7 +116,7 @@ struct MapScene {
     }
     void draw(Canvas& dest,Rect r,bool translucent=false) {
         Canvas c;c.reset(r.w,r.h,100);
-        if(!ready) {dest.text(r,"Карта недоступна",olive,1);return;}
+        if(!ready) {dest.text(r,tr("Карта недоступна","Map unavailable"),olive,1);return;}
         int k=scale();
         if (details)for (const auto& m:floors)sprite(c,m,0,k);
         for (const auto& m:objects)if(details || m.wall)sprite(c,m,m.wall?2:1,k);

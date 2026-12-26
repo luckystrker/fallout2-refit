@@ -58,8 +58,8 @@ struct SaveView final:View {
             if(!stage){stage=1;auto* s=catalogue.get(number());description=s?s->comment:"";return;}
             if(stage==1 && number()>0){stage=2;return;}
             choice=number()?number():catalogue.next(run,Manual);
-            if(!choice){stage=0;ui.message("Нет свободной ячейки");return;}
-            if(description.empty())description="Сохранение "+num(choice);
+            if(!choice){stage=0;ui.message(tr("Нет свободной ячейки","No empty slots"));return;}
+            if(description.empty())description=tr("Сохранение ","Save Game ")+num(choice);
         }else choice=number();
         finished=choice>0;
     }
@@ -119,26 +119,26 @@ SaveView saveView;
 void SaveView::draw(){
     auto& c=canvas();
     int x=list.x,y=list.y,w=list.w;
-    c.text({x,24,w,26},writing?"СОХРАНЕНИЕ":"ЗАГРУЗКА",cream,1,true);
-    Str title=tab==Legacy?"Старые сохранения":"Текущее прохождение";
+    c.text({x,24,w,26},writing?tr("СОХРАНЕНИЕ","SAVE GAME"):tr("ЗАГРУЗКА","LOAD GAME"),cream,1,true);
+    Str title=tab==Legacy?tr("Старые сохранения","Old saves"):tr("Текущее прохождение","Current game");
     if(tab!=Legacy && !writing && group<int(runs.size())){
         auto* mostRecent=catalogue.latest(runs[group]);
-        title=(mostRecent?mostRecent->name:"Прохождение")+"    "+num(group+1)+" / "+num(int(runs.size()));
+        title=(mostRecent?mostRecent->name:tr("Прохождение","Playthrough"))+"    "+num(group+1)+" / "+num(int(runs.size()));
     }
     if(!writing){
         bool can=runs.size()>1 || (tab==Legacy && !runs.empty());
-        tubeKey({x,59,31,24},{Verb::Source,-1},"<",false,"Предыдущее прохождение",can);
-        tubeKey({x+w-31,59,31,24},{Verb::Source,1},">",false,"Следующее прохождение",can);
+        tubeKey({x,59,31,24},{Verb::Source,-1},"<",false,tr("Предыдущее прохождение","Previous playthrough"),can);
+        tubeKey({x+w-31,59,31,24},{Verb::Source,1},">",false,tr("Следующее прохождение","Next playthrough"),can);
     }
     c.text({x+32,59,w-64,24},title,soft,1);
     if(!writing){
         int sizes[]={12,22,24,15,27},pivot=x,left=100;
         for(int i=0;i<5;++i) {
             int width=(x+w-pivot)*sizes[i]/left;
-            tubeKey({pivot,88,width-2,25},{Verb::Group,i},i==Legacy?"Старые":saveKinds[i],tab==i,saveKinds[i]);
+            tubeKey({pivot,88,width-2,25},{Verb::Group,i},i==Legacy?tr("Старые","Old"):saveKinds[i],tab==i,saveKinds[i]);
             pivot+=width;left-=sizes[i];
         }
-    }else c.text({x,87,w,26},"Ручные сохранения",olive,1);
+    }else c.text({x,87,w,26},tr("Ручные сохранения","Manual saves"),olive,1);
     for(int i=0;i<rows && first+i<int(items.size());++i){
         int idx=first+i;
         Rect r{x,y+49*i,w,46};
@@ -147,8 +147,8 @@ void SaveView::draw(){
         auto* s=catalogue.get(items[idx]);
         currentRow(r,on,hot);
         if(!s){
-            c.text({x+12,r.y,w-24,46},"+   Новое сохранение",green);
-            ui.add(r,a,"Сохранить в свободной ячейке");continue;
+            c.text({x+12,r.y,w-24,46},tr("+   Новое сохранение","+   New save"),green);
+            ui.add(r,a,tr("Сохранить в свободной ячейке","Save in an empty slot"));continue;
         }
         c.text({x+9,r.y+3,w-71,21},s->title(),on || hot?green:soft);
         c.text({x+w-60,r.y+3,50,21},num(s->number),amber,2);
@@ -156,9 +156,9 @@ void SaveView::draw(){
         c.text({x+w-149,r.y+23,139,19},savedAt(s->stamp),olive,2);
         ui.add(r,a,s->title()+"   "+s->location);
     }
-    if(items.empty())c.text({x,y+100,w,74},"Здесь нет сохранений",olive,1);
+    if(items.empty())c.text({x,y+100,w,74},tr("Здесь нет сохранений","No saved games here"),olive,1);
     pageDirections({x,y+353,w,27},first,rows,int(items.size()));
-    c.text({x,y+385,w,24},ui.status.empty()?"Enter  Выбрать       Esc  Назад":ui.status,olive,1);
+    c.text({x,y+385,w,24},ui.status.empty()?tr("Enter  Выбрать       Esc  Назад","Enter  Select       Esc  Back"):ui.status,olive,1);
     auto* selectedSave=catalogue.get(number());
     Rect photo=card.inner(6);
     c.fill(photo,ink);
@@ -168,37 +168,37 @@ void SaveView::draw(){
         int fw=fh*224/133;
         c.patch(s.thumb,{0,0,224,133},{photo.cx()-fw/2,photo.cy()-fh/2,fw,fh});
     }else c.fit(artBase+239,photo,150);
-    c.text({card.x,33,card.w,23},selectedSave?selectedSave->title():writing?"Новая запись":"Нет снимка",green,1);
+    c.text({card.x,33,card.w,23},selectedSave?selectedSave->title():writing?tr("Новая запись","New save"):tr("Нет снимка","No preview"),green,1);
     if(selectedSave || writing){
         Clock now;now.read();
         auto* s=selectedSave;
         Str name=s?s->name:player()?label(game::critter_name(player())):"";
         int level=s?s->level:int(world::Level_pc);
-        if(level)name+="   /   Ур. "+num(level);
+        if(level)name+=tr("   /   Ур. ","   /   Lvl ")+num(level);
         Clock t=s?s->clock:now;
         int x0=card.x+22,w0=card.w-44;
         c.text({x0,355,w0,23},name,green,1);
         c.text({x0,378,w0,22},s?s->location:areaName(currentArea()),soft,1);
-        c.text({x0,403,w0,22},"В игре    "+t.date()+"    "+t.time(),soft,1);
-        if(s)c.text({x0,427,w0,22},"Записано    "+savedAt(s->stamp),soft,1);
-        if(s && s->seconds>=0)c.text({x0,451,w0,22}, "Время в игре    "+playTime(s->seconds),olive,1);
-        else if(s && s->kind==Legacy)c.text({x0,451,w0,22},"Старое сохранение",olive,1);
+        c.text({x0,403,w0,22},tr("В игре    ","Game date    ")+t.date()+"    "+t.time(),soft,1);
+        if(s)c.text({x0,427,w0,22},tr("Записано    ","Saved    ")+savedAt(s->stamp),soft,1);
+        if(s && s->seconds>=0)c.text({x0,451,w0,22}, tr("Время в игре    ","Play time    ")+playTime(s->seconds),olive,1);
+        else if(s && s->kind==Legacy)c.text({x0,451,w0,22},tr("Старое сохранение","Old save"),olive,1);
     }
     int right=card.x+card.w;
-    ui.keycap({card.x-6,516,card.w/3+2,39},{Verb::Cancel},"Отмена","Назад   [Esc]");
-    ui.action({card.x+card.w/3+4,516,right-card.x-card.w/3,39},{Verb::Confirm},writing?"Сохранить":"Загрузить",0,
-        "Выбрать запись   [Enter]",!items.empty());
+    ui.keycap({card.x-6,516,card.w/3+2,39},{Verb::Cancel},tr("Отмена","Cancel"),tr("Назад   [Esc]","Back   [Esc]"));
+    ui.action({card.x+card.w/3+4,516,right-card.x-card.w/3,39},{Verb::Confirm},writing?tr("Сохранить","Save"):tr("Загрузить","Load"),0,
+        tr("Выбрать запись   [Enter]","Select save   [Enter]"),!items.empty());
     if(!stage)return;
     ui.areas.clear();
     c.dim({0,0,c.w,c.h});
     Rect box{c.w/2-226,c.h/2-74,452,148};
     c.panel(238,{0,0,290,85},box,18,19,false);
     c.part(238,{24,5,230,21},box.inner(12),false,true);
-    c.text({box.x+14,box.y+10,424,26},stage==1?"Название сохранения":"Заменить запись в ячейке "+num(number())+"?",cream,1,true);
+    c.text({box.x+14,box.y+10,424,26},stage==1?tr("Название сохранения","Save name"):tr("Заменить запись в ячейке ","Overwrite save in slot ")+num(number())+"?",cream,1,true);
     c.slit({box.x+21,box.y+47,stage==1?350:410,30});
     c.text({box.x+27,box.y+47,stage==1?334:397,30},stage==1?description+"_":selectedSave->title(),green,0);
-    if(stage==1)ui.keycap({box.x+376,box.y+45,54,34},{Verb::Language},ui.english?"EN":"РУ","Сменить раскладку   [Tab]");
-    ui.keycap({box.x+18,box.y+96,185,36},{Verb::Cancel},"Отмена");
-    ui.keycap({box.x+213,box.y+96,219,36},{Verb::Confirm},stage==1?"Сохранить":"Заменить");
+    if(stage==1)ui.keycap({box.x+376,box.y+45,54,34},{Verb::Language},ui.english?"EN":tr("РУ","RU"),tr("Сменить раскладку   [Tab]","Switch layout   [Tab]"));
+    ui.keycap({box.x+18,box.y+96,185,36},{Verb::Cancel},tr("Отмена","Cancel"));
+    ui.keycap({box.x+213,box.y+96,219,36},{Verb::Confirm},stage==1?tr("Сохранить","Save"):tr("Заменить","Overwrite"));
 }
 } // namespace refit

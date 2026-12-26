@@ -36,13 +36,13 @@ long __stdcall vaultSave(long mode){
         kind==Quick?savePolicy.quickLimit:savePolicy.autoLimit);
     if(!n && kind==Manual)return 0;
     if(!n || !catalogue.safe(n,s.run,kind,kind==Manual && saveView.stage==2)) {
-        s.notify(n?"Слот был изменен. Сохранение отменено":"Нет свободного слота",false);return 0;
+        s.notify(n?tr("Слот был изменен. Сохранение отменено","Slot changed. Save canceled"):tr("Нет свободного слота","No empty slot"),false);return 0;
     }
     int page=(n-1)/10*10,row=(n-1)%10;
     sfall::ExtraSaveSlots::SetQuickSaveSlot(page,row,1);
     sfall::ExtraSaveSlots::SetSaveSlot(page,row);
     if(sfall::ExtraSaveSlots::GetQuickSavePage()!=page || sfall::ExtraSaveSlots::GetSaveSlot()!=n-1)return 0;
-    s.title=kind==Manual?saveView.description:kind==Quick?"Быстрое сохранение":"Автосохранение";
+    s.title=kind==Manual?saveView.description:kind==Quick?tr("Быстрое сохранение","Quicksave"):tr("Автосохранение","Autosave");
     s.writing=n;s.kind=kind;s.token=SaveSession::unique();
     s.activeWrite=true;s.error=false;
     sfall::SetGlobalVar("RftRun03",s.run);
@@ -56,7 +56,7 @@ long __stdcall vaultSave(long mode){
     world::quick_done=0;
     if(rc!=1){
         s.activeWrite=false;s.writing=0;
-        s.notify("Ошибка сохранения",false);
+        s.notify(tr("Ошибка сохранения","Save failed"),false);
     }
     return rc;
 }

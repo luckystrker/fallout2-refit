@@ -32,8 +32,8 @@ int heldIn(Obj* who,Obj* thing){
 }
 struct AttackChoice {int mode=0,hit=0,cost=0;Str name;};
 Str fist(int mode){
-    static const char* names[]={"Кулак","Нога","Кулак","Нога","Кулак","Нога","","","Сильный","Молот",
-        "С размаха","Джеб","Ладонь","Пробой","Сильный","Резкий","Силовой","Бедро","Крюк","Пробой"};
+    const char* names[]={tr("Кулак","Punch"),tr("Нога","Kick"),tr("Кулак","Punch"),tr("Нога","Kick"),tr("Кулак","Punch"),tr("Нога","Kick"),"","",tr("Сильный","Strong"),tr("Молот","Hammer"),
+        tr("С размаха","Haymaker"),tr("Джеб","Jab"),tr("Ладонь","Palm"),tr("Пробой","Piercing"),tr("Сильный","Strong"),tr("Резкий","Snap"),tr("Силовой","Power"),tr("Бедро","Hip"),tr("Крюк","Hook"),tr("Пробой","Piercing")};
     return names[limit(mode,0,19)];
 }
 struct Arm {
@@ -55,7 +55,7 @@ struct Arm {
         if(it && (!util::GetProto(it->protoId,&def) || !def)){blocked=true;return;}
         isWeapon=!it || def->item.type==weapon;
         fid=it?def->item.inventoryFid:int(item.fid);
-        name=it?nameOf(it):"Без оружия";
+        name=it?nameOf(it):tr("Без оружия","Unarmed");
         if(it && isWeapon){
             cap=limit(game::item_w_max_ammo(it),0,100000);
             if(cap){
@@ -69,7 +69,7 @@ struct Arm {
         }
         if(!active)return;
         if(!isWeapon){
-            modes.push_back({0,int(item.primaryAttack),int(game::item_mp_cost(actor,which*2,0)),"Применить"});
+            modes.push_back({0,int(item.primaryAttack),int(game::item_mp_cost(actor,which*2,0)),tr("Применить","Use")});
             return;
         }
         for(int j=0;j<2;++j){
@@ -78,12 +78,12 @@ struct Arm {
             if(j && (hit==4 || hit==5 || !game::item_w_subtype(it,hit)))continue;
             int base=1+2*j;
             Str label=it?attackLabel(def->item.flagsExt,j):fist(hit);
-            if(label.empty())label="Атака";
+            if(label.empty())label=tr("Атака","Attack");
             modes.push_back({base,hit,int(game::item_w_mp_cost(actor,hit,0)),label});
             if(game::item_w_called_shot(actor,hit)&1)
-                modes.push_back({base+1,hit,int(game::item_w_mp_cost(actor,hit,1)),label+" / цель"});
+                modes.push_back({base+1,hit,int(game::item_w_mp_cost(actor,hit,1)),label+tr(" / цель"," / aimed")});
         }
-        if(cap>0 && loaded<cap)modes.push_back({5,6+which,int(game::item_mp_cost(actor,6+which,0)),"Перезарядка"});
+        if(cap>0 && loaded<cap)modes.push_back({5,6+which,int(game::item_mp_cost(actor,6+which,0)),tr("Перезарядка","Reload")});
     }
     bool select(int action)const{
         if(!active || blocked || !canAct() || it!=handItem(player(),side) || side!=activeHand())return false;
@@ -111,8 +111,8 @@ std::vector<Rounds> cartridges(Obj* who,Obj* gun){
         if(a.caliber!=wp->item.weapon.caliber ||
             std::any_of(results.begin(),results.end(),[&](auto& e){return e.id==p->protoId;}))continue;
         auto qty=roundsOf(who,p->protoId);if(!qty)continue;
-        Str detail="Урон "+num(a.damageMult)+"/"+num(std::max(1L,a.damageDiv))+
-            "   КБ "+signedNum(a.acAdjust)+"   СУ "+signedNum(a.drAdjust);
+        Str detail=tr("Урон ","Damage ")+num(a.damageMult)+"/"+num(std::max(1L,a.damageDiv))+
+            tr("   КБ ","   AC ")+signedNum(a.acAdjust)+tr("   СУ ","   DR ")+signedNum(a.drAdjust);
         results.push_back({int(p->protoId),qty,int(desc->item.inventoryFid),nameOf(p),detail,(game::item_w_can_reload(gun,p)&1)!=0});
     }
     return results;
@@ -135,7 +135,7 @@ bool loadGun(Obj* who,int side,int ammoId,bool afterCombat){
     else{
         if(who!=player() || !canAct())return false;
         cost=inFight()?game::item_mp_cost(who,6+side,0):0;
-        if(!affordable(cost)){logbook.add("Не хватает ОД для перезарядки",amber);return false;}
+        if(!affordable(cost)){logbook.add(tr("Не хватает ОД для перезарядки","Not enough AP to reload"),amber);return false;}
     }
     auto available=cartridges(who,gun);
     if(std::none_of(available.begin(),available.end(),[&](auto& c){return c.id==ammoId && c.matches;}))return false;
@@ -184,7 +184,7 @@ bool explicitLoad(int side,int pid){
         if(before<=gun->item.charges)break;
     }
     if(gun->item.charges==0 && loadGun(who,side,pid,false))return true;
-    logbook.add(protoName(previous)+"   /   Не удалось сменить патроны",amber);
+    logbook.add(protoName(previous)+tr("   /   Не удалось сменить патроны","   /   Could not switch ammo"),amber);
     refreshHands();
     return false;
 }
@@ -197,7 +197,7 @@ int refillTeam(){
             if(!gun || game::item_get_type(gun)!=weapon || gun->item.charges>=game::item_w_max_ammo(gun))continue;
             auto available=cartridges(who,gun);
             int choice=ammoChoice(gun,available);
-            if(choice<0)logbook.add(nameOf(who)+"   /   "+nameOf(gun)+"   Несколько типов патронов",amber);
+            if(choice<0)logbook.add(nameOf(who)+"   /   "+nameOf(gun)+tr("   Несколько типов патронов","   Multiple ammo types"),amber);
             else if(choice>0 && loadGun(who,side,choice,true))++loaded;
         }
     }
@@ -216,7 +216,7 @@ bool useQuick(int n,bool offhand=false,Obj* target=nullptr){
     auto h=shortcut(actor,n);
     if(!h.pid || !h.item || !h.count || !contains(actor,h.item))return false;
     int cost=quickCost(h);
-    if(!affordable(cost)){logbook.add("Не хватает ОД   /   "+h.title,amber);return false;}
+    if(!affordable(cost)){logbook.add(tr("Не хватает ОД   /   ","Not enough AP   /   ")+h.title,amber);return false;}
     if(h.kind==weapon || h.kind==armor){
         if(target)return false;
         int which=heldIn(actor,h.item);
@@ -230,7 +230,7 @@ bool useQuick(int n,bool offhand=false,Obj* target=nullptr){
         Obj* recipient=target?target:actor;
         if(!isMember(recipient) || !shown(recipient) || recipient->critter.IsDead())return false;
         if(recipient!=actor && (game::obj_dist(actor,recipient)>1 || !lineVisible(recipient))){
-            logbook.add("Для применения подойдите ближе",amber);return false;
+            logbook.add(tr("Для применения подойдите ближе","Move closer to use"),amber);return false;
         }
         if(game::obj_use_item_on(actor,recipient,h.item)<0)return false;
     }else{

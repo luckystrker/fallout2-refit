@@ -42,7 +42,7 @@ ObjectEntry describeObject(Obj* obj){
     ObjectEntry row;
     row.ref=ObjectRef(obj);row.kind=fieldKind(obj);row.bounds=screenBounds(obj);
     row.title=nameOf(obj);
-    if(row.title.empty())row.title=exitTile(obj)?"Переход":row.kind==Kind::Door?"Дверь":"Объект";
+    if(row.title.empty())row.title=exitTile(obj)?tr("Переход","Exit"):row.kind==Kind::Door?tr("Дверь","Door"):tr("Объект","Object");
     row.count=groundAmount(obj);row.tint=markerColor(row.kind);row.art=mapIcon(obj);
     if(row.kind==Kind::Cache || row.kind==Kind::Body)row.searched=wasSearched(obj);
     return row;
@@ -166,7 +166,7 @@ struct GroundLabels {
             if(!place.w)continue;
             auto tone=obj.tint?obj.tint:green;
             lens.marks.line(bounds.cx(),bounds.cy(),place.cx(),place.cy(),hot?cream:olive,true);
-            panel.add(place,{Verb::WorldLabel,obj.ref.id},title+"    ЛКМ    Взять    ПКМ    Действия");
+            panel.add(place,{Verb::WorldLabel,obj.ref.id},title+tr("    ЛКМ    Взять    ПКМ    Действия","    Click to take    Right-click for actions"));
             any=true;
         }
         // Labels are painted last so no leader line can cut through the text.

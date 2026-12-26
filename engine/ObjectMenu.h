@@ -55,34 +55,34 @@ struct ObjectMenu {
         auto add=[&](Interaction code,const Str& label,int icon,bool ok=true,Str tip={}){
             actions.push_back({code,label,tip,icon,ok});
         };
-        if(type==Kind::Loose)add(Interaction::Pick,"Взять",261,pickupAllowed(obj),
-            pickupAllowed(obj)?"Подойти и взять":"Недостаточно места или веса");
-        if(type==Kind::Body)add(Interaction::Loot,"Обыскать",261);
-        if(type==Kind::Person && !inFight() && game::obj_action_can_talk_to(obj))add(Interaction::Talk,"Поговорить",263);
-        if(type==Kind::Machine || type==Kind::Passage)add(Interaction::Open,"Использовать",259);
+        if(type==Kind::Loose)add(Interaction::Pick,tr("Взять","Take"),261,pickupAllowed(obj),
+            pickupAllowed(obj)?tr("Подойти и взять","Walk over and pick up"):tr("Недостаточно места или веса","Not enough room or capacity"));
+        if(type==Kind::Body)add(Interaction::Loot,tr("Обыскать","Loot"),261);
+        if(type==Kind::Person && !inFight() && game::obj_action_can_talk_to(obj))add(Interaction::Talk,tr("Поговорить","Talk"),263);
+        if(type==Kind::Machine || type==Kind::Passage)add(Interaction::Open,tr("Использовать","Use"),259);
         if((type==Kind::Door && !exitTile(obj)) || type==Kind::Cache){
-            if(match && option(AutoKeys))add(Interaction::Key,"Открыть ключом",259,true,nameOf(match));
+            if(match && option(AutoKeys))add(Interaction::Key,tr("Открыть ключом","Unlock with key"),259,true,nameOf(match));
             else{
-                add(Interaction::Open,type==Kind::Cache?"Обыскать":game::obj_is_open(obj)?"Закрыть":"Открыть",259);
-                if(match)add(Interaction::Key,"Применить ключ",259,true,nameOf(match));
+                add(Interaction::Open,type==Kind::Cache?tr("Обыскать","Loot"):game::obj_is_open(obj)?tr("Закрыть","Close"):tr("Открыть","Open"),259);
+                if(match)add(Interaction::Key,tr("Применить ключ","Use key"),259,true,nameOf(match));
             }
-            if(locked)add(Interaction::Lock,"Взлом    "+num(game::skill_level(player(),skillIds[1]))+"%",257);
+            if(locked)add(Interaction::Lock,tr("Взлом    ","Lockpick    ")+num(game::skill_level(player(),skillIds[1]))+"%",257);
         }
-        add(Interaction::Look,"Осмотреть",255);
+        add(Interaction::Look,tr("Осмотреть","Examine"),255);
         if(!exitTile(obj)){
-            add(Interaction::Item,"Предмет на цель",261,affordable(inventoryCost()),priceHint("Выбрать в инвентаре",inventoryCost()));
-            add(Interaction::Skills,"Навыки",257);
+            add(Interaction::Item,tr("Предмет на цель","Use item on"),261,affordable(inventoryCost()),priceHint(tr("Выбрать в инвентаре","Select an item from inventory"),inventoryCost()));
+            add(Interaction::Skills,tr("Навыки","Skills"),257);
         }
     }
     void draw(Panel& p,Obj* obj,int visible){
         auto& c=p.surface.raster;int w=c.w;
         c.body({0,0,w,c.h});
-        Str name=skills?"НАВЫКИ":obj?nameOf(obj):"ОБЪЕКТЫ";
-        if(name.empty())name="ДЕЙСТВИЯ";
+        Str name=skills?tr("НАВЫКИ","SKILLS"):obj?nameOf(obj):tr("ОБЪЕКТЫ","OBJECTS");
+        if(name.empty())name=tr("ДЕЙСТВИЯ","ACTIONS");
         bool child=skills || (focus>=0 && list.size()>1);
         {TextSize fit(100);
             p.header({12,11,w-55,29},name);
-            p.keycap({w-42,11,29,29},{child?Verb::WorldBack:Verb::WorldExit},child?"<":"X",child?"Назад":"Закрыть");
+            p.keycap({w-42,11,29,29},{child?Verb::WorldBack:Verb::WorldExit},child?"<":"X",child?tr("Назад","Back"):tr("Закрыть","Close"));
         }
         int y=44;
         if(focus<0){
@@ -97,9 +97,9 @@ struct ObjectMenu {
                 if(row.searched)c.decal(83,r.right()-12,r.y+13);
             }
             if(int(list.size())>visible){
-                p.keycap({14,y,29,23},{Verb::WorldPage,-1},"<","Выше",false,page>0);
+                p.keycap({14,y,29,23},{Verb::WorldPage,-1},"<",tr("Выше","Up"),false,page>0);
                 c.text({44,y,w-88,23},statsPair(page+visible,int(list.size())),cream,1,true);
-                p.keycap({w-44,y,29,23},{Verb::WorldPage,1},">","Ниже",false,page+visible<int(list.size()));
+                p.keycap({w-44,y,29,23},{Verb::WorldPage,1},">",tr("Ниже","Down"),false,page+visible<int(list.size()));
             }
         }else if(skills){
             skillPage=limit(skillPage,0,std::max(0,7-visible));

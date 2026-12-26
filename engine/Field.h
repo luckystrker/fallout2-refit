@@ -58,7 +58,7 @@ struct FieldControls {
         int autoType=ammoChoice(gun,options);
         if(!pick && autoType>0 && gun->item.charges<game::item_w_max_ammo(gun))return loadGun(player(),side,autoType,false);
         if(!options.empty()){ammoMenu=side;return true;}
-        logbook.add("Нет подходящих боеприпасов",amber);return false;
+        logbook.add(tr("Нет подходящих боеприпасов","No matching ammo"),amber);return false;
     }
     bool queueCommand(Command id){
         if(queue.size()>=6)return false;
@@ -89,7 +89,7 @@ struct FieldControls {
             auto h=shortcut(player(),command-Slot1);
             if(h.skill>=0)return '1'+h.skill;
             if(h.count)useQuick(command-Slot1);
-            else logbook.add(h.pid?h.title+"   /   Нет в запасе":"Слот не назначен",amber);
+            else logbook.add(h.pid?h.title+tr("   /   Нет в запасе","   /   Out of stock"):tr("Слот не назначен","Unassigned slot"),amber);
             return -1;
         }
         if(command==Reload){load(activeHand());return -1;}

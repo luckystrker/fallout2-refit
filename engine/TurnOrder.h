@@ -7,16 +7,16 @@ struct Fighter {
     bool ally=false,active=false,done=false;
     Str label()const{
         auto h=nameOf(who);
-        if(active)return h+"    /    Сейчас";
-        return done?h+"    /    Ход завершён":h;
+        if(active)return h+tr("    /    Сейчас","    /    Acting");
+        return done?h+tr("    /    Ход завершён","    /    Finished"):h;
     }
     Str detail()const{
         auto info=label();
         if(ally || game::perk_level(player(),fo::PERK_bonus_awareness)>0){
-            info+="    ОЗ "+statsPair(who->critter.health,stat(who,7));
+            info+=tr("    ОЗ ","    HP ")+statsPair(who->critter.health,stat(who,7));
             auto gun=equipment(who);
             if(!gun.empty())info+="    "+gun;
-            if(ally)info+="    ОД "+num(who->critter.movePoints);
+            if(ally)info+=tr("    ОД ","    AP ")+num(who->critter.movePoints);
         }
         return info;
     }
@@ -61,8 +61,8 @@ struct InitiativeLine {
             TextSize tight(100);
             c.metal({0,0,w,h});
             if(count>visible){
-                line.keycap({4,6,28,56},{Verb::TurnPage,-1},"<","Назад",false,offset>0);
-                line.keycap({w-32,6,28,56},{Verb::TurnPage,1},">","Далее",false,offset+visible<count);
+                line.keycap({4,6,28,56},{Verb::TurnPage,-1},"<",tr("Назад","Back"),false,offset>0);
+                line.keycap({w-32,6,28,56},{Verb::TurnPage,1},">",tr("Далее","Next"),false,offset+visible<count);
             }
             for(int i=0;i<visible;++i){
                 auto& row=entries[i+offset];
@@ -73,12 +73,12 @@ struct InitiativeLine {
                 bool hot=line.over==a;
                 portrait(c,row.who,{x+4,8,37,39},row.active,hot);
                 c.slit({x+42,10,55,20});
-                c.text({x+42,10,55,20},row.ally?"СВОЙ":"ЧУЖОЙ",row.ally?green:amber,1);
-                c.text({x+40,31,58,15},row.active?"ХОД":row.done?"ПРОШЁЛ":"ЖДЁТ",row.active?cream:sand,1,true);
+                c.text({x+42,10,55,20},row.ally?tr("СВОЙ","ALLY"):tr("ЧУЖОЙ","FOE"),row.ally?green:amber,1);
+                c.text({x+40,31,58,15},row.active?tr("ХОД","TURN"):row.done?tr("ПРОШЁЛ","DONE"):tr("ЖДЁТ","WAIT"),row.active?cream:sand,1,true);
                 c.text({x+5,46,step-11,15},nameOf(row.who),cream,1,true);
                 if(row.done)c.dim(card.inner(3));
                 if(row.active || hot)c.rim(card.inner(1),hot?cream:amber,brass);
-                line.add(card,a,row.detail()+"    ЛКМ    Показать на карте");
+                line.add(card,a,row.detail()+tr("    ЛКМ    Показать на карте","    Click to center on map"));
             }
         });
         // The layout holds only ids until the next tick. Do not carry a live
