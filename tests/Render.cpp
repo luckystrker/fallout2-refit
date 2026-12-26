@@ -22,6 +22,7 @@
 #include "TargetChecks.h"
 #include "FlowChecks.h"
 #include "StackChecks.h"
+#include "ViewportChecks.h"
 
 int main(int argc,char** argv) {
     try {
@@ -65,6 +66,7 @@ int main(int argc,char** argv) {
         scene::stacks();
         scene::distribution();
         scene::combatBags();
+        scene::screens();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {

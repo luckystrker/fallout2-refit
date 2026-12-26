@@ -93,20 +93,27 @@ struct Journal {
     void draw(Rect r) {
         auto& c=canvas();
         int split=r.w*55/100;
-        int sy=r.y+42;
+        bool splitFilters=r.w<590 && textPercent>110;
+        int sy=r.y+42+(splitFilters?29:0);
         int lineH=std::max(32,2*(fontHeight()+2)+4);
         left={r.x,sy+35,split-14,r.bottom()-(sy+35)};
         right={r.x+split+11,sy+35,r.w-split-11,left.h};
         page=std::max(1,(left.h-37)/lineH);
         collect();
-        tubeSearch({r.x,r.y,r.w*62/100,27},0,query,editing,"Найти задание");
+        tubeSearch({r.x,r.y,r.w*62/100,27},0,query,editing,splitFilters?"Поиск":"Найти задание");
         int count=0;for(auto& l:list) if(l.entry==-1)count+=l.count;
         c.text({r.x+r.w*62/100+7,r.y,r.w-r.w*62/100-7,27},"ЗАДАНИЯ  "+num(count),green,2);
         int widths[]={8,15,16,16,16,17,12};
         int x=r.x;
         for(int i=0;i<7;i++) {
             int w=i==6?r.right()-x:r.w*widths[i]/100;
-            tubeKey({x,sy-7,w-3,26},{Verb::Filter,i},questFilters[i],i==filter,
+            int y=sy-7;
+            if(splitFilters){
+                if(i==4)x=r.x;
+                if(i<4)y-=29;
+                w=i==3||i==6?r.right()-x:r.w/(i<4?4:3);
+            }
+            tubeKey({x,y,w-3,26},{Verb::Filter,i},questFilters[i],i==filter,
                 i==6?"Текущая локация":i==5?"Обновлены за 7 игровых дней":questFilters[i]);
             x+=w;
         }
@@ -136,7 +143,7 @@ struct Journal {
             Byte tone=focus?green:q.state==1?soft:72;
             if (lines.size()>1) {
                 c.text({box.x+23,y+2,width,step},lines[0],tone);
-                c.text({box.x+23,y+step+2,width,step},lines[1]+(lines.size()>2?"...":""),tone);
+                c.text({box.x+23,y+step+2,width,step},lines.size()>2?ellipsis(lines[1]+"...",width):lines[1],tone);
             } else c.text({box.x+23,y,width,box.h},q.title(),tone);
             ui.add(box,a,q.title());
         }

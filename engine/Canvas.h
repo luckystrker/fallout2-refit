@@ -300,9 +300,24 @@ struct Canvas {
         rim(r,black,76);
     }
     void text(Rect r,const Str& s,Byte c,int align=0,bool shadow=false) {
+#ifdef REFIT_PREVIEW
+        if(!s.empty() && (r.x<0 || r.w<1 || r.right()>w || r.y<0 || r.bottom()>h))
+            preview::measure("bounds",s,r.x,r.y,r.w,widthOf(s));
+#endif
         if (s.empty() || r.x<0 || r.w<1 || r.right()>w) return;
         int available=std::min(textPercent,r.h>0?std::max(100,r.h*100/int(std::max<DWORD>(1,util::GetTextHeight()))):100);
+        // Keep the full label on a fixed metal key or a short display.
+        // Match the requested type size whenever it fits, then step down
+        // only as far as the same original bitmap face at its native size.
+        if(available>100){
+            int natural=rawWidth(displayText(s));
+            if(natural<=r.w && (natural*available+50)/100>r.w)
+                available=(natural*125+50)/100<=r.w?125:(natural*110+50)/100<=r.w?110:100;
+        }
         TextSize fit(available);
+#ifdef REFIT_PREVIEW
+        if(!preview::viewport.empty() && widthOf(s)>r.w)preview::measure("short",s,r.x,r.y,r.w,widthOf(s));
+#endif
         Str out=displayText(ellipsis(s,r.w));
         if (out.empty()) return;
         int th=fontHeight();

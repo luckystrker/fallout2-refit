@@ -48,14 +48,14 @@ void dashboards(){
     logbook.expanded=false;hero->critter.poison=0;world::combat_free_move=0;preview::flags=0;enabled=false;
 }
 
-void enterField(){
+void enterField(int w=1280,int h=720){
     enabled=true;bypass=false;ui=Panel{};preview::flags=0;
     field.reset();deck.reset();
-    world::scr_size.offx=1279;world::scr_size.offy=719;
+    world::scr_size.offx=w-1;world::scr_size.offy=h-1;
     world::num_windows=1;game::allowWindows=true;
-    world::main_window=game::win_add(0,0,1280,720,0,0);
+    world::main_window=game::win_add(0,0,w,h,0,0);
     world::setInt(FO_VAR_display_win)=world::main_window;
-    world::interfaceWindow=game::win_add(320,621,640,99,0,0);
+    world::interfaceWindow=game::win_add((w-640)/2,h-99,640,99,0,0);
     deck.update(true);
     check(deck.pane.exists(Dock::Bar),"Show field bar");
     check((lookup(world::interfaceWindow)->flags&fo::WinFlags::Hidden)!=0,"Do not stack native bar");

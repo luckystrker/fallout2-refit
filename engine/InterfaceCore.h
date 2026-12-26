@@ -132,8 +132,10 @@ struct Panel {
         c.panel(down?222:221,{0,0,137,34},r,9,7);
         Rect title=r; title.y+=down?1:0;
         if (active && r.w>45) {
-            c.decal(83,r.x+6,r.cy()-2);
-            title.x+=5; title.w-=5;
+            if(widthOf(caption)<=r.w-21){
+                c.decal(83,r.x+6,r.cy()-2);
+                title.x+=6;title.w-=6;
+            }else c.rim(r.inner(2),olive,green);
         }
         c.text(title.inner(2),caption,enabled?(hot?cream:(active?green:brass)):209,1,true);
         add(r,cmd,hint,enabled);

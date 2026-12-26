@@ -135,7 +135,8 @@ void SettingsView::drawRow(int n,int y){
     c.decal(changed?84:hot || line==n?83:85,x+14,y+20);
     Str label=binding?commands[i-OptionCount].label:optionDefs[i].title;
     int col=right-(w>590?295:251);
-    c.text({x+29,y+5,col-x-34,33},label,hot || line==n?cream:brass,0,true);
+    if(widthOf(label)>col-x-34)stockName({x+29,y+4,col-x-34,35},label,hot || line==n?cream:brass);
+    else c.text({x+29,y+5,col-x-34,33},label,hot || line==n?cream:brass,0,true);
     Str hint=detail(i);
     Act a{Verb::Select,i,n};
     ui.add(row,a,hint);

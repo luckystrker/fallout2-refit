@@ -2,10 +2,7 @@
 #pragma once
 namespace scene {
 using namespace refit;
-void dialogue(){
-    settings.defaults();settings.apply();
-    enabled=true;preview::flags=sfall::DIALOG;
-    world::num_windows=1;game::allowWindows=true;
+void sampleTalk(DialogChoice* options){
     auto& t=conversation;
     t.armed=true;t.ally=false;t.barter=true;
     t.speaker="Торговец";
@@ -24,7 +21,6 @@ void dialogue(){
     frame.fit(friend1->artFid,{313,46,80,123});
     frame.decal(103,0,0);
     frame.scaleTo(lookup(t.backdrop)->surface,640,480);
-    DialogChoice options[30]={};
     const char* answers[]={"1. Кто здесь снаряжает караваны?",
         "\x95 Покажи, что у тебя есть на продажу.",
         "Я слышал, что за перевалом пропадают люди. Знаешь об этом что-нибудь?",
@@ -34,6 +30,14 @@ void dialogue(){
         options[i].reaction=49+i%3;
     }
     t.stage("До ближайшего караванного двора полдня пути. Если собираешься выходить на закате, возьми фонарь. В камнях легко пропустить поворот.",options,4,false);
+}
+void dialogue(){
+    settings.defaults();settings.apply();
+    enabled=true;preview::flags=sfall::DIALOG;
+    world::num_windows=1;game::allowWindows=true;
+    auto& t=conversation;
+    DialogChoice options[30]{};
+    sampleTalk(options);
     check(t.available() && mode()==Screen::Talk,"Active reply loop");
     check(t.answers[0].text[0]!='1' && t.answers[1].text[0]!=' ' && t.answers[0].tone==green,"Do not duplicate numbering or reveal hidden checks");
     beginView(Screen::Talk);show("talk");

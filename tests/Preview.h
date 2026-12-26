@@ -20,6 +20,15 @@ std::map<Obj*,std::vector<Obj::InvenItem>> bags;
 std::deque<Obj> objects;
 int checks=0,images=0,spriteReads=0;
 int font=101;
+// Text metrics are test output only, stored with the private renders.
+std::ofstream layout;
+Str viewport;
+int clippedText=0;
+void measure(const char* issue,const Str& text,int x,int y,int room,int need){
+    if(viewport.empty())return;
+    ++clippedText;
+    layout<<viewport<<'\t'<<issue<<'\t'<<x<<','<<y<<'\t'<<room<<'/'<<need<<'\t'<<text<<"\n";
+}
 DWORD flags=0;
 Str path;
 void check(bool ok,const Str& msg) {
