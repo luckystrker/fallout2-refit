@@ -84,4 +84,6 @@
 #include "Reticle.h"
 #include "Cockpit.h"
 #include "AimView.h"
+#include "Conversation.h"
+#include "DialogBridge.h"
 #include "Runtime.h"

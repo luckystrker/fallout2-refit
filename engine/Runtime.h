@@ -7,6 +7,7 @@ bool bypass=false;
 unsigned nextScreenKey=0;
 DWORD requestedAt=0,closeAt=0;
 View* viewFor(Screen k) {
+    if(k==Screen::Talk)return &conversation;
     if(k==Screen::Aim)return &aimView;
     if(k==Screen::Inventory || k==Screen::Loot || k==Screen::Trade)return &bagView;
     if(k==Screen::Journal)return &pipView;
@@ -104,6 +105,7 @@ Screen mode() {
     if (m&sfall::AUTOMAP)return Screen::Area;
     if (m&sfall::PIPBOY) return Screen::Journal;
     if (m&sfall::BARTER) return Screen::Trade;
+    if ((m&sfall::DIALOG) && conversation.armed && !(m&(sfall::DIALOGVIEW|sfall::SPECIAL)))return Screen::Talk;
     if (m&sfall::INTFACELOOT) return Screen::Loot;
     if ((m&sfall::INVENTORY) && !(m&(sfall::INTFACEUSE|sfall::INTFACELOOT|sfall::BARTER))) return Screen::Inventory;
     if (m&sfall::WORLDMAP) return Screen::Map;
@@ -115,6 +117,7 @@ Screen mode() {
 }
 void changeMode(DWORD state) {
     if (!enabled) return;
+    if(!(sfall::GetLoopFlags()&sfall::DIALOG) && (conversation.armed || conversation.skip || conversation.actor!=-1))clearConversation();
     auto k=mode();
     if (k==Screen::None) bypass=false;
     if (ui.kind!=Screen::None && k!=ui.kind) detach(false);
@@ -141,6 +144,7 @@ void startScreen(Screen k) {
     trace("open "+num(int(k))+" "+statsPair(target.w,target.h)+" src="+num(from)+" view="+num(ui.surface.id));
 }
 void fallback() {
+    if(current==&conversation){conversation.armed=false;conversation.skip=true;}
     bypass=true;
     detach(true);
 }
@@ -349,6 +353,7 @@ void install() {
     installAutoEnd();
     installPassage();
     installAim();
+    installDialog();
     sfall::LoadGameHook::OnAfterGameInit() += fitGameWindow;
     sfall::LoadGameHook::OnAfterGameInit() += [](){settings.read();settings.apply();};
     sfall::LoadGameHook::OnGameModeChange() += changeMode;
@@ -358,7 +363,7 @@ void install() {
     sfall::LoadGameHook::OnGameReset() += []() {
         quickMap.held=false;quickMap.hide();survey=Survey{};
         detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};
-        deck.reset();field.reset();aimView=AimView{};session.reset();saveView=SaveView{};
+        deck.reset();field.reset();aimView=AimView{};clearConversation();session.reset();saveView=SaveView{};
         requestedRest=false;nextScreenKey=0;
     };
     sfall::OnMouseClick() += mouse;

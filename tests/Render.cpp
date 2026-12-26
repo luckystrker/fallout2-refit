@@ -17,6 +17,7 @@
 #include "TurnChecks.h"
 #include "ObjectChecks.h"
 #include "AimChecks.h"
+#include "DialogChecks.h"
 
 int main(int argc,char** argv) {
     try {
@@ -53,6 +54,7 @@ int main(int argc,char** argv) {
         scene::tacticsChecks();
         scene::contextChecks();
         scene::aimed();
+        scene::dialogue();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {
