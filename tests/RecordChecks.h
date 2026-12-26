@@ -15,7 +15,9 @@ void profileData(){
         s.image=28+n;s.statA=5;s.statB=-1;s.skillPointMulti=1;s.statMulti=4;
     }
     world::skill_data[0].base=5;
-    auto& t=world::trait_data[15];t.name=phrase(52,115);t.description=phrase(52,215);t.image=70;
+    for(int n=0;n<fo::TRAIT_count;++n){
+        auto& t=world::trait_data[n];t.name=phrase(52,100+n);t.description=phrase(52,200+n);t.image=55+n;
+    }
     world::pc_trait[0]=15;world::pc_trait[1]=-1;
     for(int n=0;n<fo::PERK_count;++n){
         auto& s=world::perk_data[n];s.name=phrase(51,101+n);s.description=phrase(51,1101+n);s.image=72+n;s.stat=-1;

@@ -64,6 +64,83 @@ Str abilityHelp(int n){
     if(n<0 || n>=fo::SKILL_count)return {};
     return term(game::skill_description(n),skillHelp[n]);
 }
+// The trait's numeric contributions still come from the active rules.
+// Only use these short descriptions when the installed language differs.
+struct TraitText {Phrase name,description,area;};
+constexpr TraitText startingTraits[]={
+    {{"Ускоренный метаболизм","Fast Metabolism"},
+     {"Здоровье восстанавливается быстрее, но организм хуже сопротивляется яду и радиации.",
+      "You recover health faster but have less resistance to poison and radiation."},
+     {"Лечение и сопротивление","Healing and resistance"}},
+    {{"Здоровяк","Bruiser"},
+     {"Больше силы, меньше очков действия в каждом ходу.",
+      "You have greater Strength and fewer Action Points each turn."},
+     {"Сила и очки действия","Strength and AP"}},
+    {{"Миниатюрный","Small Frame"},
+     {"Вы ловчее, но можете нести меньше вещей.","Your Agility is higher, but you can carry less weight."},
+     {"Ловкость и вес","Agility and carry weight"}},
+    {{"Однорукий","One Hander"},
+     {"Бонус к точности с одноручным оружием и штраф с двуручным.",
+      "You are more accurate with one-handed weapons and less accurate with two-handed weapons."},
+     {"Точность оружия","Weapon accuracy"}},
+    {{"Точность","Finesse"},
+     {"Критические попадания случаются чаще, но обычные удары наносят меньше урона.",
+      "You score critical hits more often at the cost of lower normal damage."},
+     {"Урон и шанс критического удара","Damage and critical chance"}},
+    {{"Камикадзе","Kamikaze"},
+     {"Вы раньше ходите в бою, но теряете естественный бонус к классу брони.",
+      "You act sooner in combat and lose your natural Armor Class bonus."},
+     {"Инициатива и броня","Sequence and armor"}},
+    {{"Тяжёлая рука","Heavy Handed"},
+     {"Удары в ближнем бою сильнее, но критические попадания менее опасны.",
+      "Melee attacks hit harder, but critical hits are less severe."},
+     {"Ближний бой","Melee damage"}},
+    {{"Стрельба навскидку","Fast Shot"},
+     {"Стрельба и метание требуют меньше ОД. Выбирать часть тела при атаке нельзя.",
+      "Shooting and throwing cost fewer AP. You cannot target a specific body part."},
+     {"Прицеливание и расход ОД","Aiming and AP costs"}},
+    {{"Кровавая баня","Bloody Mess"},
+     {"В бою чаще проигрываются самые жестокие анимации гибели.",
+      "Combat deaths use the most violent animations available."},
+     {"Анимация в бою","Combat animations"}},
+    {{"Порченый","Jinxed"},
+     {"Промахи всех участников боя, включая вас, чаще оборачиваются критическими неудачами.",
+      "Missed attacks are more likely to become critical failures for everyone, including you."},
+     {"Критические неудачи","Critical failures"}},
+    {{"Добрая душа","Good Natured"},
+     {"Легче лечить, убеждать и торговать. Начальные боевые навыки ниже.",
+      "You start out better at healing, speech and barter but worse at combat."},
+     {"Начальные навыки","Starting skills"}},
+    {{"Чувствительность к химии","Chem Reliant"},
+     {"Зависимость возникает легче, но симптомы отмены проходят быстрее.",
+      "Addiction is more likely, but withdrawal symptoms pass sooner."},
+     {"Зависимость","Addiction and withdrawal"}},
+    {{"Сопротивление химии","Chem Resistant"},
+     {"Ниже риск зависимости, но препараты действуют меньше времени.",
+      "You are less prone to addiction, but chems wear off sooner."},
+     {"Действие препаратов","Chem effects"}},
+    {{"Сексапильность","Sex Appeal"},
+     {"Персонажи противоположного пола лучше к вам относятся, а своего пола хуже.",
+      "Characters of the opposite sex tend to react better to you. Those of the same sex tend to react worse."},
+     {"Реакция собеседников","Character reactions"}},
+    {{"Тренированный","Skilled"},
+     {"Вы получаете больше очков навыков за уровень, но реже выбираете способности.",
+      "You gain more skill points per level but choose perks less often."},
+     {"Рост по уровням","Level progression"}},
+    {{"Одарённый","Gifted"},
+     {"Каждая характеристика SPECIAL выше на 1. Начальные навыки ниже на 10 пунктов, а с каждым уровнем вы получаете на 5 очков навыков меньше.",
+      "Each SPECIAL stat increases by 1. Skills start 10 points lower and you gain 5 fewer skill points per level."},
+     {"Характеристики и навыки","SPECIAL and skills"}}
+};
+static_assert(sizeof(startingTraits)/sizeof(TraitText)==fo::TRAIT_count,"All standard traits need both languages");
+Str traitTitle(int n){
+    if(n<0 || n>=fo::TRAIT_count)return {};
+    return term(world::trait_data[n].name,startingTraits[n].name);
+}
+Str traitHelp(int n){
+    if(n<0 || n>=fo::TRAIT_count)return {};
+    return term(world::trait_data[n].description,startingTraits[n].description);
+}
 constexpr Phrase statLabels[]={
     {"Сила","Strength"},{"Восприятие","Perception"},{"Выносливость","Endurance"},{"Харизма","Charisma"},
     {"Интеллект","Intelligence"},{"Ловкость","Agility"},{"Удача","Luck"},{"Максимум ОЗ","Max Hit Points"},

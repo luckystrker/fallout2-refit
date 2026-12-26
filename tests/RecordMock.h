@@ -27,5 +27,8 @@ const char* critter_kill_info(long){return "Число побеждённых п
 namespace sfall {
 int RefitXP(int,int fallback){return preview::portraitXP?preview::portraitXP:fallback;}
 const void* RefitPerkInfo(int){return nullptr;}
-void RefitAwards(void* object,AwardVisitor visit){visit(object,false,1,6,"Особый навык","Дополнительная способность из сценария.");}
+void RefitAwards(void* object,AwardVisitor visit){
+    if(preview::englishPass)visit(object,false,1,6,"Special training","Training from a quest.");
+    else visit(object,false,1,6,"Особый навык","Дополнительная способность из сценария.");
+}
 }

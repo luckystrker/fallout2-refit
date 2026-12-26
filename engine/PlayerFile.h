@@ -139,9 +139,9 @@ struct PlayerFile {
     void talents(){
         for(int n:{int(world::pc_trait[0]),int(world::pc_trait[1])})if(isPlayer && n>=0 && n<fo::TRAIT_count){
             auto& data=world::trait_data[n];
-            Str labelText=label(data.name);
+            Str labelText=traitTitle(n);
             if(labelText.empty())continue;
-            Card line={Card::Trait,n,int(data.image),labelText,tr("Черта","Trait"),label(data.description),cream};
+            Card line={Card::Trait,n,int(data.image),labelText,tr("Черта","Trait"),traitHelp(n),cream};
             groups[Talents].push_back(line);
         }
         for(int n=0;n<fo::PERK_count;++n){

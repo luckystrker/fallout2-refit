@@ -14,6 +14,8 @@ barter|Торговля|Barter
 comparison|Сравнение оружия|Weapon comparison
 +|Отряд|Party
 sheet|Персонаж|Character
+traits|Особенности|Traits
+fast-shot|Быстрый выстрел|Fast Shot
 sulik|Карточка спутника|Companion
 behavior|Поведение в бою|Combat behavior
 orders|Приказы отряду|Party orders

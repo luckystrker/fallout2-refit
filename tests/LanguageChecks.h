@@ -47,6 +47,9 @@ void checkTextTables(){
             check(!partName(entry.values.ru,j).empty() && !partName(entry.values.en,j).empty(),"Option choice "+statsPair(i,j));
         }
     }
+    for(int n=0;n<fo::TRAIT_count;++n)check(!traitTitle(n).empty() && !usesCyrillic(traitTitle(n)) &&
+        !traitHelp(n).empty() && !usesCyrillic(traitHelp(n)) && !usesCyrillic(startingTraits[n].area()),
+        "English trait card "+num(n));
     for(int n=0;n<fo::SKILL_count;++n)check(!abilityName(n).empty() && !usesCyrillic(abilityName(n)) &&
         !abilityHelp(n).empty() && !usesCyrillic(abilityHelp(n)),"English skill description "+num(n));
     for(int n=0;n<fo::STAT_real_max_stat;++n)if(n!=10)check(!usesCyrillic(statLabels[n]()) && !usesCyrillic(statHelp(n)),
@@ -74,7 +77,15 @@ void matchedScreens(){
         "Preview each offer in both languages");
     show("barter");bag.drawer=true;bag.tradeCard=true;show("comparison");offer.clear();
     world::inven_dude=nullptr;
+    world::pc_trait[1]=fo::TRAIT_fast_shot;
     beginView(Screen::Record);show("sheet");
+    choose({Verb::Group,PlayerFile::Talents});show("traits");
+    check(recordView.picked()->facts.size()==8 && recordView.picked()->title==traitTitle(fo::TRAIT_gifted),
+        "Localized trait identifies its contributions");
+    choose({Verb::Select,1});show("fast-shot");
+    check(recordView.picked()->title==traitTitle(fo::TRAIT_fast_shot) && !recordView.picked()->explanation.empty(),
+        "Trait with no numeric stat adjustment");
+    world::pc_trait[1]=-1;
     beginView(Screen::Journal);show("quests");pipView.switchTo(3);show("alarm");
     if(!townForChecks.objects.empty()){
         auto original=world::map_number;
@@ -169,11 +180,21 @@ void languages(){
     settings.defaults();settings.apply();
     check(gameEnglish && uiEnglish,"Detect English without OS locale");
     setLocale(Russian);
+    for(int n=0;n<fo::TRAIT_count;++n){
+        auto old=world::trait_data[n];
+        world::trait_data[n].name=startingTraits[n].name.en;
+        world::trait_data[n].description=startingTraits[n].description.en;
+        check(usesCyrillic(traitTitle(n)) && usesCyrillic(traitHelp(n)) && usesCyrillic(startingTraits[n].area()),
+            "Russian trait on English data "+num(n));
+        world::trait_data[n]=old;
+    }
     check(abilityName(9)=="Взлом" && usesCyrillic(abilityHelp(9)) && Str(commands[Bag].label())=="Инвентарь",
         "Russian interface with English content");
     setLocale(AutoLocale);
     localizedNames();
     world::trait_data[15].name="Gifted";
+    world::perk_data[0].name="Awareness";
+    world::perk_data[84].name="Gain Strength";
     check(formatDate(1,8,2241)=="Aug 01 2241","Local date format");
     preview::latinOnly=true;
     beginView(Screen::Inventory);show("inventory");

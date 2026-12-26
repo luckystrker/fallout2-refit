@@ -39,7 +39,7 @@ struct SourceFacts {
         for(int k=0;k<2;++k){
             int n=world::pc_trait[k];
             if(n<0 || n>=fo::TRAIT_count)continue;
-            facts.add(label(world::trait_data[n].name),skill?traitSkill(n,id):traitStat(n,id,who));
+            facts.add(traitTitle(n),skill?traitSkill(n,id):traitStat(n,id,who));
         }
         facts.apply(card,actual,tr("Особенности","Traits"));
     }

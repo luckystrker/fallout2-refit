@@ -264,9 +264,15 @@ struct RecordView final:View {
             tubeKey({r.right()-29,r.y-3,29,23},{Verb::Next,0,1},">",false,tr("Строкой ниже","Next row"),detail<detailLimit);
         }
         if(data.facts.empty()){
-            Str subject=data.kind==Card::Trait?tr("Особенность","Trait"):data.kind==Card::Perk?tr("Способность","Perk"):data.kind==Card::Kill?tr("Побед","Kills"):data.title;
-            c.text({r.x,r.y+30,r.w,step},subject,green,1);
-            c.text({r.x,r.y+30+step,r.w,step},data.amount,soft,1);
+            if(data.kind==Card::Trait){
+                Str subject=unsigned(data.id)<fo::TRAIT_count?startingTraits[data.id].area():data.title;
+                c.text({r.x,r.y+30,r.w,step},tr("На что влияет","Affects"),olive,1);
+                c.text({r.x,r.y+30+step,r.w,step},subject,green,1,true);
+            }else{
+                Str subject=data.kind==Card::Perk?tr("Способность","Perk"):data.kind==Card::Kill?tr("Побед","Kills"):data.title;
+                c.text({r.x,r.y+30,r.w,step},subject,green,1);
+                c.text({r.x,r.y+30+step,r.w,step},data.amount,soft,1);
+            }
         }
         for(int i=detail;i<std::min(int(data.facts.size()),detail+rows);++i){
             auto& l=data.facts[i];int y=r.y+27+step*(i-detail);
