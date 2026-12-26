@@ -1,13 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#ifndef REFIT_PREVIEW
+// Fallout's Watcom get_input leaves ECX and EDX untouched. MSVC __stdcall
+// can clobber both. In particular, the aiming loop keeps zero in ECX across
+// polls and compares it with game_user_wants_to_quit before the next poll.
+#define REFIT_INPUT_POLL(name, handler)          \
+    static __declspec(naked) void name(){       \
+        __asm push ecx                          \
+        __asm push edx                          \
+        __asm call handler                      \
+        __asm pop edx                           \
+        __asm pop ecx                           \
+        __asm retn                              \
+    }
+#endif
+
 namespace refit {
 void install();
 void windowActivation(bool focused);
 bool showFieldGuide();
 bool fieldMotion(long dx,long dy,bool middle);
 unsigned char* fieldPixels(long id,unsigned char* surface,long& pitch,long x,long y,long w,long h);
-void worldInput();
+long __stdcall worldInput(long native=-1);
 long __stdcall editorInput();
 long __stdcall fieldInput(long native);
 long __stdcall titleInput();

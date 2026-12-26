@@ -39,10 +39,11 @@ long __stdcall editorInput(){
     if(world::game_user_wants_to_quit)v.command=502;
     return sheetCommand();
 }
+REFIT_INPUT_POLL(sheetPoll,editorInput)
 void installRecord(){
     // If HeroAppearance is active its source calls editorInput from its
     // own event handler instead, so creation still reaches CheckCharButtons.
-    if(atCall(0x431E9D,fo::funcoffs::get_input_))sfall::HookCall(0x431E9D,editorInput);
+    if(atCall(0x431E9D,fo::funcoffs::get_input_))sfall::HookCall(0x431E9D,sheetPoll);
 }
 #endif
 } // namespace refit

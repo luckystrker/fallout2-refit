@@ -64,6 +64,7 @@ void resetInput(){
 void windowActivation(bool focused){
     gameFocused=focused;
     if(!focused && enabled)resetInput();
+    if(focused && current)ui.dirty=true;
 }
 bool captureMouse() {return active() || heldMouse[0] || heldMouse[1] || deck.captured();}
 bool checkpointBlocked(){
@@ -181,13 +182,13 @@ void changeMode(DWORD state) {
     // During a field save, keep the unclickable instrument strip in view.
     auto flags=sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT);
     if (k!=Screen::None || flags) {
-        if(deck.live || deck.original!=-1)deck.leave(flags==sfall::SAVEGAME && k==Screen::None);
+        if(deck.live || deck.original!=-1)deck.leave((flags==sfall::SAVEGAME && k==Screen::None) || k==Screen::Aim);
         quickMap.held=false;quickMap.hide();
     }
 }
 void startScreen(Screen k) {
     if (k==Screen::None || (k!=Screen::Saves && k!=Screen::Title && k!=Screen::Settings && !player()) || screenW()<800 || screenH()<480) return;
-    if(deck.frozen)deck.leave();
+    if(deck.frozen && k!=Screen::Aim)deck.leave();
     auto* view=viewFor(k);
     if(!view)return;
     ui.kind=k;
@@ -211,6 +212,7 @@ void startScreen(Screen k) {
     trace("open "+num(int(k))+" "+statsPair(target.w,target.h)+" src="+num(from)+" view="+num(ui.surface.id));
 }
 void fallback() {
+    if(deck.frozen && current==&aimView)deck.leave();
     if(current==&useOn){useOn.armed=false;useOn.skip=true;}
     if(current==&recordView){recordView.armed=false;recordView.skip=true;}
     if(current==&conversation){conversation.armed=false;conversation.skip=true;}
@@ -351,7 +353,19 @@ void frame() {
         return;
     }
     if(current==&titleView && !atMainMenu())detach(false);
-    if(current==&titleView)titleView.resume();
+    if(current==&titleView){
+        titleView.resume();
+        // The external HR patch can re-show the title bitmap on fade-in or
+        // focus restoration after our menu has already taken input.
+        if(!ui.lock && !titleView.sent && ui.surface.ready()){
+            int source=titleView.source();
+            auto* original=lookup(source);
+            if(original && !(original->flags&fo::WinFlags::Hidden)){
+                ui.hide(source);ui.dirty=true;
+            }
+            if(ui.surface.owner->flags&fo::WinFlags::Hidden)ui.dirty=true;
+        }
+    }
     if(current==&pauseView)pauseView.resume();
     if(ui.lock) {
         if (closeAt && nowMs()-closeAt>1250) {nextScreenKey=0;fallback();}

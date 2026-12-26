@@ -30,34 +30,43 @@ long __stdcall barterInput(){return nativeAction(Screen::Trade,game::get_input()
 long __stdcall prefsInput(){return nativeAction(Screen::Settings,game::get_input());}
 long __stdcall optionInput(){return nativeAction(Screen::Pause,game::get_input());}
 long __stdcall locationInput(){return nativeAction(Screen::Area,game::get_input());}
-static __declspec(naked) void prefsPoll(){
+REFIT_INPUT_POLL(prefsPoll,prefsInput)
+REFIT_INPUT_POLL(optionPoll,optionInput)
+REFIT_INPUT_POLL(townPoll,townInput)
+REFIT_INPUT_POLL(locationPoll,locationInput)
+// At this one 1.02d call site EDI and EBP are the world coordinates
+// just calculated from the mouse. Supply the party's position for a
+// confirmed entry only. No changes to the cursor, the global button state,
+// background map, travel or encounter scripts. Fallout still chooses the map.
+static bool markerRequest(){return current==&worldView && worldView.releaseMarker();}
+static __declspec(naked) void markerPoll(){
     __asm {
-        push ecx
-        push edx
-        call prefsInput
-        pop edx
-        pop ecx
+        pushad
+        call markerRequest
+        test al,al
+        popad
+        jz original
+        mov edi,dword ptr ds:[FO_VAR_world_xpos]
+        mov ebp,dword ptr ds:[FO_VAR_world_ypos]
+        mov eax,16
         retn
+original:
+        jmp fo::funcoffs::mouse_get_buttons_
     }
 }
-static __declspec(naked) void optionPoll(){
+// Do not show a red blocked-scroll arrow when a Refit button is outside
+// the old 640 x 480 window. Other screens keep their own cursor decisions.
+static bool chartActive(){return current==&worldView;}
+static __declspec(naked) void chartCursor(){
     __asm {
-        push ecx
-        push edx
-        call optionInput
-        pop edx
-        pop ecx
-        retn
-    }
-}
-static __declspec(naked) void locationPoll(){
-    __asm {
-        push ecx
-        push edx
-        call locationInput
-        pop edx
-        pop ecx
-        retn
+        pushad
+        call chartActive
+        test al,al
+        popad
+        jz useOriginal
+        mov eax,1
+useOriginal:
+        jmp fo::funcoffs::gmouse_set_cursor_
     }
 }
 void installScreenActions(){
@@ -75,11 +84,18 @@ void installScreenActions(){
     if(atCall(0x48FC8A,fo::funcoffs::get_input_)){
         sfall::HookCall(0x48FC8A,optionPoll);routedPause=true;
     }
+    if(atCall(0x4BFEC8,fo::funcoffs::mouse_get_buttons_)){
+        sfall::HookCall(0x4BFEC8,markerPoll);markerRouting=true;
+    }
+    if(atCall(0x4C33FE,fo::funcoffs::gmouse_set_cursor_))sfall::HookCall(0x4C33FE,chartCursor);
+    if(atCall(0x4C48C0,fo::funcoffs::get_input_)){
+        sfall::HookCall(0x4C48C0,townPoll);townRouting=true;
+    }
     if(atCall(0x41BAC3,fo::funcoffs::get_input_)){
         sfall::HookCall(0x41BAC3,locationPoll);routedArea=true;
     }
     if(diagnostics)trace("routes menu="+num(routedMenu)+" pause="+num(routedPause)+
-                         " options="+num(routedOptions)+" map="+num(routedArea));
+                         " options="+num(routedOptions)+" map="+num(routedArea)+" town="+num(townRouting)+" marker="+num(markerRouting));
 }
 #endif
 } // namespace refit

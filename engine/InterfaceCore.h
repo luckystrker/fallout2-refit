@@ -11,7 +11,7 @@ enum class Verb {
     Trigger, Attack, Reload, Magazine, Rounds, Indicator, History, LogSize, HotSlot, ClearSlot, Top, Bottom,
     Portrait, Order, TeamOrder, TeamMenu, Details, Disposition, SquadPage, Growth, Turn, TurnPage,
     WorldLabel, WorldTarget, WorldAction, WorldSkill, WorldRoot, WorldPage, WorldOpen, WorldBack, WorldExit, AimPart, PassTo, Compare, ScrollTrack, RetryLoot,
-    ShowModes, ShowTools, BeltLatch, Rail, Tactic, TacticValue, AutoEquip
+    ShowModes, ShowTools, BeltLatch, Rail, Tactic, TacticValue, AutoEquip, Entrance
 };
 struct Act {
     Verb v=Verb::None;
@@ -121,7 +121,8 @@ struct Panel {
         auto* win=lookup(id);
         if (!win || id<=0 || id==surface.id || (win->flags&fo::WinFlags::Hidden)) return;
         game::win_hide(id);
-        hidden.push_back({id,win});
+        if(std::none_of(hidden.begin(),hidden.end(),[&](auto& p){return p.first==id && p.second==win;}))
+            hidden.push_back({id,win});
     }
     void reveal() {
         for (auto pair:hidden) if (lookup(pair.first)==pair.second) game::win_show(pair.first);

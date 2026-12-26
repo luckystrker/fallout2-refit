@@ -81,8 +81,9 @@ struct Tactics {
     FiringLine reticle;
     DWORD last=0;
     bool combat=false;
-    void reset(){
-        numbers.reset();order=InitiativeLine{};range.invalidate();combat=false;last=0;
+    void reset(bool keepDamage=false){
+        if(!keepDamage)numbers.reset();
+        order=InitiativeLine{};range.invalidate();combat=false;last=0;
     }
     void update(FieldWindows& pane,Dashboard& bar,int bottom,bool hidden){
         if(!lens.live)return;

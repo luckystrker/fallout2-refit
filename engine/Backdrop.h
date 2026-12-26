@@ -26,7 +26,15 @@ struct ModalBackdrop {
         std::memcpy(instruments.px.data(),bar.owner->surface,instruments.px.size());
     }
     void open(Screen k){
-        if(k==Screen::Title || k==Screen::Map || !sfall::IsGameLoaded() ||
+        // During travel the scene is gone, but the high-resolution patch
+        // can leave a strip of the old status bar below the world chart.
+        if(k==Screen::Map){
+            int w=screenW(),h=screenH();
+            if(w>0 && h>0 && w<=8192 && h<=8192 && int(world::num_windows)<=47 &&
+               shade.create(w,h,{0,0,w,h},fo::WinFlags::DontMoveTop))shade.show();
+            return;
+        }
+        if(k==Screen::Title || !sfall::IsGameLoaded() ||
            map<=0 || sceneId()!=map || !player())return;
         int w=screenW(),h=screenH();
         auto* scene=lookup(map);

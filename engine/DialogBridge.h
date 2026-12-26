@@ -89,11 +89,12 @@ long __stdcall dialogInput(){
     if(action>=0)needReply=true;
     return -1;
 }
+REFIT_INPUT_POLL(replyPoll,dialogInput)
 void installDialog(){
     if(!atCall(0x44662A,fo::funcoffs::get_input_) ||
        !atCall(0x44687A,fo::funcoffs::gdProcessChoice_) ||
        !atCall(0x4468C3,fo::funcoffs::gdProcessExit_))return;
-    sfall::HookCall(0x44662A,dialogInput);
+    sfall::HookCall(0x44662A,replyPoll);
     sfall::HookCall(0x44687A,resolveReply);
     sfall::HookCall(0x4468C3,endReplies);
 }

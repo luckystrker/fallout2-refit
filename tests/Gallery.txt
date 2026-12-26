@@ -30,6 +30,7 @@ alarm|Отдых|Rest
 town|Карта локации|Local map
 world-route|Маршрут пешком|Route on foot
 world-car|Поездка на машине|Route by car
+world-town|Входы в город|Town entrances
 +|Система|System
 title|Главное меню|Main menu
 pause|Пауза|Pause

@@ -197,7 +197,7 @@ long barter_compute_value(Obj*,Obj*) {
     long cash=item_caps_total(var::btable);
     return (item_total_cost(var::btable)-cash)*priceNumerator/priceDenominator+cash;
 }
-long art_id(long kind,long n,long,long,long){return (kind<<24)|n;}
+long art_id(long kind,long n,long anim,long weapon,long){return (kind<<24)|(anim<<16)|(weapon<<12)|n;}
 }
 }
 namespace sfall {

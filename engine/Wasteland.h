@@ -7,7 +7,14 @@ struct WorldView final:View {
     Rect chart{},panel{};
     Point focus{},goal{-1,-1},pending{-1,-1},last{},lastTap{},origin{};
     bool sliding=false;
-    int selected=-1,travellingTo=-1,zoom=100,first=0,entry=0;
+    int selected=-1,travellingTo=-1,zoom=100,first=0;
+    enum Entry {Idle,Requested,Marker,Submitted,Choosing,Returning};
+    bool releasing=false;
+    Entry entry=Idle;
+    TownPicker town;
+    int entryArea=-1;
+    // First field of 1.02d's wmGenData, at the party marker in the game.
+    static constexpr DWORD markerPressed=0x672E00;
     DWORD lastUpdate=0,lastStep=0;
     bool following=true,typing=false,wasMoving=false;
     Str query;
@@ -38,7 +45,8 @@ struct WorldView final:View {
         if(under){
             auto after=unproject(ui.mx,ui.my);
             focus.x+=before.x-after.x;focus.y+=before.y-after.y;
-        }
+            following=false;
+        }else if(following)focus=pos();
         clamp();
     }
     void center(){
@@ -89,7 +97,8 @@ struct WorldView final:View {
     void start(){
         if(here()){
             if(entry || moving())return;
-            entry=1;lastStep=nowMs();ui.events.clear();return;
+            entry=Requested;entryArea=int(world::WorldMapCurrArea);
+            lastStep=nowMs();ui.events.clear();return;
         }
         if(!map.valid(goal.x,goal.y) || (goal.x==pos().x && goal.y==pos().y))return;
         if (game::wmWorldPosInvalid(goal.x,goal.y)&1){ui.message(tr("Туда не пройти. Выберите другую точку.","Impassable. Pick another destination."));return;}
@@ -98,27 +107,60 @@ struct WorldView final:View {
         center();wasMoving=moving();
         if(!wasMoving){pending={-1,-1};travellingTo=-1;ui.message(tr("Движение недоступно","Travel unavailable"));}
     }
-    // Called once by the outer game map loop, never by a nested town selector.
-    // Translate Enter into the two game mouse events expected for the party
-    // marker. No OS input, no map load or guess at the correct entrance.
-    void input(){
-        if(!entry)return;
+    void resetEntry(){
+        if(releasing && entry==Submitted && world::getInt(markerPressed)==1)world::setInt(markerPressed)=0;
+        entry=Idle;entryArea=-1;releasing=false;town=TownPicker{};
+        ui.previous={};ui.events.clear();ui.dirty=true;
+    }
+    // Called only from the outer poll. A discovered city has its own 'T'
+    // command in Fallout. First visits and wilderness encounters instead use
+    // the in-game marker release path after all viewport conversions.
+    long input(long original){
+        if(entry==Idle)return original;
         auto* from=lookup(source());
-        if(!from || !ui.surface.ready() || moving()){entry=0;return;}
-        if(entry==3){
-            entry=0;ui.lock=false;ui.hide(source());ui.dirty=true;center();return;
+        if(!from || !ui.surface.ready() || moving() || int(world::WorldMapCurrArea)!=entryArea ||
+           world::game_user_wants_to_quit){resetEntry();return original;}
+        if(entry!=Requested){
+            if(diagnostics)trace("map resumed state="+num(entry)+" moving="+num(moving()));
+            resetEntry();map.update();center();
+            return original;
         }
-        if(entry==1)game::wmInterfaceCenterOnParty();
-        int x=22+pos().x-world::wmWorldOffsetX,y=21+pos().y-world::wmWorldOffsetY;
-        if(x<22 || x>=from->width || y<21 || y>=from->height){
-            entry=0;ui.message(tr("Вернитесь к отряду","Return to your party"));return;
+        if(TownPicker::city(entryArea)){
+            if(!townRouting){resetEntry();fallback();return original;}
+            entry=Submitted;lastStep=nowMs();
+            if(diagnostics)trace("town command area="+num(entryArea));
+            return 't';
         }
-        game::mouse_set_position(from->wRect.left+x,from->wRect.top+y);
-        world::mouse_buttons=entry==1?1:16;
-        if(entry==2){
-            ui.lock=true;ui.events.clear();game::win_hide(ui.surface.id);ui.reveal();
+        if(!markerRouting){resetEntry();fallback();return original;}
+        entry=Marker;lastStep=nowMs();
+        return -1;
+    }
+    bool releaseMarker(){
+        if(entry!=Marker)return false;
+        if(world::game_user_wants_to_quit || moving() || int(world::WorldMapCurrArea)!=entryArea ||
+           !lookup(source()) || !ui.surface.ready() || !map.valid(pos().x,pos().y)){
+            resetEntry();return false;
         }
-        ++entry;
+        if(diagnostics)trace("enter party marker area="+num(entryArea)+" at "+statsPair(pos().x,pos().y));
+        world::setInt(markerPressed)=1;
+        entry=Submitted;releasing=true;lastStep=nowMs();return true;
+    }
+    bool openTown(){
+        if(entry==Choosing)return true;
+        if(entry==Returning){entry=Choosing;ui.dirty=true;return true;}
+        if(entry!=Submitted || !town.begin(entryArea))return false;
+        entry=Choosing;typing=false;
+        if(diagnostics)trace("town entrances="+num(int(town.doors.size())));
+        return true;
+    }
+    int townAction(){
+        if(entry!=Choosing || world::game_user_wants_to_quit)return 27;
+        int out=town.result();
+        if(out>=0){
+            if(diagnostics)trace("town choice="+num(out));
+            entry=Returning;lastStep=nowMs();
+        }
+        return out;
     }
     void panTo(int x,int y) {
         if(!sliding)origin=focus;
@@ -128,9 +170,13 @@ struct WorldView final:View {
         clamp();
     }
     void tick(DWORD now)override{
-        if(ui.dragging && ui.downButton==0 && chart.inside(ui.downX,ui.downY))panTo(ui.mx,ui.my);
+        if(entry==Idle && ui.dragging && ui.downButton==0 && chart.inside(ui.downX,ui.downY))panTo(ui.mx,ui.my);
         else sliding=false;
-        if(entry && now-lastStep>1200){entry=0;ui.message(tr("Выбор входа недоступен. F8 открывает старую карту.","Entrance selection unavailable. F8 opens the original map."));}
+        if(entry==Choosing)return;
+        if(entry!=Idle && now-lastStep>2000){
+            resetEntry();
+            ui.message(tr("Выбор входа недоступен. F8 открывает старую карту.","Entrance selection unavailable. F8 opens the original map."));
+        }
         if(now-lastUpdate<65)return;
         lastUpdate=now;
         auto p=pos();
@@ -146,6 +192,7 @@ struct WorldView final:View {
         }
     }
     void key(Event e)override{
+        if(entry==Choosing){town.key(e.code);return;}
         if(entry)return;
         if(typing && e.code==DIK_RETURN && !query.empty()){
             auto found=list();
@@ -170,6 +217,7 @@ struct WorldView final:View {
         }
     }
     void click(Act a,Event e,bool twice)override{
+        if(entry==Choosing){town.click(a,e.code!=0,twice);return;}
         if(entry)return;
         if(filterClick(a,query,typing)){first=0;return;}
         if(e.code){clearPlan();return;}
@@ -197,14 +245,28 @@ struct WorldView final:View {
             lastTap={e.x,e.y};
         }
     }
-    void scroll(Act,int n)override{if(chart.inside(ui.mx,ui.my))zoomBy(-n);else first+=n;}
+    void scroll(Act,int n)override{
+        if(entry==Choosing){town.step(n);return;}
+        if(!entry){if(chart.inside(ui.mx,ui.my))zoomBy(-n);else first+=n;}
+    }
     void drag(Act,Act,Event e)override{
-        if(!chart.inside(ui.downX,ui.downY))return;
+        if(entry || !chart.inside(ui.downX,ui.downY))return;
         panTo(e.x,e.y);sliding=false;
     }
     void drawChart();
     void draw()override;
 };
 WorldView worldView;
-void worldInput(){if(current==&worldView)worldView.input();}
+long __stdcall worldInput(long original){
+    return current==&worldView?worldView.input(original):original;
+}
+// This poll belongs exclusively to wmTownMapFunc. The engine still validates
+// the requested entrance and uses its own tile, elevation and direction.
+long __stdcall townInput(){
+    if(current!=&worldView)return game::get_input();
+    if(!worldView.openTown()){fallback();return game::get_input();}
+    game::get_input();
+    if(current!=&worldView || world::game_user_wants_to_quit)return 27;
+    return worldView.townAction();
+}
 } // namespace refit

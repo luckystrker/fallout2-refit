@@ -39,8 +39,16 @@ void aimed(){
     check(photo!=-1,"Called-shot art");
     auto& frame=sprites.get(photo);
     target.patch(frame,{0,0,170,225},{168,31,170,225});
+    target.fill({315,38,23,8},amber); // long native label intruding on the picture
     target.scaleTo(lookup(win)->surface,504,309);
+    auto oldFid=a.target->artFid;a.target->artFid=photo&4095;
     beginView(Screen::Aim);show("aim");
+    for(int i=0;i<8;i++)check(a.junction[i]>70+(i%4)*70 && a.junction[i]<112+(i%4)*70,
+        "Each target row has its own connected lead");
+    check(a.figure.data==frame.data,"Use the original silhouette without printed-over text");
+    a.target->artFid=oldFid;
+    check(Str(a.attackVerb(1))==tr("Удар","Strike") && Str(a.attackVerb(2))==a.attackVerb(1) &&
+        Str(a.attackVerb(3))==tr("Бросок","Throw") && Str(a.attackVerb(4))==tr("Выстрел","Fire"),"Contextual aimed attack");
     int parts[]={0,6,2,4,3,7,1,5};
     for(int n=0;n<8;++n){
         ui.lock=false;a.result=-1;

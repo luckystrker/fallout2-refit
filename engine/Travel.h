@@ -99,17 +99,22 @@ struct Geography {
         int dx=goal.x-start.x,dy=goal.y-start.y;
         r.distance=int(std::lround(std::hypot(dx,dy)/5.0));
         int pixels=std::max(std::abs(dx),std::abs(dy));
-        double effort=0;
+        // The walking routine advances a persistent four-step counter before
+        // testing terrain. The same route can cost one tick more when started
+        // on a different phase. Read it without advancing the actual clock.
+        int phase=limit(world::getInt(0x51DEAC),0,4),effort=0;
         for(int i=0;i<pixels;++i){
             // Match the native line's cross-axis step at the half-pixel.
             auto at=[&](int d){return ((std::abs(d)*i+pixels/2)/pixels)*(d<0?-1:1);};
             auto c=cell(start.x+at(dx),start.y+at(dy));
             if(!c.state)r.unknown=true;
-            effort+=4.0/(5-c.cost);
+            // Unknown ground stays at the neutral estimate. Never look up
+            // undiscovered difficulty or encounter data for a preview.
+            do{phase=phase%4+1;++effort;}while(phase<limit(c.cost,1,4));
         }
         bool car=driving(),tach=globalValue(439)!=0,upgrade=globalValue(455)!=0,super=globalValue(456)!=0;
         int speed=car?4+int(tach)+int(upgrade)+3*int(super):1;
-        int ticks=int(std::ceil(effort/speed-0.0001));
+        int ticks=(effort+speed-1)/speed;
         int perk=limit(game::perk_level(player(),43),0,3);
         double multiplier=sfall::RefitTravelTime();
         if(!std::isfinite(multiplier) || multiplier<0)multiplier=1;

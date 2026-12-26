@@ -114,38 +114,51 @@ struct AimView final :View {
             names[i]=aimCaption(label(text),i);
         }
         figure={};
-        // Use the silhouette selected by the engine, including modded
-        // aliases. The engine's background and side buttons are never copied.
-        auto* w=lookup(native);
-        if(w && w->surface && w->width==504 && w->height==309){
-            figure.width=170;figure.height=225;figure.data.resize(170*225);
-            for(int y=0;y<225;++y)std::memcpy(figure.data.data()+170*y,w->surface+(31+y)*504+168,170);
-        }
+        // Ask the art manager for the same called-shot picture and alias.
+        // The native window may already have long translated hit labels
+        // printed over the right edge of the image.
+        const auto& diagram=sprites.get(game::art_id(1,target->artFid&0xfff,64,0,0));
+        if(diagram.width==170 && diagram.height==225)figure=diagram;
         c.metal({16,57,696,282});
         c.plate({240,57,248,282});
         Byte glass=figure.data.empty()?black:figure.data[figure.width*12+8];
         c.fill({247,63,233,268},glass);
         c.rim({246,62,235,270},ink,ash);
-        static const int defaultY[]={95,110,186,284,146,204,186,284};
-        for(int i=0;i<8;++i){
-            bool right=i>=4;
-            int y=defaultY[i],best=400;
-            if(!figure.data.empty())for(int scan=2;scan<figure.height-2;++scan){
-                int run=0;
-                for(int j=0;j<7;++j)if(figure.data[scan*figure.width+(right?figure.width-j-1:j)]!=glass)++run;
-                int pixelY=73+(scan*248+figure.height-1)/figure.height;
-                if(run>=5 && std::abs(defaultY[i]-pixelY)<best){best=std::abs(defaultY[i]-pixelY);y=pixelY;}
-            }
-            junction[i]=y;
-            c.line(right?457:247,y,right?479:269,y,green);
-        }
         if(!figure.data.empty())
             c.patch(figure,{0,0,170,225},{270,73,187,248});
         else c.fit(bodyArt(target),{272,76,184,242},220,3);
+        // Four independent wires on either side. Some creatures' leads stop
+        // several pixels short of the image border. Match locally to avoid
+        // borrowing the next row's junction, then bridge just that gap.
+        static const int defaultY[]={89,162,231,303};
+        for(int i=0;i<8;++i){
+            const bool right=i>=4;
+            const int row=defaultY[i%4];
+            int y=row,gap=0,best=19;
+            if(!figure.data.empty())for(int scan=2;scan<figure.height-2;++scan){
+                int pixelY=73+(scan*248+figure.height-1)/figure.height;
+                int distance=std::abs(row-pixelY);
+                if(distance>=best)continue;
+                int run=0;
+                for(int j=0;j<13;++j){
+                    int x=right?figure.width-j-1:j;
+                    run=figure.data[scan*figure.width+x]!=glass?run+1:0;
+                    if(run<3)continue;
+                    best=distance;y=pixelY;gap=(j-2)*187/figure.width+1;break;
+                }
+            }
+            junction[i]=y;
+            c.line(right?457-gap:247,y,right?479:269+gap,y,green);
+        }
         c.screw(249,62);c.screw(463,62);c.screw(249,315);c.screw(463,315);
         for(int side=0;side<2;++side){
             c.glass({side?480:17,56,231,284});
         }
+    }
+    static const char* attackVerb(long type){
+        if(type==4)return tr("Выстрел","Fire");
+        if(type==3)return tr("Бросок","Throw");
+        return tr("Удар","Strike");
     }
     void draw()override{
         auto& c=canvas();
@@ -182,7 +195,8 @@ struct AimView final :View {
         ui.keycap({19,347,142,36},{Verb::Close},tr("Отмена","Cancel"),tr("Отмена    [Esc]","Cancel    [Esc]"));
         c.slit({169,348,375,34});
         c.text({180,349,353,32},hand.name+"    /    "+num(cost)+tr(" ОД"," AP"),soft,1);
-        ui.push({551,347,156,36},{Verb::AimPart,chosen,1},tr("Выстрел","Fire"),tr("Выбрать    [Enter]","Select    [Enter]"));
+        auto subtype=hand.it?game::item_w_subtype(hand.it,hand.current().hit):1;
+        ui.push({551,347,156,36},{Verb::AimPart,chosen,1},attackVerb(subtype),tr("Выбрать    [Enter]","Select    [Enter]"));
     }
     void choose(int n){if(result<0 && unsigned(n)<8){select=n;result=n;ui.lock=true;}}
     void close()override{result=27;ui.lock=true;}
@@ -234,7 +248,7 @@ long __stdcall shotScreen(){
         view.target=reinterpret_cast<Obj*>(world::getInt(0x56D370));
         view.native=world::getInt(0x56D374);
         if(!view.available())return game::get_input();
-        deck.leave();view.open=true;startScreen(Screen::Aim);
+        deck.leave(true);view.open=true;startScreen(Screen::Aim);
         if(current!=&view){view.skip=true;view.open=false;return game::get_input();}
     }
     auto original=game::get_input();
@@ -243,14 +257,16 @@ long __stdcall shotScreen(){
     if(view.result<0)return -1;
     int result=view.result;
     view.open=false;view.captured=0;view.target=nullptr;
+    if(diagnostics)trace("aim result="+num(result));
     detach(false);
     return result;
 }
+REFIT_INPUT_POLL(shotPoll,shotScreen)
 void installAim(){
     if(atCall(0x42645D,fo::funcoffs::print_tohit_) && atCall(0x4264EA,fo::funcoffs::print_tohit_) &&
         atCall(0x426578,fo::funcoffs::get_input_)){
         sfall::HookCalls(shotMeterCall,{0x42645D,0x4264EA});
-        sfall::HookCall(0x426578,shotScreen);
+        sfall::HookCall(0x426578,shotPoll);
     }
 }
 #endif

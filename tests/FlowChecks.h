@@ -62,6 +62,22 @@ void flows(){
     windowActivation(true);frame();
     mouse(0,false);check(fieldInput(-1)==-1,"No delayed inventory after focus returns");
     int beforeSave=deck.pane[Dock::Bar].surface.id;
+    preview::flags=sfall::COMBAT|sfall::PCOMBAT;
+    aimView=AimView{};aimView.native=sourceWindow(504,309);aimView.target=friend1;aimView.captured=255;
+    tactics.numbers.seen[friend1->id]={int(friend1->tile),43};
+    deck.leave(true);aimView.open=true;startScreen(Screen::Aim);frame();
+    check(current==&aimView && deck.frozen && !deck.live && hiddenWindow(world::interfaceWindow) &&
+          deck.pane[Dock::Bar].surface.id==beforeSave && deck.pane[Dock::Bar].areas.empty(),
+          "Passive instruments remain below the aiming window");
+    button(DIK_5);frame();
+    check(aimView.result==4 && ui.lock,"Aimed strike queued in the native poll");
+    aimView.open=false;detach(false);
+    check(deck.frozen && hiddenWindow(world::interfaceWindow) && tactics.numbers.seen.count(friend1->id),
+        "Do not flash the old HUD or lose pre-hit health during the strike");
+    game::win_delete(aimView.native);aimView=AimView{};
+    frame();check(deck.live && !deck.frozen && deck.pane[Dock::Bar].surface.id==beforeSave,
+        "Restore the same strip after the strike");
+    pollMode(0);
     preview::flags=sfall::SAVEGAME;changeMode(preview::flags);
     check(!deck.live && !lens.live && deck.frozen && hiddenWindow(world::interfaceWindow) &&
         deck.pane[Dock::Bar].areas.empty() && !deck.pane.exists(Dock::Crew),
@@ -145,6 +161,11 @@ void flows(){
     pollMode(0);
     check(fieldInput(-1)=='p' && !nextScreenKey && captureMouse(),"Deferred Pip-Boy and held click cannot select scenery");
     mouse(0,false);frame();check(!captureMouse(),"Release former screen's held click");
+    backdrop.open(Screen::Map);
+    check(backdrop.shade.ready() && !hiddenWindow(backdrop.shade.id) &&
+          std::all_of(backdrop.shade.raster.px.begin(),backdrop.shade.raster.px.end(),[](Byte b){return b==black;}),
+          "No old status bar on the world map");
+    backdrop.shade.destroy();
     world::pip_win=sourceWindow(640,480);pollMode(sfall::PIPBOY);
     check(current==&pipView && active() && hiddenWindow(world::pip_win),"Switch to Pip-Boy");
     button(DIK_ESCAPE);frame();check(ui.lock,"Close Pip-Boy");
@@ -200,6 +221,12 @@ void flows(){
     world::main_window=sourceWindow(640,480);
     world::setInt(0x519504)=1;pollMode(0);
     check(current==&titleView && hiddenWindow(world::main_window),"Main menu without loaded player");
+    for(int n=0;n<3;++n){
+        windowActivation(false);game::win_show(world::main_window);game::win_hide(ui.surface.id);
+        windowActivation(true);frame();
+        check(active() && hiddenWindow(world::main_window) && !hiddenWindow(ui.surface.id) && ui.hidden.size()==1,
+            "A late HRP fade-in or focus return cannot cover the active menu");
+    }
     refit::key(DIK_LMENU,true);
     pointAt({Verb::Button,1});mouse(0,true);mouse(0,false);frame();
     check(titleInput()=='n' && ui.lock && !preview::tapped,"Main menu never emits an Alt chord");

@@ -120,6 +120,8 @@ foreach ($id in $checks.Keys) {
     $target=$id+5+[BitConverter]::ToInt32($exe,$index+1)
     if ($exe[$index] -ne 232 -or $target -ne $names[$checks[$id]]) { throw ('Unexpected 0x{0:X} {1}' -f $id,$checks[$id]) }
 }
+$mapCoords=[BitConverter]::ToString($exe,(Get-RefitSectionPosition 0x4BFE89),14)
+if ($mapCoords -ne '01-EF-8B-6C-24-04-01-C5-83-EF-16-83-ED-15') { throw 'World map coordinate layout changed' }
 $endTurn=[BitConverter]::ToString($exe,(Get-RefitSectionPosition 0x422870),9)
 if ($endTurn -ne '83-3D-9C-D3-56-00-00-7E-2F') { throw 'Combat turn check failed' }
 $quests=@(Get-Content "$base/DATA/DATA/quests.txt" -Encoding 1251 | Where-Object { $_ -match '^\s*\d+\s*,' })

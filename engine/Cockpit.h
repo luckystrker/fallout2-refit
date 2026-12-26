@@ -30,11 +30,11 @@ struct Cockpit {
         original=-1;saved=nullptr;
     }
     void leave(bool snapshot=false){
-        // Quick saves can run synchronously between polls. Keep just the
-        // passive bar until play resumes, without input, map or actor handles.
+        // An immediate save or a called shot can run synchronously between
+        // polls. Keep only the passive bar and numeric combat history.
         frozen=snapshot && (live || frozen) && !off && !hidden && original>0 && pane.exists(Dock::Bar);
         if(live && !off)backdrop.remember(pane,hidden);
-        trail.reset();objectsMenu.reset(pane);tactics.reset();camera.cancel();
+        trail.reset();objectsMenu.reset(pane);tactics.reset(frozen);camera.cancel();
         foldButtons();crew.close(pane);pane.clear(frozen);
         if(!frozen)restore();
         live=false;owner={};swallow=false;
@@ -287,6 +287,7 @@ struct Cockpit {
     void update(bool inField){
         swallow=false;
         if(frozen){
+            if(ui.kind==Screen::Aim)return;
             if(!inField && !saveView.picking &&
                 (sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))==sfall::SAVEGAME)return;
             frozen=false;

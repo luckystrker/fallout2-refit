@@ -61,6 +61,7 @@
 #include "Terrain.h"
 #include "LocalMap.h"
 #include "Travel.h"
+#include "TownPicker.h"
 #include "Wasteland.h"
 #include "WorldScreen.h"
 #include "Catalog.h"

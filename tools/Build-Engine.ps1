@@ -119,7 +119,8 @@ Edit-RefitSource Modules/SpeedPatch.cpp @(
 Edit-RefitSource Modules/MainLoopHook.cpp @(
     @('#include "MainLoopHook.h"','#include "MainLoopHook.h"' + $nl + '#include "../Bridge.h"'),
     @('call fo::funcoffs::get_input_;','call fo::funcoffs::get_input_;' + $nl +
-      '        push edx;' + $nl + '        push eax;' + $nl + '        call refit::fieldInput;' + $nl + '        pop edx;')
+      '        push ecx;' + $nl + '        push edx;' + $nl + '        push eax;' + $nl +
+      '        call refit::fieldInput;' + $nl + '        pop edx;' + $nl + '        pop ecx;')
 )
 # Only the outer map loop should handle a town entry. The town selector and
 # encounter dialogs call get_input recursively and must receive normal input.
@@ -157,7 +158,8 @@ Edit-RefitSource Modules/Worldmap.cpp @(
     @('static float scriptMapMulti = 1.0f;', 'static float scriptMapMulti = 1.0f;' + $nl + 'double RefitTravelTime() { return mapMultiMod * scriptMapMulti; }'),
     @('#include "Worldmap.h"', '#include "Worldmap.h"' + $nl + '#include "../Bridge.h"'),
     @('jmp  fo::funcoffs::get_input_;', 'call fo::funcoffs::get_input_;' + $nl +
-       '        pushad;' + $nl + '        call refit::worldInput;' + $nl + '        popad;' + $nl + '        ret;')
+       '        push ecx;' + $nl + '        push edx;' + $nl + '        push eax;' + $nl +
+       '        call refit::worldInput;' + $nl + '        pop edx;' + $nl + '        pop ecx;' + $nl + '        ret;')
 )
 # Let the original sfall price hook calculate the final offer prices. A sale
 # to a party inventory still uses the player as negotiator, independent of bag.

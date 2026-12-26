@@ -64,6 +64,7 @@ void WorldView::draw(){
     c.text({panel.x+97,17,panel.w-97,29},tr("КАРТА МИРА","WORLD MAP"),brass,1,true);
     c.text({panel.x+99,51,panel.w-101,22},now.date()+"  "+now.time(),green,1);
     c.text({panel.x+99,77,panel.w-101,22},car?tr("Бак   ","Fuel   ")+num(game::wmCarGasAmount()/800)+"%":(moving()?tr("В пути","Traveling"):tr("Пешком","On foot")),amber,1);
+    if(entry==Choosing || entry==Returning){town.draw(chart,panel);return;}
     tubeSearch({x,y,w,26},0,query,typing,tr("Город","Town"));
     y+=32;
     auto towns=list();
@@ -90,11 +91,8 @@ void WorldView::draw(){
     {
         Font f(103);c.text({x,y+3,w,29},upper(title),green,1);
     }
-    int known=place?services(place->id):0;
-    Str labels;
-    for(int n=Shop;n<=Inn;++n)if(known&(1<<n)){if(!labels.empty())labels+=" / ";labels+=placeTypes[n];}
     c.text({x,y+31,w,21},place?tr("Активных заданий   ","Active quests   ")+num(quests.count(place->id)):tr("За пределами города","Outside town"),soft,1);
-    c.text({x,y+52,w,20},labels.empty()?(place?tr("Нет известных услуг","No known services"):""):labels,olive,1);
+    c.text({x,y+52,w,20},place?townServices(place->id):"",olive,1);
     y+=77;
     c.line(x,y,x+w-1,y,90);
     if(goal.x>=0 && !here()){

@@ -3,7 +3,7 @@
 namespace scene {
 using namespace refit;
 void worldMap(){
-    static CityRecord info[8]{};
+    CityRecord info[8]{};
     preview::trips=preview::pathfinder=0;
     world::game_global_vars[453]=0;
     world::variables[FO_VAR_Move_on_Car]=0;
@@ -35,6 +35,15 @@ void worldMap(){
     press(DIK_ESCAPE);show("world-list");
     choose({Verb::Select,1,1});show("world-route");
     check(v.selected==1 && preview::trips==0,"Preview only");
+    auto savedCell=v.map.cells[2*(v.map.cols*7)+7];
+    v.map.cells[2*(v.map.cols*7)+7]={2,3};
+    world::setInt(0x51DEAC)=0;
+    check(v.map.forecast({389,138}).minutes==90 && world::getInt(0x51DEAC)==0,
+        "Terrain clock counts each failed walking tick without changing game state");
+    world::setInt(0x51DEAC)=3;
+    check(v.map.forecast({389,138}).minutes==30 && v.map.forecast({390,138}).minutes==120,
+        "Terrain clock wraps from four to one and evaluates each step");
+    v.map.cells[2*(v.map.cols*7)+7]=savedCell;world::setInt(0x51DEAC)=0;
     auto walk=v.map.forecast(v.goal);
     preview::pathfinder=1;auto fast=v.map.forecast(v.goal);
     check(fast.minutes<walk.minutes && !walk.gas,"Pathfinder adjustment");
@@ -70,9 +79,44 @@ void worldMap(){
     orig.wID=1;orig.width=640;orig.height=480;ours.wID=2;
     world::wmBkWin=1;world::num_windows=3;world::window[1]=&orig;world::window[2]=&ours;
     world::window_index[1]=1;world::window_index[2]=2;ui.surface.id=2;ui.surface.owner=&ours;
-    press(DIK_T);worldInput();check(v.entry==2 && world::mouse_buttons==1 && preview::mx==205,"Town entry down");
-    worldInput();check(v.entry==3 && ui.lock && world::mouse_buttons==16,"Town entry release");
-    worldInput();check(!v.entry && !ui.lock,"Cancelled town picker restores chart");
+    orig.wRect.left=80;orig.wRect.top=60;
+    townRouting=markerRouting=true;
+    int trips=preview::trips;
+    check(worldInput(333)==333,"Discard no input in normal travel");
+    preview::mx=39;preview::my=21;world::mouse_buttons=0;
+    press(DIK_T);worldInput();
+    check(v.entry==v.Marker && v.releaseMarker() && v.entry==v.Submitted && !v.releaseMarker() &&
+        !ui.lock && !world::mouse_buttons && preview::mx==39 && preview::my==21 &&
+        world::getInt(v.markerPressed)==1,"A single visit without moving the cursor or sending a mouse event");
+    world::In_WorldMap=1;worldInput();
+    check(!v.entry && !ui.lock && !world::getInt(v.markerPressed),"Refused entrance never locks input");
+    world::In_WorldMap=0;
+    auto& city=info[2];city.visited=2;city.entrances=5;city.mapFid=artBase+158;
+    int doors[5][4]={{1,309,203,11},{0,155,264,12},{1,-1,-1,14},{1,292,315,15},{0,-1,-1,17}};
+    for(int n=0;n<5;++n)for(int j=0;j<4;++j)city.entrance[n][j]=doors[n][j];
+    preview::messages[{19,220}]=tr("Центр города","Downtown");
+    preview::messages[{19,223}]=tr("Пещеры охотников","Trapper caves");
+    world::mouse_buttons=0;preview::mx=17;preview::my=42;
+    press(DIK_T);check(worldInput()=='t' && v.entry==v.Submitted && !world::mouse_buttons &&
+        !world::getInt(v.markerPressed) && preview::mx==17 && preview::my==42,
+        "A discovered town enters by command without a cursor jump");
+    check(townInput()==-1 && v.entry==v.Choosing && v.town.doors.size()==2,"Expose only discovered entrances");
+    check(v.town.doors[0].name==tr("Центр города","Downtown") &&
+        v.town.doors[1].name==tr("Пещеры охотников","Trapper caves"),"Entrance names come from WORLDMAP.MSG");
+    show("world-town");
+    choose({Verb::Entrance,1});check(townInput()==-1 && v.town.cursor==1,"Selection precedes confirmation");
+    choose({Verb::Confirm});check(townInput()=='4',"Visible second row resolves to native fourth entrance");
+    worldInput();check(!v.entry && !ui.lock,"Return from picker keeps chart interactive");
+    press(DIK_T);worldInput();townInput();press(DIK_ESCAPE);
+    check(townInput()==27,"Cancel town selection");worldInput();
+    press(DIK_T);worldInput();townInput();press(DIK_2);
+    city.entrance[3][0]=0;check(townInput()==27,"Closed entrance checked again before entering");
+    worldInput();press(DIK_T);worldInput();townInput();show("world-one-door");
+    choose({Verb::Entrance,0,1});check(townInput()=='1',"Choose using a discovered map marker");
+    worldInput();
+    check(!ui.lock && !v.entry && preview::trips==trips,"Town selection never starts a walk");
+    world::mouse_buttons=0;world::setInt(v.markerPressed)=0;
+    townRouting=markerRouting=false;
     ui.surface.id=-1;ui.surface.owner=nullptr;world::num_windows=0;
     world::window[1]=world::window[2]=nullptr;world::wmAreaInfoList=0;
     world::variables[FO_VAR_Move_on_Car]=0;
