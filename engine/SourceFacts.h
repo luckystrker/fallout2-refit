@@ -47,7 +47,7 @@ struct SourceFacts {
         if(!actual)return;
         SourceFacts facts;
         auto rank=[&](int id,int value){
-            if(ranks[id]>0)facts.add(label(game::perk_name(id)),value);
+            if(ranks[id]>0)facts.add(perkTitle(id),value);
         };
         if(n==6 || n==7){
             rank(fo::PERK_medic,10);rank(fo::PERK_vault_city_training_perk,5);

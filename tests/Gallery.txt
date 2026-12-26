@@ -16,6 +16,9 @@ comparison|Сравнение оружия|Weapon comparison
 +|Отряд|Party
 sheet|Персонаж|Character
 traits|Особенности|Traits
+awards|Способности|Perks
+gain-str|Бонус к силе|Strength bonus
+counters|Статистика боя|Kill counters
 fast-shot|Быстрый выстрел|Fast Shot
 sulik|Карточка спутника|Companion
 behavior|Поведение в бою|Combat behavior

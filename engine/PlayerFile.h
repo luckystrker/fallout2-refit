@@ -35,6 +35,7 @@ struct CharacterCard {
     }
 };
 } // namespace refit
+#include "AwardTerms.h"
 #include "SourceFacts.h"
 namespace refit {
 struct PlayerFile {
@@ -58,7 +59,7 @@ struct PlayerFile {
     }
     void countPerk(Card& card,int n,int mod)const{
         if(n<0 || n>=fo::PERK_count || !ranks[n])return;
-        Str reason=label(game::perk_name(n));
+        Str reason=perkTitle(n);
         if(!reason.empty())card.change(reason,mod);
     }
     void currentBonuses(Card& info,int n)const{
@@ -147,10 +148,10 @@ struct PlayerFile {
         for(int n=0;n<fo::PERK_count;++n){
             ranks[n]=game::perk_level(who,n);
             if(ranks[n]<=0)continue;
-            Str name=label(game::perk_name(n));
+            Str name=perkTitle(n);
             if(name.empty())continue;
             bool dependency=(n>=53 && n<=57)||n==70||n==71;
-            Card line={Card::Perk,n,int(game::perk_skilldex_fid(n)),name,dependency?"":num(ranks[n]),label(game::perk_description(n)),dependency?red:green};
+            Card line={Card::Perk,n,int(game::perk_skilldex_fid(n)),name,dependency?"":num(ranks[n]),perkHelp(n),dependency?red:green};
             auto& info=activePerk(n);
             if(info.stat>=0 && info.stat<fo::STAT_real_max_stat)
                 line.change(statName(info.stat),info.statMod*ranks[n]);
@@ -204,7 +205,7 @@ struct PlayerFile {
                     source.change(statName(17+n),a.damageThreshold[n]);
                     source.change(statName(24+n),a.damageResistance[n]);
                 }
-                if(a.perk>=0 && a.perk<fo::PERK_count)source.note(label(game::perk_name(a.perk)),{},cream);
+                if(a.perk>=0 && a.perk<fo::PERK_count)source.note(perkTitle(a.perk),{},cream);
             }
         }
         int safe=0;
@@ -295,10 +296,21 @@ struct PlayerFile {
         for(int i=7;i<=32;++i)if(i!=10)groups[StatsList].push_back(attribute(i));
         explainTalents();effects();
         reputation();
-        for(int i=0;i<fo::KILL_TYPE_count;++i)if(int n=game::critter_kill_count(i);n>0){
-            groups[Kills].push_back({Card::Kill,i,46,label(game::critter_kill_name(i)),num(n),label(game::critter_kill_info(i))});
+        std::array<int,fo::KILL_TYPE_count> counts{};
+        long long total=0;
+        for(int i=0;i<fo::KILL_TYPE_count;++i){
+            counts[i]=game::critter_kill_count(i);
+            if(counts[i]>0)total+=counts[i];
         }
-        std::sort(groups[Kills].begin(),groups[Kills].end(),[](auto& a,auto& b){return std::atoi(a.amount.c_str())>std::atoi(b.amount.c_str());});
+        for(int i=0;i<fo::KILL_TYPE_count;++i)if(counts[i]>0){
+            Card counter={Card::Kill,i,46,killTitle(i),num(counts[i]),killHelp(i)};
+            counter.note(tr("Всего за игру","Total kills"),std::to_string(total),soft);
+            int percent=int((100LL*counts[i]+total/2)/total);
+            counter.note(tr("Доля категории","Share of total"),percent?num(percent)+"%":"<1%");
+            groups[Kills].push_back(std::move(counter));
+        }
+        std::stable_sort(groups[Kills].begin(),groups[Kills].end(),
+            [&](auto& a,auto& b){return counts[a.id]>counts[b.id];});
     }
 };
 } // namespace refit

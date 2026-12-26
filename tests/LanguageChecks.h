@@ -47,6 +47,18 @@ void checkTextTables(){
             check(!partName(entry.values.ru,j).empty() && !partName(entry.values.en,j).empty(),"Option choice "+statsPair(i,j));
         }
     }
+    check(perkTitle(-1).empty() && perkHelp(fo::PERK_count).empty() && killTitle(-1).empty() &&
+        killHelp(fo::KILL_TYPE_count).empty(),"Bounds for character labels");
+    for(int n=0;n<fo::PERK_count;++n){
+        check(!perkTitle(n).empty() && !usesCyrillic(perkTitle(n)) && !perkHelp(n).empty() &&
+              !usesCyrillic(perkHelp(n)),"English award on Cyrillic data "+num(n));
+    }
+    for(int n=0;n<fo::KILL_TYPE_count;++n)check(!killTitle(n).empty() && !usesCyrillic(killTitle(n)) &&
+        !killHelp(n).empty() && !usesCyrillic(killHelp(n)),"English kill counter "+num(n));
+    auto modded=world::perk_data[0];modded.name="Другая награда";modded.description="Правила сценария";
+    sfall::customAward=&modded;
+    check(perkTitle(0)==modded.name && perkHelp(0)==modded.description,"Keep sfall award overrides intact");
+    sfall::customAward=nullptr;
     for(int n=0;n<fo::TRAIT_count;++n)check(!traitTitle(n).empty() && !usesCyrillic(traitTitle(n)) &&
         !traitHelp(n).empty() && !usesCyrillic(traitHelp(n)) && !usesCyrillic(startingTraits[n].area()),
         "English trait card "+num(n));
@@ -99,6 +111,17 @@ void matchedScreens(){
     choose({Verb::Select,1});show("fast-shot");
     check(recordView.picked()->title==traitTitle(fo::TRAIT_fast_shot) && !recordView.picked()->explanation.empty(),
         "Trait with no numeric stat adjustment");
+    choose({Verb::Select,2});show("awards");
+    check(recordView.picked()->title==perkTitle(0) && recordView.picked()->explanation==perkHelp(0),
+        "Character award uses the visible UI language");
+    choose({Verb::Select,3});show("gain-str");
+    check(recordView.picked()->title==perkTitle(84) && !recordView.picked()->facts.empty(),
+        "The stat breakdown uses the same award name as the perk card");
+    choose({Verb::Group,PlayerFile::Kills});show("counters");
+    check(recordView.picked()->title==killTitle(7) && recordView.picked()->amount=="12",
+        "Translated counter retains the same total");
+    auto& stats=recordView.picked()->facts;
+    check(stats.size()==2 && stats[0].number=="22" && stats[1].number=="55%","One total across categories");
     world::pc_trait[1]=-1;
     beginView(Screen::Journal);show("quests");pipView.switchTo(3);show("alarm");
     if(!townForChecks.objects.empty()){
@@ -194,6 +217,15 @@ void languages(){
     settings.defaults();settings.apply();
     check(gameEnglish && uiEnglish,"Detect English without OS locale");
     setLocale(Russian);
+    for(int n=0;n<fo::PERK_count;++n){
+        auto old=world::perk_data[n];
+        world::perk_data[n].name=perkCaptions[n].name.en;
+        world::perk_data[n].description=perkCaptions[n].help.en;
+        check(usesCyrillic(perkTitle(n)) && usesCyrillic(perkHelp(n)),"Russian perk on English data "+num(n));
+        world::perk_data[n]=old;
+    }
+    for(int n=0;n<fo::KILL_TYPE_count;++n)check(usesCyrillic(killLabels[n]()) &&
+        usesCyrillic(killHelp(n)),"Russian kill counter "+num(n));
     for(int n=0;n<fo::TRAIT_count;++n){
         auto old=world::trait_data[n];
         world::trait_data[n].name=startingTraits[n].name.en;
@@ -207,8 +239,7 @@ void languages(){
     setLocale(AutoLocale);
     localizedNames();
     world::trait_data[15].name="Gifted";
-    world::perk_data[0].name="Awareness";
-    world::perk_data[84].name="Gain Strength";
+    // Keep the installed perk and kill data intact even in the English pass.
     check(formatDate(1,8,2241)=="Aug 01 2241","Local date format");
     preview::latinOnly=true;
     beginView(Screen::Inventory);show("inventory");

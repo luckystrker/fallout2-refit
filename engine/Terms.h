@@ -3,7 +3,7 @@
 namespace refit {
 // Prefer the current translation and any modded captions supplied by the
 // engine. Provide a short equivalent for the other UI language. Object names,
-// story text, dialogue, perks and any custom anatomy belong to game data.
+// story text, dialogue, custom awards and any custom anatomy belong to game data.
 Str term(const char* source,const Phrase& fallback){
     auto native=label(source);
     if(!native.empty() && usesCyrillic(native)!=uiEnglish)return native;
