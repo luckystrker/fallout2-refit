@@ -120,6 +120,11 @@ foreach ($id in $checks.Keys) {
     $target=$id+5+[BitConverter]::ToInt32($exe,$index+1)
     if ($exe[$index] -ne 232 -or $target -ne $names[$checks[$id]]) { throw ('Unexpected 0x{0:X} {1}' -f $id,$checks[$id]) }
 }
+$roofMask=[BitConverter]::ToString($exe,(Get-RefitSectionPosition 0x44CF04),5)
+if ($roofMask -ne 'A1-AC-10-66-00' -or $names['square_num_roof_'] -ne 0x4B1F4C -or
+    $names['square_roof_intersect_'] -ne 0x4B2B10 -or $names['obj_intersects_with_'] -ne 0x48C340) {
+    throw 'Roof and cursor layout changed'
+}
 $mapCoords=[BitConverter]::ToString($exe,(Get-RefitSectionPosition 0x4BFE89),14)
 if ($mapCoords -ne '01-EF-8B-6C-24-04-01-C5-83-EF-16-83-ED-15') { throw 'World map coordinate layout changed' }
 $endTurn=[BitConverter]::ToString($exe,(Get-RefitSectionPosition 0x422870),9)
@@ -127,4 +132,4 @@ if ($endTurn -ne '83-3D-9C-D3-56-00-00-7E-2F') { throw 'Combat turn check failed
 $quests=@(Get-Content "$base/DATA/DATA/quests.txt" -Encoding 1251 | Where-Object { $_ -match '^\s*\d+\s*,' })
 $towns=@(Get-Content "$base/DATA/DATA/city.txt" -Encoding 1251 | Where-Object { $_ -match '^\s*world_pos\s*=' })
 if (!$quests.Count -or !$towns.Count) { throw 'RP data files missing' }
-Write-Host "PASS  Installed copy, $(1+$checks.Count) engine locations, $($quests.Count) quests and $($towns.Count) locations"
+Write-Host "PASS  Installed copy, $(2+$checks.Count) engine locations, $($quests.Count) quests and $($towns.Count) locations"

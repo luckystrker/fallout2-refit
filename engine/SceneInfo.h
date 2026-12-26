@@ -11,11 +11,26 @@ bool inLocation(){
 bool shown(Obj* p) {
     return p && validHex(p->tile) && p->elevation==floorNo() && !(unsigned(p->flags)&fo::ObjectFlag::Hidden);
 }
+// The native cursor ignores an opaque roof inside the transparent area
+// surrounding the player. Sample in unscaled game coordinates, not the lens.
+constexpr DWORD roofCutoutAddress=0x6610AC;
+bool behindRoof(int x,int y){
+    int floor=floorNo();
+    if(unsigned(floor)>=3 || !world::square[floor])return false;
+    // The game's roof hit test does not validate its tile at map edges.
+    if(unsigned(game::square_num_roof(x,y,floor))>=10000)return false;
+    if(!game::square_roof_intersect(x,y,floor))return false;
+    auto* hole=reinterpret_cast<Obj*>(world::getInt(roofCutoutAddress));
+    return !hole || !game::obj_intersects_with(hole,x,y);
+}
 bool onScreen(Obj* p) {
     if(!shown(p))return false;
     fo::BoundRect bounds;
     game::obj_bound(p,&bounds);
-    return bounds.offx>=0 && bounds.x<screenW() && bounds.offy>=0 && bounds.y<screenH();
+    if(bounds.offx<0 || bounds.x>=screenW() || bounds.offy<0 || bounds.y>=screenH())return false;
+    int x=limit((bounds.x+bounds.offx)/2,0,screenW()-1);
+    int y=limit((bounds.y+bounds.offy)/2,0,screenH()-1);
+    return !behindRoof(x,y);
 }
 int sceneryKind(Obj* p) {
     if(!p || p->Type()!=fo::OBJ_TYPE_SCENERY)return -1;

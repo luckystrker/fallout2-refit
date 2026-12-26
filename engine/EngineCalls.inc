@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Additional typed bindings to named engine functions in sfall's FalloutEngine module.
+WRAP_WATCOM_FUNC3(long, square_num_roof, long, x, long, y, long, elevation)
+WRAP_WATCOM_FUNC3(long, square_roof_intersect, long, x, long, y, long, elevation)
+WRAP_WATCOM_FUNC3(long, obj_intersects_with, fo::GameObject*, object, long, x, long, y)
 WRAP_WATCOM_FUNC1(long, do_prefscreen, long, fromTitle)
 WRAP_WATCOM_FUNC1(long, item_cost, fo::GameObject*, item)
 WRAP_WATCOM_FUNC1(long, item_w_is_2handed, fo::GameObject*, item)

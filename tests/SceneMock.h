@@ -4,6 +4,8 @@ namespace preview {
 std::deque<fo::ObjectTable> grid;
 int projectionX=0,projectionY=0;
 int blockAt=-1;
+bool roofOpaque=false,roofHole=false,roofOutside=false;
+int roofChecks=0;
 Obj* stopper=nullptr;
 void locate(Obj* p,int tile,int elevation=0){
     p->tile=tile;p->elevation=elevation;
@@ -32,6 +34,9 @@ long square_num(long x,long y,long) {
     int b=int(std::round((12*x+48*y)/1536.0));
     return 5050+a+100*b;
 }
+long square_num_roof(long x,long y,long el){return roofOutside?-1:square_num(x,y+96,el);}
+long square_roof_intersect(long,long,long){++roofChecks;return roofOpaque;}
+long obj_intersects_with(Obj*,long,long){return roofHole;}
 long make_straight_path_func(Obj*,DWORD,DWORD to,void*,DWORD* out,long,void*) {
     *out=blockAt>=0 && int(to%200)>=blockAt?DWORD(stopper):0;return 0;
 }
