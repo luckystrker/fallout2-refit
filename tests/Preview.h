@@ -175,3 +175,4 @@ DWORD GetLoopFlags(){return preview::flags;}
 #include "WorldMock.h"
 #include "SaveMock.h"
 #include "ArmsMock.h"
+#include "CrewMock.h"

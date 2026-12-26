@@ -8,7 +8,8 @@ enum class Verb {
     Pin, Mark, MarkType, Shortcut, Cancel, Quantity, Minimum, Maximum, Minus, Plus, Confirm,
     More, TakeAll, SellAll, Balance, Deal, Table, Cash, Toggle, Button, Inspect, Scroll, Display,
     Compact, Recipient, TransferTo, AddOffer, Revise, Abort, AcceptLoss, CashLess, CashMore, CashAuto, CashMax, Payment, SubBag, Owner, EmptyTray,
-    Trigger, Attack, Reload, Magazine, Rounds, Indicator, History, LogSize, HotSlot, ClearSlot, Top, Bottom
+    Trigger, Attack, Reload, Magazine, Rounds, Indicator, History, LogSize, HotSlot, ClearSlot, Top, Bottom,
+    Portrait, Order, TeamOrder, TeamMenu, Details, Disposition, SquadPage, Growth
 };
 struct Act {
     Verb v=Verb::None;

@@ -7,7 +7,7 @@ $out=Join-Path $root '.local/visual'
 $null=[IO.Directory]::CreateDirectory($out)
 $game=Join-Path $root ".local/$Profile"
 $art=Join-Path $out "$Profile.bin"
-if ($Refresh -or !(Test-Path $art)) {
+if ($Refresh -or !(Test-Path $art) -or (Get-Item "$PSScriptRoot/ReadArt.ps1").LastWriteTimeUtc -gt (Get-Item $art).LastWriteTimeUtc) {
     & "$PSScriptRoot/ReadArt.ps1" -Game $game -Destination "$art.partial"
     Move-Item -LiteralPath "$art.partial" -Destination $art -Force
 }

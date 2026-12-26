@@ -58,6 +58,18 @@ public static class RefitLocalArt {
                 bw.Write(id);bw.Write(data.Length);bw.Write(data);
             }
             emit(-10,resolve("color.pal"));
+            var types=resolve(@"proto\critters\critters.lst");
+            if(types!=null) {
+                var entries=Encoding.ASCII.GetString(types).Replace("\r","").Split('\n');
+                foreach(var row in entries) {
+                    var file=row.Trim().Split(' ','\t',',',';')[0];
+                    if(!file.EndsWith(".pro",StringComparison.OrdinalIgnoreCase) || Path.GetFileName(file)!=file)continue;
+                    var bytes=resolve(@"proto\critters\"+file);
+                    if(bytes==null || bytes.Length<388 || bytes[0]!=1)continue;
+                    int id=(1<<24)+(bytes[1]<<16)+(bytes[2]<<8)+bytes[3];
+                    emit(-id,bytes);
+                }
+            }
             for(int i=0;i<=4;i++) emit(-100-i,resolve("font"+i+".aaf"));
             foreach(var folder in new []{"intrface","inven","skilldex","critters","tiles","walls","scenery"}) {
                 var dir=@"art\"+folder+@"\";
@@ -70,7 +82,6 @@ public static class RefitLocalArt {
                     var file=rows[i].Trim().Split(' ','\t',',',';')[0];
                     if (file.Length<2 || file.Contains("/") || file.Contains("\\") || file.Contains(":")) continue;
                     if (folder=="critters") {
-                        if (i>90 && !file.ToLower().StartsWith("hm") && !file.ToLower().StartsWith("hf")) continue;
                         file+="aa.frm";
                     }
                     if (i>=4096) break;

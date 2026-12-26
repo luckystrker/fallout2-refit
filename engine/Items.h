@@ -260,6 +260,11 @@ struct Inventory {
     void rebuild();
 };
 Inventory bag;
+int inventoryMember=-1;
+DWORD inventoryRequested=0;
+void requestInventory(Obj* member){
+    inventoryMember=member?member->id:-1;inventoryRequested=nowMs();
+}
 Str statsPair(int x,int y) {return num(x)+"/"+num(y);}
 void itemIcon(const Row& row,Rect r,int scale=100) {
     if (row.it && row.fid>0) canvas().fit(row.fid,r,scale);

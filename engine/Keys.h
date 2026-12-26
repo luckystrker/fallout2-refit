@@ -10,6 +10,7 @@ enum Command {
     Outline, Labels, Expand, Orders, HideHud,
     Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Slot9, Slot10,
     Skill1, Skill2, Skill3, Skill4, Skill5, Skill6, Skill7, Skill8,
+    Gather, Spread, Holster, HealTeam,
     CommandCount
 };
 struct CommandInfo {const char* ini;const char* label;int modern;int classic;int original;};
@@ -60,7 +61,11 @@ constexpr CommandInfo commands[]={
     {"Skill5","Первая помощь",Ctrl+DIK_5,DIK_5,DIK_5},
     {"Skill6","Доктор",Ctrl+DIK_6,DIK_6,DIK_6},
     {"Skill7","Наука",Ctrl+DIK_7,DIK_7,DIK_7},
-    {"Skill8","Ремонт",Ctrl+DIK_8,DIK_8,DIK_8}
+    {"Skill8","Ремонт",Ctrl+DIK_8,DIK_8,DIK_8},
+    {"Regroup","Собраться",Ctrl+DIK_R,DIK_R,0},
+    {"Spread","Рассредоточиться",Ctrl+DIK_X,DIK_X,0},
+    {"Holster","Убрать оружие",Ctrl+DIK_H,DIK_H,0},
+    {"HealTeam","Вылечиться",Ctrl+DIK_F,DIK_F,0}
 };
 static_assert(sizeof(commands)/sizeof(commands[0])==CommandCount,"Command list");
 bool modifier(int k){return k==DIK_LSHIFT || k==DIK_RSHIFT || k==DIK_LCONTROL || k==DIK_RCONTROL || k==DIK_LMENU || k==DIK_RMENU;}
@@ -93,6 +98,30 @@ Str scanName(int k){
 Str chordName(int code){
     return Str(code&Ctrl?"Ctrl+":"")+(code&Shift?"Shift+":"")+(code&Alt?"Alt+":"")+scanName(code&255);
 }
+// Import the physical keys configured in Party Orders. If our preset already
+// uses a key, use an available chord and show it in both editors.
+int configuredOrders[4]={DIK_R,DIK_X,DIK_H,DIK_F};
+void readOrders(){
+    const char* names[]={"RegroupOrderKey","SpreadOrderKey","HolsterOrderKey","HealingOrderKey"};
+    for(int i=0;i<4;++i){
+        auto k=int(GetPrivateProfileIntA("SETTINGS",names[i],commands[Gather+i].classic,".\\party_op.ini"));
+        configuredOrders[i]=(k>0 && k<256 && !modifier(k) && k!=DIK_F8 && k!=DIK_ESCAPE)?k:0;
+    }
+}
+int presetOrder(int i,int profile){
+    int assigned[4]={};
+    for(int j=0;j<=i-Gather;++j){
+        int raw=configuredOrders[j];
+        if(!raw)continue;
+        for(int mod:{0,int(Ctrl),int(Shift),int(Alt),Ctrl+Shift}){
+            int value=raw|mod;bool used=value==(Alt+DIK_F4);
+            for(int k=1;k<Gather;++k)if((profile?commands[k].classic:commands[k].modern)==value){used=true;break;}
+            for(int k=0;k<j;++k)if(assigned[k]==value)used=true;
+            if(!used){assigned[j]=value;break;}
+        }
+    }
+    return assigned[i-Gather];
+}
 struct Bindings {
     int profile=0;
     std::array<int,CommandCount> custom{};
@@ -102,6 +131,7 @@ struct Bindings {
     }
     int get(int i)const{
         if(i<=0 || i>=CommandCount)return 0;
+        if(profile!=2 && i>=Gather)return presetOrder(i,profile);
         return profile==2?custom[i]:profile?commands[i].classic:commands[i].modern;
     }
     Command find(int code,int ignore=0)const{
@@ -122,7 +152,7 @@ struct Bindings {
         profile=2;custom[i]=key;return 0;
     }
     void read(const Str& path){
-        reset(0);
+        readOrders();reset(0);
         for(int i=1;i<CommandCount;++i) {
             int code=GetPrivateProfileIntA("Keys",commands[i].ini,custom[i],path.c_str());
             if(code>=0 && code<2048)custom[i]=code;

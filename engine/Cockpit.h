@@ -4,6 +4,7 @@ namespace refit {
 struct Cockpit {
     FieldWindows pane;
     Dashboard board;
+    CrewPanel crew;
     std::deque<Gesture> pending;
     int original=-1,owner=-1;
     fo::Window* saved=nullptr;
@@ -23,13 +24,14 @@ struct Cockpit {
         original=-1;saved=nullptr;
     }
     void leave(){
-        pane.clear();restore();live=false;owner=-1;swallow=false;
+        crew.close(pane);pane.clear();restore();live=false;owner=-1;swallow=false;
         pending.clear();field.ammoMenu=field.targetSlot=-1;
     }
-    void reset(){leave();off=hidden=false;board=Dashboard{};feed={};}
+    void reset(){leave();off=hidden=false;board=Dashboard{};crew=CrewPanel{};inventoryMember=-1;feed={};}
     bool closePopup(){
         if(field.ammoMenu!=-1){field.ammoMenu=-1;pane.hide(Dock::Ammo);}
         else if(field.targetSlot!=-1)field.targetSlot=-1;
+        else if(crew.close(pane)){}
         else if(logbook.expanded){logbook.expanded=false;pane.hide(Dock::Log);}
         else return false;
         pane.changed=true;return true;
@@ -81,7 +83,8 @@ struct Cockpit {
         if(!useMouse())return false;
         pane.updatePoint();
         int dir=delta>0?-1:1;
-        if(pane.hover==Dock::Ammo)board.offset+=dir;
+        if(crew.scroll(pane.hover,dir)){}
+        else if(pane.hover==Dock::Ammo)board.offset+=dir;
         else if(pane.hover==Dock::Log || pane.over.v==Verb::History || pane.over.v==Verb::Bottom || pane.over.v==Verb::LogSize)
             board.monitor.scroll(dir);
         else return pane.hover!=Dock::None;
@@ -89,6 +92,8 @@ struct Cockpit {
     }
     long run(Gesture g){
         auto a=g.a;
+        if((a.v>=Verb::Portrait && a.v<=Verb::Growth) || (g.drag && g.b.v==Verb::Portrait))
+            return crew.action(pane,g);
         if(g.drag){
             if(a.v==Verb::HotSlot && g.b.v==Verb::HotSlot)swapAssignment(player(),a.n,g.b.n);
             return -1;
@@ -132,6 +137,8 @@ struct Cockpit {
         return -1;
     }
     int command(Command id){
+        if(id==Orders){crew.toggle(pane);return -1;}
+        if(id>=Gather && id<=HealTeam){partyCommand(id);crew.pauseUntil=nowMs()+9000;return -1;}
         if(id==HideHud){
             hidden=!hidden;
             if(hidden){pane.clear();field.ammoMenu=field.targetSlot=-1;}
@@ -201,6 +208,7 @@ struct Cockpit {
         if(!pane.changed && !logbook.changed && nowMs()-drawn<88){pane.hint();pane.showDrag();return;}
         Font f;
         if(!paintBar()){leave();return;}
+        crew.show(pane,barY());
         pane.changed=false;logbook.changed=false;drawn=nowMs();
         pane.hint();pane.showDrag();
     }

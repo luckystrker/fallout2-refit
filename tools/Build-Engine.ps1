@@ -45,7 +45,7 @@ Edit-RefitSource InputFuncs.cpp @(
     @('#include "Modules\HookScripts\Common.h"', '#include "Modules\HookScripts\Common.h"' + $nl + '#include "Bridge.h"'),
     @('if (useScrollWheel) {', 'if (MouseState.lZ && refit::wheel(MouseState.lZ)) MouseState.lZ = 0;' + $nl + '        if (useScrollWheel) {'),
     @('std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));','if (refit::captureMouse()) MouseState.rgbButtons[0] = MouseState.rgbButtons[1] = 0;' + $nl + '        std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));'),
-    @('HookCommon::KeyPressHook(&dxKey,', 'if (refit::key(dxKey,state != 0)) { buf[i].dwOfs = 102; continue; }' + $nl + '                HookCommon::KeyPressHook(&dxKey,')
+    @('HookCommon::KeyPressHook(&dxKey,', 'if (refit::key(dxKey,state != 0)) { keysDown[buf[i].dwOfs] = 0; buf[i].dwOfs = 102; continue; }' + $nl + '                HookCommon::KeyPressHook(&dxKey,')
 )
 # The sfall hooks still validate saving in combat, persist script state and
 # restore addons on load. Refit only chooses the folder, mode and description.

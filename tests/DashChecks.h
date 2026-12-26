@@ -108,7 +108,7 @@ void barActions(){
     check(key(DIK_F8,true) && key(DIK_F8,false) && deck.off && !deck.live,"Native field fallback");
     check(!key(DIK_I,true) && !key(DIK_I,false),"Release native keys to the game");
     key(DIK_F8,true);key(DIK_F8,false);deck.update(true);
-    check(deck.live && !deck.off && world::num_windows==4,"Resume once");
+    check(deck.live && !deck.off && world::num_windows==5 && deck.pane.exists(Dock::Crew),"Resume once");
     preview::flags=0;
     leaveField();
 }

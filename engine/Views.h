@@ -40,6 +40,14 @@ struct BagView final:View {
     bool restoreOnExit()const override{return ui.kind==Screen::Trade;}
     void init()override {
         bag.init();
+        if(ui.kind==Screen::Inventory && inventoryMember!=-1 && nowMs()-inventoryRequested<900){
+            auto group=party();
+            for(int n=0;n<int(group.size());++n)if(group[n]->id==inventoryMember){
+                bag.owner=n;bag.recipient=n?0:(group.size()>1?1:0);
+                break;
+            }
+        }
+        inventoryMember=-1;
         if(exchangeOpen()) {
             bag.focus=1;bag.recipient=0;
             if(ui.kind==Screen::Trade) {

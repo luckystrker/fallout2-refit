@@ -67,5 +67,7 @@
 #include "Instruments.h"
 #include "Dashboard.h"
 #include "FieldWindows.h"
+#include "Companions.h"
+#include "Crew.h"
 #include "Cockpit.h"
 #include "Runtime.h"
