@@ -3,6 +3,8 @@
 
 namespace refit {
 void install();
+void windowActivation(bool focused);
+bool showFieldGuide();
 bool fieldMotion(long dx,long dy,bool middle);
 unsigned char* fieldPixels(long id,unsigned char* surface,long& pitch,long x,long y,long w,long h);
 void worldInput();

@@ -10,7 +10,8 @@ enum Command {
     Outline, Labels, Expand, Orders, HideHud,
     Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Slot9, Slot10,
     Skill1, Skill2, Skill3, Skill4, Skill5, Skill6, Skill7, Skill8,
-    ToggleBelt, Gather, Spread, Holster, HealTeam,
+    ToggleBelt, CyclePointer, OptionsMenu, ControlsHelp, ClockInfo, GamePause, TurnLeft, TurnRight,
+    DimScreen, Brighten, VolumeDown, VolumeUp, Gather, Spread, Holster, HealTeam,
     CommandCount
 };
 struct CommandInfo {const char* ini;const char* label;int modern;int classic;int original;};
@@ -63,6 +64,17 @@ constexpr CommandInfo commands[]={
     {"Skill7","Наука",Ctrl+DIK_7,DIK_7,DIK_7},
     {"Skill8","Ремонт",Ctrl+DIK_8,DIK_8,DIK_8},
     {"ToggleBelt","Быстрые слоты",DIK_Q,0,0},
+    {"Pointer","Сменить режим курсора",DIK_Y,DIK_M,DIK_M},
+    {"Options","Меню игры",DIK_O,DIK_O,DIK_O},
+    {"Help","Справка",DIK_F1,DIK_F1,DIK_F1},
+    {"Time","Показать дату и время",DIK_SLASH,DIK_SLASH,DIK_SLASH},
+    {"Pause","Пауза",Ctrl+DIK_P,Ctrl+DIK_P,Ctrl+DIK_P},
+    {"TurnLeft","Повернуться влево",DIK_COMMA,DIK_COMMA,DIK_COMMA},
+    {"TurnRight","Повернуться вправо",DIK_PERIOD,DIK_PERIOD,DIK_PERIOD},
+    {"Dim","Уменьшить яркость",DIK_MINUS,DIK_MINUS,DIK_MINUS},
+    {"Bright","Увеличить яркость",DIK_EQUALS,DIK_EQUALS,DIK_EQUALS},
+    {"Quieter","Уменьшить громкость",DIK_F2,DIK_F2,DIK_F2},
+    {"Louder","Увеличить громкость",DIK_F3,DIK_F3,DIK_F3},
     {"Regroup","Собраться",Ctrl+DIK_R,DIK_R,0},
     {"Spread","Рассредоточиться",Ctrl+DIK_X,DIK_X,0},
     {"Holster","Убрать оружие",Ctrl+DIK_H,DIK_H,0},
@@ -90,6 +102,7 @@ Str scanName(int k){
         case DIK_LCONTROL:return "Левый Ctrl";case DIK_RCONTROL:return "Правый Ctrl";
         case DIK_F11:return "F11";case DIK_F12:return "F12";case DIK_GRAVE:return "~";
         case DIK_NEXT:return "PgDn";case DIK_PRIOR:return "PgUp";
+        case DIK_COMMA:return ",";case DIK_PERIOD:return ".";case DIK_SLASH:return "/";
         case DIK_MINUS:return "-";case DIK_EQUALS:return "=";
     }
     char name[64]{};
@@ -161,9 +174,19 @@ struct Bindings {
     }
     Str closeHint(int i)const{return get(i)?"   ["+name(i)+" / Esc]":"   [Esc]";}
     Str hint(int i)const{return get(i)?"   ["+name(i)+"]":"";}
+    static bool valid(int i,int code){
+        if(i<=0 || i>=CommandCount || code<0 || code>=2048)return false;
+        if(!code)return true;
+        int scan=code&255;
+        if(!scan || scan==DIK_LWIN || scan==DIK_RWIN || scan==DIK_ESCAPE || scan==DIK_F8 ||
+           scan==DIK_BACK || (code&Alt && (scan==DIK_F4 || scan==DIK_TAB)))return false;
+        // Standalone modifiers may serve as held controls. Assigning a tap
+        // to Ctrl itself would also fire it inside every Ctrl combination.
+        if(modifier(scan))return code==scan && (i==Outline || i==Labels || i==Range || i==Glance);
+        return true;
+    }
     int assign(int i,int key){
-        if(i<=0 || i>=CommandCount || key<0 || key>=2048 || key==(Alt+DIK_F4) ||
-           key==DIK_F8 || key==DIK_ESCAPE || key==DIK_LWIN || key==DIK_RWIN)return -1;
+        if(!valid(i,key))return -1;
         if(auto conflict=find(key,i))return conflict;
         if(profile!=2)reset(profile);
         profile=2;custom[i]=key;return 0;
@@ -172,7 +195,7 @@ struct Bindings {
         readOrders();reset(0);
         for(int i=1;i<CommandCount;++i) {
             int code=GetPrivateProfileIntA("Keys",commands[i].ini,custom[i],path.c_str());
-            if(code>=0 && code<2048)custom[i]=code;
+            if(valid(i,code))custom[i]=code;
         }
         profile=limit(GetPrivateProfileIntA("Controls","Profile",0,path.c_str()),0,2);
     }

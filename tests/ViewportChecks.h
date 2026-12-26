@@ -83,6 +83,11 @@ struct Sample {
     }
     void extraScreens()const{
         start(Screen::Title);checkPanel("menu");
+        start(Screen::Guide);
+        for(int i=0;i<GuideView::TopicCount;++i){
+            guide.section(i);checkPanel("guide-"+num(i));
+            guide.offset=100;checkPanel("guide-end-"+num(i));
+        }
         world::inven_dude=hero;
         useOn.subject=friend1;useOn.armed=true;
         start(Screen::UseOn);checkPanel("target");

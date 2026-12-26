@@ -3,9 +3,10 @@
 namespace refit {
 // Translate user bindings into native *game events* at the outer Fallout loop.
 // No synthetic system keys and no recursive call to the main input handler.
+bool gameFocused=true;
 bool worldInputAllowed(){
     unsigned m=sfall::GetLoopFlags();
-    return enabled && !bypass && sfall::IsGameLoaded() && ui.kind==Screen::None &&
+    return enabled && gameFocused && !bypass && sfall::IsGameLoaded() && ui.kind==Screen::None &&
         !(m&~(sfall::COMBAT|sfall::PCOMBAT)) && (!(m&sfall::COMBAT) || (m&sfall::PCOMBAT)) &&
         !world::game_user_wants_to_quit && inLocation() && !game::game_ui_is_disabled();
 }
@@ -13,7 +14,11 @@ int engineEvent(int scan){
     switch(scan){
         case DIK_TAB:return 9;case DIK_SPACE:return 32;case DIK_RETURN:return 13;
         case DIK_HOME:return 327;case DIK_ESCAPE:return 27;
-        case DIK_F4:case DIK_F5:case DIK_F6:case DIK_F7:return 318+scan-DIK_F4;
+        case DIK_F1:case DIK_F2:case DIK_F3:case DIK_F4:case DIK_F5:case DIK_F6:case DIK_F7:
+            return 315+scan-DIK_F1;
+        case DIK_SLASH:return '/';case DIK_COMMA:return ',';case DIK_PERIOD:return '.';
+        case DIK_MINUS:return '-';case DIK_EQUALS:return '=';
+        case Ctrl+DIK_P:return 16;
     }
     auto s=scanName(scan);
     if(s.size()==1 && s[0]>='A' && s[0]<='Z')return 'a'+s[0]-'A';
@@ -68,8 +73,13 @@ struct FieldControls {
         if(id>=North && id<=East || id==Range)return true;
         if(id!=NoCommand){queueCommand(id);return true;}
         if(modifier(scan))return false;
-        if(!alt() && !ctrl()){
-            for(int i=1;i<CommandCount;++i)if(commands[i].original==scan && keys.get(i)!=scan)return true;
+        if(!alt()){
+            // Suppress only commands that have actually moved. Keep normal
+            // Esc, Ctrl+S/L aliases and unbound sfall keys available.
+            for(int i=1;i<CommandCount;++i){
+                int original=commands[i].original;
+                if(original && keys.get(i)!=original && (original==code || (shift() && original==scan && !ctrl())))return true;
+            }
         }
         return false;
     }

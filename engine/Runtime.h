@@ -7,6 +7,7 @@ bool bypass=false;
 unsigned nextScreenKey=0;
 DWORD requestedAt=0,closeAt=0;
 View* viewFor(Screen k) {
+    if(k==Screen::Guide)return &guide;
     if(k==Screen::UseOn)return &useOn;
     if(k==Screen::Record)return &recordView;
     if(k==Screen::Talk)return &conversation;
@@ -36,7 +37,33 @@ bool MenuView::otherModal()const{return otherWindow();}
 bool active() { return enabled && ui.kind!=Screen::None && !ui.lock && !otherWindow(); }
 // A press owned by a panel can outlive the panel (Escape while dragging).
 // Keep the game's original mouse handler from seeing that press on the map.
-bool heldMouse[2]={};
+bool heldMouse[2]={},swallowed[256]={};
+void cancelGesture(){
+    ui.events.clear();ui.pressed=ui.previous={};
+    ui.downButton=-1;ui.lastClick=0;ui.dragging=false;ui.dirty=true;
+}
+void resetInput(){
+    // Pure state reset: never destroy an engine window inside the window proc.
+    // Changing applications must not commit a pending drag, shot or key binding.
+    std::fill_n(heldKeys,256,false);
+    std::fill_n(swallowed,256,false);
+    heldMouse[0]=heldMouse[1]=false;
+    cancelGesture();
+    settingsView.waitingMod=0;
+    auto& p=deck.pane;
+    p.press={};p.capture=Dock::None;
+    p.left=p.right=p.moved=deck.swallow=false;p.changed=true;
+    for(auto& window:p.windows)window.pressed={};
+    deck.pending.clear();field.queue.clear();field.targetSlot=-1;
+    camera.held=camera.released=false;camera.dx=camera.dy=camera.travel=0;
+    objectsMenu.labels.outline.suspend();
+    quickMap.held=false;trail.abort();
+    nextScreenKey=0;
+}
+void windowActivation(bool focused){
+    gameFocused=focused;
+    if(!focused && enabled)resetInput();
+}
 bool captureMouse() {return active() || heldMouse[0] || heldMouse[1] || deck.captured();}
 void enqueue(int type,int code) {
     long x=0,y=0;
@@ -46,13 +73,13 @@ void enqueue(int type,int code) {
         ui.events.push_back({type,code,win.localX(x),win.localY(y),ctrl(),shift(),alt()});
 }
 bool wheel(int delta) {
+    if(!gameFocused)return false;
     if (!active()) return deck.wheel(delta);
     enqueue(3,delta>0?-1:1);
     return true;
 }
 bool key(unsigned scanCode,bool down) {
-    static bool swallowed[256]={};
-    if (!enabled || scanCode>=256) return false;
+    if (!enabled || !gameFocused || scanCode>=256) return false;
     heldKeys[scanCode]=down;
     if(deck.live && !deck.off && !active()){
         objectsMenu.labels.key(scanCode,down);
@@ -88,7 +115,7 @@ bool key(unsigned scanCode,bool down) {
     return true;
 }
 void mouse(unsigned button,bool down) {
-    if (!enabled || button>=2)return;
+    if (!enabled || !gameFocused || button>=2)return;
     if (active()) {
         if (down || heldMouse[button])enqueue(down?1:2,button);
         heldMouse[button]=down;
@@ -115,6 +142,7 @@ Screen mode() {
     if(saveView.picking)return Screen::Saves;
     auto m=sfall::GetLoopFlags();
     if ((m&sfall::CHARSCREEN) && recordView.armed)return Screen::Record;
+    if ((m&sfall::HELP) && guide.open)return Screen::Guide;
     if (m&sfall::SKILLDEX)return Screen::Skills;
     if (m&sfall::AUTOMAP)return Screen::Area;
     if (m&sfall::PIPBOY) return Screen::Journal;
@@ -198,10 +226,10 @@ void paint() {
     ui.dirty=false;
 }
 void hover(int x,int y) {
-    if (ui.mx==x && ui.my==y && ui.hit(x,y).action==ui.over)return;
+    auto hot=ui.hit(x,y);
+    if (ui.mx==x && ui.my==y && hot.action==ui.over && hot.hint==ui.tip)return;
     ui.mx=x; ui.my=y;
     if (ui.pressed.v!=Verb::None && std::abs(ui.downX-x)+std::abs(ui.downY-y)>5) ui.dragging=true;
-    auto hot=ui.hit(x,y);
     if (hot.action!=ui.over || hot.hint!=ui.tip) {
         ui.over=hot.action;
         ui.tip=hot.hint;
@@ -217,6 +245,7 @@ void hover(int x,int y) {
 void process(Event e) {
     if(!current)return;
     if (!e.type) {
+        ui.previous={};ui.lastClick=0;
         if (e.code==DIK_F8 && !current->editing() && !current->modal()) {fallback();return;}
         if(!screenCommand(e))current->key(e);
         ui.dirty=true;
@@ -229,6 +258,7 @@ void process(Event e) {
     hover(e.x,e.y);
     auto target=ui.hit(e.x,e.y);
     if (e.type==3) {
+        ui.previous={};ui.lastClick=0;
         current->scroll(target.action,e.code);
     } else if (e.type==1) {
         if(ui.downButton>=0 && ui.downButton!=e.code)return;
@@ -242,7 +272,9 @@ void process(Event e) {
         if(ui.downButton!=e.code)return;
         ui.downButton=-1;
         Act a=target.action;
-        bool twice=ui.previous==a && nowMs()-ui.lastClick<370 && !e.code;
+        bool plain=!e.code && !e.ctrl && !e.alt && !e.shift && !ui.dragging && a==ui.pressed &&
+            a.v!=Verb::None && target.enabled && a.v!=Verb::ScrollTrack;
+        bool twice=plain && ui.previous==a && ui.lastClick && nowMs()-ui.lastClick<370;
         if(ui.pressed.v==Verb::ScrollTrack)scrubStock(e.y);
         else if (ui.dragging && !e.code) {
             current->drag(ui.pressed,a,e);
@@ -251,15 +283,15 @@ void process(Event e) {
             if (a.v==Verb::Close) closeScreen();
             else current->click(a,e,twice);
         } else if (!target.enabled && !target.hint.empty()) ui.message(target.hint);
-        ui.lastClick=twice?0:nowMs();
-        ui.previous=a;
+        ui.lastClick=plain && !twice?nowMs():0;
+        ui.previous=plain?a:Act{};
         ui.pressed={};
         ui.dragging=false;
     }
     ui.dirty=true;
 }
 void frame() {
-    if(!enabled)return;
+    if(!enabled || !gameFocused)return;
     if(bypass){
         if(mode()==Screen::None)bypass=false;
         return;
@@ -280,7 +312,7 @@ void frame() {
     }
     if (!sfall::IsGameLoaded() && !saveView.picking && !atMainMenu() && !(sfall::GetLoopFlags()&sfall::OPTIONS))return;
     if (otherWindow()) {
-        ui.events.clear();ui.pressed={};ui.downButton=-1;ui.dragging=false;ui.dirty=true;
+        cancelGesture();
         return;
     }
     inFrame=true;
@@ -294,8 +326,11 @@ void frame() {
     if (nextScreenKey && desired==Screen::None) {
         unsigned k=nextScreenKey;nextScreenKey=0;
         if (nowMs()-requestedAt<1500 && !(sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))) {
-            if(k==DIK_Z)requestedRest=true;
-            sfall::TapKey(k);
+            // The physical Ctrl/Alt may still be down. Submit the chosen
+            // game command as an action, not as a second chord under those keys.
+            for(int id:{Bag,Pip,AreaMap,Skills,Wait,Character}){
+                if(unsigned(commands[id].original)==k){field.queueCommand(Command(id));break;}
+            }
         }
     }
     if (ui.kind!=desired) {
@@ -326,6 +361,30 @@ void frame() {
     inFrame=false;
 }
 #ifndef REFIT_PREVIEW
+// Keep the surrounding sfall HELP scope. An early return falls back to
+// Fallout's bitmap and help-specific palette. No map ticks run in the guide.
+bool showFieldGuide(){
+    if(!enabled || deck.off || inFrame || current || bypass || !player() || !gameFocused ||
+       !(sfall::GetLoopFlags()&sfall::HELP) || screenW()<800 || screenH()<480)return false;
+    guide.open=true;
+    bool activeMap=game::map_disable_bk_processes()!=0;
+    bool grid=game::gmouse_3d_is_on()!=0;
+    int cursor=world::gmouse_current_cursor;
+    if(grid)game::gmouse_3d_off();
+    game::gmouse_set_cursor(1);
+    startScreen(Screen::Guide);
+    bool started=current==&guide;
+    while(current==&guide && !guide.finished && !world::game_user_wants_to_quit){
+        game::get_input();
+        Sleep(5);
+    }
+    if(current==&guide)detach(false);
+    guide.open=false;
+    game::gmouse_set_cursor(cursor);
+    if(grid)game::gmouse_3d_on();
+    if(activeMap)game::map_enable_bk_processes();
+    return started && !bypass;
+}
 // Mash's resizable renderer uses its own previous window placement on startup.
 // Apply a requested *client* size once while the main menu is being initialized.
 // Respect maximized, borderless and fullscreen profiles and allow manual resizing.
@@ -395,7 +454,7 @@ void install() {
     sfall::LoadGameHook::OnBeforeMapLoad() += []() {deck.leave();quickMap.held=false;quickMap.hide();survey=Survey{};};
     sfall::LoadGameHook::OnGameReset() += []() {
         quickMap.held=false;quickMap.hide();survey=Survey{};
-        detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};
+        resetInput();detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};
         deck.reset();field.reset();aimView=AimView{};clearConversation();recordView=RecordView{};useOn=UseOn{};session.reset();saveView=SaveView{};
         requestedRest=false;nextScreenKey=0;
     };

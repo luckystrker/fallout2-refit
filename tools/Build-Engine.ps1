@@ -46,6 +46,12 @@ Edit-RefitSource 'Game/GUI/render.cpp' @(
     @('auto drawFunc = (win->flags', 'long originalPitch = widthFrom;' + $nl + '    surface = refit::fieldPixels(win->wID, surface, widthFrom, rect.left, rect.top, width, height);' + $nl + '    auto drawFunc = (win->flags'),
     @('if (!win->randY) return;', 'if (!win->randY) return;' + $nl + '    widthFrom = originalPitch;')
 )
+# A DirectInput release can be lost if the player switches to another
+# application while holding a key. Use the existing sfall game window event.
+Edit-RefitSource WinProc.cpp @(
+    @('#include "WinProc.h"', '#include "WinProc.h"' + $nl + '#include "Bridge.h"'),
+    @('case WM_ACTIVATEAPP:', 'case WM_ACTIVATEAPP:' + $nl + '        refit::windowActivation(wParam != 0);')
+)
 Edit-RefitSource InputFuncs.cpp @(
     @('if (middleMouseKey && MouseState.rgbButtons[2]) {', 'if (!refit::fieldMotion(MouseState.lX, MouseState.lY, (MouseState.rgbButtons[2] & 0x80) != 0) && middleMouseKey && MouseState.rgbButtons[2]) {'),
     @('#include "Modules\HookScripts\Common.h"', '#include "Modules\HookScripts\Common.h"' + $nl + '#include "Bridge.h"'),
@@ -73,6 +79,9 @@ long RefitSaveNow() {
 "@
 Edit-RefitSource Modules/LoadGameHook.cpp @(
     @('#include "LoadGameHook.h"','#include "LoadGameHook.h"' + $nl + '#include "../Bridge.h"'),
+    @('call fo::funcoffs::game_help_;','pushad;' + $nl +
+      '        call refit::showFieldGuide;' + $nl + '        test al, al;' + $nl + '        popad;' + $nl +
+      '        jnz guideDone;' + $nl + '        call fo::funcoffs::game_help_;' + $nl + '    guideDone:'),
     @('call fo::funcoffs::skilldex_select_;','call fo::funcoffs::skilldex_select_;' + $nl + '        push edx;' + $nl + '        push ecx;' + $nl + '        push eax;' + $nl + '        call refit::skillResult;' + $nl + '        pop ecx;' + $nl + '        pop edx;'),
     @('call fo::funcoffs::SaveGame_;','push eax;' + $nl + '        call refit::vaultSave;'),
     @('call fo::funcoffs::LoadGame_;','push eax;' + $nl + '        call refit::vaultLoad;'),

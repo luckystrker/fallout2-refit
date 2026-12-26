@@ -88,6 +88,13 @@ void hotkeys(){
     press(DIK_TAB);check(!ui.lock,"Former map key no longer closes it");
     press(DIK_T);check(ui.lock,"New map key closes it");
     ui=Panel{};current=nullptr;
+    check(keys.assign(GamePause,Ctrl+DIK_P)==0 && keys.assign(ControlsHelp,Alt+DIK_F4)<0 &&
+        keys.assign(Bag,Shift+DIK_F8)<0 && keys.assign(Bag,DIK_RCONTROL)<0,"Protect system and fallback keys");
+    check(key(DIK_F1,true) && key(DIK_F1,false) && fieldInput(-1)==315,"F1 opens native help loop");
+    check(!key(DIK_LCONTROL,true) && key(DIK_P,true) && key(DIK_P,false) &&
+        !key(DIK_LCONTROL,false) && fieldInput(-1)==16,"Original pause command");
+    for(int n=1;n<CommandCount;++n)if(commands[n].original)
+        check(engineEvent(commands[n].original)>0,"Native command translation "+num(n));
     enabled=false;settings.apply();field.reset();
 }
 }

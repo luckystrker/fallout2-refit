@@ -24,11 +24,12 @@ foreach ($needle in 'rftside','rftlist','rfthud','rftcard') {
 }
 $bridges=@{
     'main.cpp'=@('refit::install()')
+    'WinProc.cpp'=@('refit::windowActivation')
     'InputFuncs.cpp'=@('refit::wheel','refit::key','refit::captureMouse')
     'Modules/HeroAppearance.cpp'=@('refit::editorInput()')
     'Modules/Perks.cpp'=@('RefitPerkInfo','RefitAwards')
     'Modules/Stats.cpp'=@('RefitXP')
-    'Modules/LoadGameHook.cpp'=@('refit::skillResult','refit::vaultLoad','refit::vaultSave','refit::saveComplete','refit::saveFailure','refit::beforeTravel')
+    'Modules/LoadGameHook.cpp'=@('refit::showFieldGuide','refit::skillResult','refit::vaultLoad','refit::vaultSave','refit::saveComplete','refit::saveFailure','refit::beforeTravel')
     'Modules/ExtraSaveSlots.cpp'=@('refit::nativeSlots','refit::customTitle')
     'Modules/MainLoopHook.cpp'=@('refit::fieldInput')
     'Modules/Worldmap.cpp'=@('refit::worldInput','RefitTravelTime')

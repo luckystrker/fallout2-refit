@@ -96,4 +96,5 @@
 #include "RecordView.h"
 #include "RecordBridge.h"
 #include "UseOn.h"
+#include "Guide.h"
 #include "Runtime.h"

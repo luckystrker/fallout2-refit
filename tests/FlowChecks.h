@@ -35,6 +35,26 @@ void flows(){
     world::game_user_wants_to_quit=world::loadingGame=0;
     hero->tile=20100;friend1->tile=20503;
     enterField();
+    check(refit::key(DIK_W,true) && refit::key(DIK_M,true) && quickMap.held,"Held camera and quick map");
+    check(refit::key(DIK_I,true) && !field.queue.empty(),"Pending shortcut");
+    camera.captureMiddle(4,3,true);
+    aimAt(Dock::Bar,{Verb::Trigger,Bag});mouse(0,true);
+    check(deck.pane.left && camera.held,"Unreleased field gestures");
+    windowActivation(false);
+    check(!gameFocused && !heldKeys[DIK_W] && field.queue.empty() && !deck.pane.left &&
+        !camera.held && !quickMap.held && !worldInputAllowed(),"Switch away cancels all held input");
+    windowActivation(true);frame();
+    mouse(0,false);check(fieldInput(-1)==-1,"No delayed inventory after focus returns");
+    guide.open=true;pollMode(sfall::HELP);
+    check(current==&guide && !deck.live && active(),"Help loop replaces the field");
+    check(button(DIK_7),"Choose skill bindings in help");
+    frame();show("guide-skills");
+    check(guide.topic==GuideView::Expertise && guide.entries.at(1).key=="Ctrl+1","Actual skill bindings in help");
+    button(DIK_3);frame();show("guide-items");
+    check(guide.topic==GuideView::Objects,"Inventory gestures in help");
+    button(DIK_TAB);frame();show("guide-combat");
+    button(DIK_F1);frame();check(guide.finished && ui.lock,"Repeat help shortcut to exit");
+    guide.open=false;detach(false);pollMode(0);check(deck.live && !ui.lock,"Leave help");
     check(button(DIK_F8) && deck.off && !hiddenWindow(world::interfaceWindow),"Field fallback");
     frame();check(!deck.live && !button(DIK_I),"Field fallback passes native commands");
     check(button(DIK_F8) && !deck.off,"Enable dashboard");
@@ -44,6 +64,11 @@ void flows(){
     pollMode(sfall::INVENTORY);
     check(refit::key(DIK_I,false) && current==&bagView && !deck.live && active() &&
         hiddenWindow(world::i_wid) && !hiddenWindow(ui.surface.id),"Single visible inventory, release owned by field");
+    pointAt({Verb::Select,0});mouse(0,true);frame();pointAt({Verb::Gear,1});frame();
+    check(ui.dragging && heldMouse[0],"Drag an item");
+    refit::key(DIK_LSHIFT,true);windowActivation(false);windowActivation(true);mouse(0,false);frame();
+    check(!ui.dragging && !shift() && !heldMouse[0] && ui.downButton==-1 && active() &&
+        gear(hero,1)->protoId==8,"Switching applications cancels inventory drops");
     pointAt({Verb::ScrollTrack,listRows,0});mouse(0,true);frame();
     int start=bag.list[0].start;preview::my=ui.surface.rect.bottom()-5;frame();
     check(bag.list[0].start==3 && bag.list[0].start>start && ui.dragging,"Grab and scrub to the last page");
@@ -75,7 +100,7 @@ void flows(){
     check(preview::tapped==DIK_ESCAPE && ui.lock && nextScreenKey==DIK_P && button(DIK_ESCAPE),"Do not leak a second escape");
     game::win_delete(world::i_wid);
     pollMode(0);
-    check(preview::tapped==DIK_P && !nextScreenKey && captureMouse(),"Deferred Pip-Boy and held click cannot select scenery");
+    check(fieldInput(-1)=='p' && !nextScreenKey && captureMouse(),"Deferred Pip-Boy and held click cannot select scenery");
     mouse(0,false);frame();check(!captureMouse(),"Release former screen's held click");
     world::pip_win=sourceWindow(640,480);pollMode(sfall::PIPBOY);
     check(current==&pipView && active() && hiddenWindow(world::pip_win),"Switch to Pip-Boy");
