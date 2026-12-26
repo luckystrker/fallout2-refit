@@ -117,7 +117,7 @@ struct TownPicker {
             c.text({x,at+36,span,24},townServices(area),olive,1);
         }
         ui.keycap({panel.x,551,90,37},{Verb::Back},tr("Назад","Back"),tr("Карта мира   [Esc]","World map   [Esc]"));
-        ui.action({panel.x+95,551,panel.w-95,37},{Verb::Confirm},tr("Войти","Enter"),0,
+        ui.push({panel.x+95,551,panel.w-95,37},{Verb::Confirm},tr("Войти","Enter"),
             tr("Войти в выбранный район   [Enter]","Enter selected area   [Enter]"),!doors.empty());
         c.slit({20,c.h-42,chart.w,26});
         c.text({26,c.h-42,chart.w-12,26},doors.empty()?tr("Карта мира","World map"):tr("Выберите вход на карте или нажмите его номер","Click a marker or press its number"),green,1,true);

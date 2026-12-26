@@ -188,8 +188,8 @@ void WorldView::draw(){
     }
     bool sameRoute=moving() && pending.x==goal.x && pending.y==goal.y;
     ui.keycap({panel.x,551,75,37},{Verb::Cancel},tr("Сброс","Reset"),tr("Снять выбор, вернуться к отряду","Clear selection and return to party"));
-    ui.action({panel.x+80,551,panel.w-80,37},{Verb::Confirm},
-        here()?(place?tr("Войти","Enter"):tr("Осмотреться","Explore")):sameRoute?tr("В пути","Traveling"):moving()?tr("Сменить курс","Reroute"):tr("Отправиться","Travel"),0,
+    ui.push({panel.x+80,551,panel.w-80,37},{Verb::Confirm},
+        here()?(place?tr("Войти","Enter"):tr("Осмотреться","Explore")):sameRoute?tr("В пути","Traveling"):moving()?tr("Сменить курс","Reroute"):tr("Отправиться","Travel"),
         here()?tr("Войти в локацию   [T]","Enter location   [T]"):tr("Подтвердить маршрут   [Enter]","Confirm route   [Enter]"),!sameRoute);
     c.text({chart.x+4,567,chart.w-270,26},!ui.status.empty()?ui.status:
             (moving()?tr("Отряд в пути","Party traveling"):tr("Отряд   ","Party   ")+(map.find(int(world::WorldMapCurrArea))?areaName(int(world::WorldMapCurrArea)):tr("Пустошь","Wasteland"))),green,1);

@@ -183,7 +183,7 @@ void SaveView::draw(){
     }
     int right=card.x+card.w;
     ui.keycap({card.x-6,516,card.w/3+2,39},{Verb::Cancel},tr("Отмена","Cancel"),tr("Назад   [Esc]","Back   [Esc]"));
-    ui.action({card.x+card.w/3+4,516,right-card.x-card.w/3,39},{Verb::Confirm},writing?tr("Сохранить","Save"):tr("Загрузить","Load"),0,
+    ui.push({card.x+card.w/3+4,516,right-card.x-card.w/3,39},{Verb::Confirm},writing?tr("Сохранить","Save"):tr("Загрузить","Load"),
         tr("Выбрать запись   [Enter]","Select save   [Enter]"),!items.empty());
     if(!stage)return;
     ui.areas.clear();
