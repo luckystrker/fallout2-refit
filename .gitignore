@@ -20,3 +20,5 @@
 !/tests/*.inc
 !/tests/*.txt
 !/tests/Review.html
+!/Play-Refit.cmd
+!/LICENSE
