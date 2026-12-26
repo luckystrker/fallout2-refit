@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 namespace refit {
+bool routesAction(Screen k);
 struct MenuView final:View {
-    bool title=false,confirming=false,agree=false;
+    bool title=false,confirming=false,agree=false,openPreferences=false;
     DWORD sent=0;
     int focus=0;
     static constexpr unsigned mainKeys[]={0,DIK_N,DIK_L,DIK_O,DIK_I,DIK_C,DIK_E};
@@ -28,7 +29,7 @@ struct MenuView final:View {
         return {(screenW()-w)/2,(screenH()-h)/2,w,h};
     }
     void init()override{
-        sent=0;focus=0;confirming=agree=false;
+        sent=0;focus=0;confirming=agree=openPreferences=false;
         auto& c=ui.background;
         if(title){
             catalogue.read();
@@ -119,6 +120,13 @@ struct MenuView final:View {
         if(title)session.resumeSlot=i==0?catalogue.resume()->number:0;
         clickSound(true);
         sent=nowMs();ui.lock=true;ui.events.clear();
+        // HRP may intercept 'o' with an extra picker in the installed game
+        // language. Enter Fallout's regular preference loop once this event
+        // has been consumed. Its own Apply/Cancel still handles engine values.
+        if(title && i==3 && routesAction(Screen::Settings)){
+            openPreferences=true;
+            return;
+        }
         static constexpr int home[]={'l','n','l','o','i','c','e'};
         static constexpr int paused[]={27,'s','l','p','e'};
         requestAction(title?home[i]:paused[i],title?(i?mainKeys[i]:DIK_L):pauseKeys[i]);

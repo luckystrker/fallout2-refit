@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Additional typed bindings to named engine functions in sfall's FalloutEngine module.
+WRAP_WATCOM_FUNC1(long, do_prefscreen, long, fromTitle)
 WRAP_WATCOM_FUNC1(long, item_cost, fo::GameObject*, item)
 WRAP_WATCOM_FUNC1(long, item_w_is_2handed, fo::GameObject*, item)
 WRAP_WATCOM_FUNC1(long, item_w_can_unload, fo::GameObject*, item)

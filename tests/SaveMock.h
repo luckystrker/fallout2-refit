@@ -4,7 +4,9 @@ namespace preview {
 int page=0,quickPage=0,quickIndex=0,engineWrites=0,engineLoads=0,saveResult=1;
 bool movingHero=false;
 Str saveSandbox;
+std::function<long(long)> titlePreferences;
 namespace func {
+long do_prefscreen(long mode){return titlePreferences?titlePreferences(mode):-1;}
 const char* skill_name(long index){return messages[{20,100+index}].c_str();}
 const char* skill_description(long index){return messages[{20,200+index}].c_str();}
 long skill_level(Obj*,long n){return skillValue[n]?skillValue[n]:n*7+10;}

@@ -142,7 +142,7 @@ void SettingsView::drawRow(int n,int y){
     bool binding=i>OptionCount;
     bool changed=binding?draft.bindings.get(i-OptionCount)!=before.bindings.get(i-OptionCount):draft[i]!=before[i];
     c.panel(240,{7,41,188,76},row,14,14);
-    c.decal(changed?84:hot || line==n?83:85,x+14,y+20);
+    if(changed || hot || line==n)c.decal(changed?84:83,x+14,y+20);
     Str label=binding?commands[i-OptionCount].label():optionDefs[i].title();
     int col=right-(w>590?295:251);
     if(widthOf(label)>col-x-34)stockName({x+29,y+4,col-x-34,35},label,hot || line==n?cream:brass);

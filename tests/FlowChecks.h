@@ -248,6 +248,23 @@ void flows(){
     world::setInt(0x519504)=1;pollMode(0);
     check(!titlePending && active() && ui.surface.id==firstMenu,"First input uses the prepainted menu");
     check(current==&titleView && hiddenWindow(world::main_window),"Main menu without loaded player");
+    int opened=0;
+    preview::titlePreferences=[&](long fromTitle){
+        ++opened;
+        check(fromTitle==1 && !current && !inFrame && !preview::tapped,"Direct preferences without HRP's language picker");
+        int page=sourceWindow(640,480);
+        world::setInt(FO_VAR_prfwin)=page;
+        pollMode(sfall::OPTIONS);
+        check(active() && current==&settingsView && hiddenWindow(page),"Title settings use the in-game controller");
+        button(DIK_ESCAPE);frame();
+        check(nativeAction(Screen::Settings,-1)==27,"Cancel settings through native path");
+        pollMode(0);game::win_delete(page);world::setInt(FO_VAR_prfwin)=0;
+        return 0L;
+    };
+    preview::tapped=0;button(DIK_O);frame();frame();
+    check(opened==1 && current==&titleView && active() && hiddenWindow(world::main_window),
+        "Return to the live title once without a second menu");
+    preview::titlePreferences={};
     for(int n=0;n<3;++n){
         windowActivation(false);game::win_show(world::main_window);game::win_hide(ui.surface.id);
         windowActivation(true);frame();

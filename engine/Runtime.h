@@ -205,7 +205,12 @@ void startScreen(Screen k) {
     }
     current=view;
     int from=view->source();
-    if(from>0)ui.hide(from);
+    if(from>0){
+        ui.hide(from);
+        // A return from Refit preferences can reuse the still-hidden title
+        // window. Remember it so F8 can always bring the original menu back.
+        if(k==Screen::Title && ui.hidden.empty() && lookup(from))ui.hidden.push_back({from,lookup(from)});
+    }
     ui.background.reset(r.w,r.h);
     view->init();
     if (k==Screen::Trade && trading())survey.rememberService(contact(),Shop);
@@ -442,6 +447,23 @@ void frame() {
         }
     }
     inFrame=false;
+    if(current==&titleView && titleView.openPreferences && atMainMenu() && !otherWindow()){
+        titleView.openPreferences=false;
+        detach(false);
+        if(diagnostics)trace("open title preferences");
+        int result=int(game::do_prefscreen(1));
+        // A native fallback applies to this one visit only.
+        if(current==&settingsView)detach(false);
+        if(!current && atMainMenu() && !world::game_user_wants_to_quit){
+            bypass=false;
+            startScreen(Screen::Title);
+            if(current==&titleView){
+                titleView.focus=3;
+                if(result<0)ui.message(tr("Настройки недоступны","Preferences unavailable"));
+                paint();
+            }else game::win_show(world::main_window);
+        }
+    }
 }
 #ifndef REFIT_PREVIEW
 // Keep the surrounding sfall HELP scope. An early return falls back to
