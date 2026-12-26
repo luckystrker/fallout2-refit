@@ -64,7 +64,7 @@ void slimInventory() {
     listControls({372,56,392,80},0);
     listRowsView({370,139,396,317},0,listRows,bag.group);
     ui.keycap({26,480,144,27},{Verb::Compact},bag.drawer?tr("Экипировка","Equipment"):tr("Осмотр","Inspect"),tr("Пробел","Space"),bag.drawer);
-    if(party().size()>1)ui.keycap({173,480,143,27},{Verb::Other,1},tr("Кому: ","To ")+nameOf(bag.outgoing()),tr("Список получателей","Choose recipient"));
+    if(!inFight() && party().size()>1)ui.keycap({173,480,143,27},{Verb::Other,1},tr("Кому: ","To ")+nameOf(bag.outgoing()),tr("Список получателей","Choose recipient"));
     else if(bag.drawer)ui.keycap({173,480,143,27},{Verb::Inspect},tr("Описание","Description"),tr("Открыть полное описание предмета","Read the full item description"),false,bag.selected().it);
     else ui.keycap({173,480,143,27},{Verb::More},tr("Действия","Actions"),tr("Меню предмета","Item menu"),false,bag.selected().it);
     c.slit({320,479,314,29});
@@ -80,7 +80,7 @@ void slimExchange() {
         if (!stock.path.empty()) {
             auto* folder=stock.resolve(index?contact():bag.who());
             ui.keycap({x,25,334,26},{Verb::Back,0,index},"< "+nameOf(folder));
-        } else if (!index && trading() && party().size()<2) {
+        } else if (!index && !multipleOwners()) {
             ui.header({x,25,334,26},nameOf(bag.who()));
         } else if (!index) {
             selector({x,25,trading()?246:334,26},bag.owner,Verb::Source,bag.group?tr("Отряд","Party"):nameOf(bag.who()));
@@ -104,9 +104,9 @@ void slimExchange() {
     else ui.push({177,480,145,27},{Verb::TakeAll},tr("Забрать всё","Take all"),tr("Взять всё независимо от фильтров","Take all regardless of filters"),lootAvailable());
     c.slit({326,479,307,29});
     Str desc=trading()?tr("Мы $","Us $")+num(offer.leftValue())+tr("   Они $","   Them $")+num(offer.rightValue())+"   "+signedNum(offer.delta()):
-        nameOf(bag.who())+tr("    Свободно ","    Free ")+num(spare(bag.who()));
+        transferSummary(true);
     c.text({333,479,292,29},ui.status.empty()?desc:ui.status,trading() && offer.delta()?amber:green,1);
-    ui.add({326,479,307,29},{Verb::Owner},tr("Получатель и свободный вес","Recipient and free capacity"));
+    if(multipleOwners())ui.add({326,479,307,29},{Verb::Owner},tr("Получатель и свободный вес","Recipient and free capacity"));
     ui.push({637,478,126,30},{Verb::Close},ui.kind==Screen::Trade?tr("К диалогу","Talk"):tr("Готово","Done"));
     if (offer.capacity || offer.amount || offer.warning) {
         ui.areas.clear();

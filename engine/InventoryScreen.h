@@ -246,7 +246,9 @@ void inspect(const Row& a,Obj* who,int dx=0) {
         c.paragraph({dx+793,y+3,272,284-y},protoName(a.pid,1),olive,bag.detailOffset);
     }
     c.line(dx+793,285,dx+1066,285,88,true);
-    c.text({dx+792,287,275,17},tr("Вес ","Weight ")+num(a.weight)+" x "+num(a.qty)+tr("   Всего ","   Total ")+num(a.weight*a.qty),soft);
+    Str weight=a.weight?tr("Вес ","Weight ")+num(a.weight):Str(tr("Без веса","Weightless"));
+    if(a.qty>1)weight+=a.weight?" x "+num(a.qty)+tr("   Всего ","   Total ")+num(a.weight*a.qty):tr("    В стопке ","    In stack ")+num(a.qty);
+    c.text({dx+792,287,275,17},weight,soft);
     Str price=trading()?tr("Цена $","Price $"):tr("Цена $","Value $");
     c.text({dx+792,304,275,17},price+num(a.unitPrice())+(a.qty>1?tr("   Стопка $","   Stack $")+num(a.totalPrice()):""),green);
     ui.add({dx+778,70,303,263},{Verb::Inspect},protoName(a.pid,1));
@@ -263,8 +265,9 @@ Str defaultVerb(const Row& a) {
 void drawInspector() {
     auto a=bag.selected();
     auto& c=canvas();
-    ui.header({772,25,167,26},tr("Осмотр","Inspect"));
-    ui.keycap({943,25,144,26},{Verb::Hand},bag.hand==1?tr("Правая рука","Right hand"):tr("Левая рука","Left hand"),tr("Выбрать руку для сравнения и экипировки","Choose a hand to compare or equip"));
+    bool hand=a.it && (a.kind==weapon || a.kind==ammo);
+    ui.header({772,25,hand?167:315,26},tr("Осмотр","Inspect"));
+    if(hand)ui.keycap({943,25,144,26},{Verb::Hand},bag.hand==1?tr("Правая рука","Right hand"):tr("Левая рука","Left hand"),tr("Выбрать руку для сравнения и экипировки","Choose a hand to compare or equip"));
     inspect(a,bag.comparison());
     if(!a.it) return;
     bool own=bag.equip<0 && isMember(a.bag);
@@ -298,10 +301,18 @@ void drawInventory() {
     c.text({34,474,96,19},tr("ВЕС","WT"),brass,0,true);
     c.text({100,474,169,19},statsPair(kg,limitKg),kg>limitKg?red:cream,2,true);
     gauge({33,494,238,15},kg,limitKg,kg>limitKg?red:green);
-    ui.keycap({300,478,210,29},{Verb::Other,1},party().size()>1?tr("Кому: ","To ")+nameOf(bag.outgoing()):tr("Без спутников","No companions"),
-        tr("ЛКМ открывает список получателей, ПКМ переключает по кругу","Click to choose a recipient. Right-click to cycle"),false,party().size()>1);
+    if(!inFight() && party().size()>1)
+        ui.keycap({300,478,210,29},{Verb::Other,1},tr("Кому: ","To ")+nameOf(bag.outgoing()),
+            tr("ЛКМ открывает список получателей, ПКМ переключает по кругу","Click to choose a recipient. Right-click to cycle"));
+    else {
+        c.slit({300,478,210,29});
+        c.text({310,478,190,29},inFight()?tr("Ход   ","Turn   ")+nameOf(player()):
+            tr("Свободно   ","Free   ")+num(spare(who)),soft,1,true);
+    }
     c.slit({519,478,414,29});
-    Str msg=ui.status.empty()?tr("Деньги отряда  $","Party cash  $")+num(partyMoney())+tr("    Свободно: ","    Free ")+num(spare(who)):ui.status;
+    Str msg=ui.status;
+    if(msg.empty())msg=party().size()>1?tr("Деньги отряда  $","Party cash  $")+num(partyMoney())+tr("    Свободно: ","    Free ")+num(spare(who)):
+        tr("Деньги  $","Cash  $")+num(partyMoney());
     if(inFight() && ui.status.empty())msg=tr("Рюкзак открыт    /    Действия внутри   0 ОД","Pack open    /    Actions inside   0 AP");
     c.text({529,478,395,29},msg,ui.status.empty()?soft:sand);
     ui.push({943,478,139,29},{Verb::Close},tr("ГОТОВО","DONE"),tr("Закрыть инвентарь","Close inventory")+keys.closeHint(Bag));

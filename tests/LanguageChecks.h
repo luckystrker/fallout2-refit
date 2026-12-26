@@ -72,6 +72,20 @@ void matchedScreens(){
     beginView(Screen::Inventory);show("pack");
     bag.twoBags=true;bag.rebuild();show("packs");
     world::target_stack[0]=chest;beginView(Screen::Loot);show("chest");
+    check(multipleOwners(),"Both adventurers can loot a chest");
+    world::target_stack[0]=friend1;world::dialog_target_is_party=1;
+    beginView(Screen::Trade);show("party-exchange");
+    check(!trading() && !multipleOwners() && std::none_of(ui.areas.begin(),ui.areas.end(),[](auto& a){
+        return a.action.v==Verb::Owner || a.action.v==Verb::Source || a.action.v==Verb::PassTo;
+    }),"No redundant character controls when exchanging with the only companion");
+    for(int side=0;side<2;++side){
+        bag.focus=side;
+        auto* recipient=side?hero:friend1;
+        check(transferTarget()==recipient && transferSummary(false).find(nameOf(recipient))!=Str::npos &&
+            transferSummary(true).find(nameOf(recipient))!=Str::npos,"Show the actual destination for both sides");
+    }
+    setBagOwner(1);check(bag.who()==hero,"Do not put the companion on both sides");
+    world::dialog_target_is_party=0;
     world::target_stack[0]=trader;beginView(Screen::Trade);
     check(offer.deposit(0,describe(hero,pistol),1) && offer.deposit(1,describe(trader,trader->invenTable[4].object,6),1),
         "Preview each offer in both languages");

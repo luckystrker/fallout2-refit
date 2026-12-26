@@ -7,6 +7,10 @@ bool pricingForHero() {return quoting;}
 bool exchangeOpen() {return ui.kind==Screen::Loot || ui.kind==Screen::Trade;}
 bool trading() {return ui.kind==Screen::Trade && !world::dialog_target_is_party;}
 Obj* contact() {return world::target_stack[0];}
+bool multipleOwners() {
+    auto team=party();
+    return std::count_if(team.begin(),team.end(),[](Obj* p){return p!=contact();})>1;
+}
 bool exchangeAllowed(Screen k) {
     Obj* other=contact();
     if (!other || !world::inven_dude || world::curr_stack || world::target_curr_stack) return false;

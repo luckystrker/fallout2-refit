@@ -36,6 +36,10 @@ void squad(){
     check(tapAt(Dock::Crew,{Verb::Portrait,friend1->id})=='i' && inventoryMember==friend1->id,"Open selected inventory");
     tapAt(Dock::Crew,{Verb::Portrait,friend1->id},true);
     check(deck.crew.member==friend1->id,"Open member card");
+    deck.pane.hover=Dock::Crew;deck.pane.tip="Crew";deck.pane.hoverAt=nowMs()-2000;
+    deck.pane.hint();
+    check(!deck.pane.tooltip.ready(),"Portrait hint stays clear of the open companion card");
+    deck.pane.tip.clear();
     exportPanel("sulik",deck.pane[Dock::Member]);
     check(std::none_of(deck.pane[Dock::Member].areas.begin(),deck.pane[Dock::Member].areas.end(),
         [](auto& area){return area.action==Act{Verb::Details,1};}),"Reduced profile has no forecast tab");

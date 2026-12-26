@@ -109,6 +109,9 @@ void combatBags(){
     check(!reload(friend1,hisGun,stock) && !moveRow(describe(hero,med,4),friend1,2),"Combat locks transfers and non-active equipment");
     check(!wear(describe(friend1,hisGun),1),"Reviewing teammate cannot equip it");
     bag.group=false;bag.owner=1;bag.recipient=0;show("fight-sulik");
+    check(std::none_of(ui.areas.begin(),ui.areas.end(),[](auto& a){
+        return a.enabled && a.action.v==Verb::Other;
+    }),"Do not offer an unavailable combat recipient");
     itemClick({Verb::Select,3},{2,1,650,240},false);show("fight-disabled");
     check(std::none_of(ui.areas.begin(),ui.areas.end(),[](auto& a){
         return a.enabled && (a.action.v==Verb::Transfer || a.action.v==Verb::ItemUse || a.action.v==Verb::Unload || a.action.v==Verb::Drop);

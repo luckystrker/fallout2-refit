@@ -275,15 +275,15 @@ void drawItemModal() {
         c.glass({x+16,y+16,382,75});
         c.text({x+38,y+31,338,18},r.title,green,1);
         {
-            Obj* target=ui.kind==Screen::Inventory?bag.outgoing():(bag.focus==1?bag.who():nullptr);
+            Obj* target=ui.kind==Screen::Inventory?bag.outgoing():(bag.focus==1?bag.who():world::target_stack[0]);
             if(bag.pending.v==Verb::TransferTo)target=person(bag.pending.n);
             int mass=r.weight*bag.quantity;
-            bool show=target && bag.pending.v!=Verb::Drop && ui.kind!=Screen::Trade;
-            Str detail;
-            if(trading())detail=tr("   За ","   For ")+statsPair(bag.quantity,r.qty)+"    $"+num(exchangePrice(r,bag.quantity));
-            else if(show)detail=tr("   Остаток места ","   Space left ")+num(spare(target)-mass);
-            else detail=tr("   В стопке ","   In stack ")+num(r.qty);
-            c.text({x+32,y+51,348,20},tr("Вес ","Weight ")+num(mass)+tr("   из ","   of ")+num(r.weight*r.qty)+detail,show && spare(target)<mass?amber:soft,1);
+            bool show=!trading() && target && isMember(target) && bag.pending.v!=Verb::Drop;
+            Str detail=num(bag.quantity)+tr(" из "," of ")+num(r.qty);
+            if(mass)detail+=tr("    Вес ","    Weight ")+num(mass);
+            if(trading())detail+=tr("    Итого $","    Total $")+num(exchangePrice(r,bag.quantity));
+            else if(show && mass)detail+=tr("    Остаток ","    Free after ")+num(spare(target)-mass);
+            c.text({x+32,y+51,348,20},detail,show && spare(target)<mass?amber:soft,1,true);
             ui.keycap({x+23,y+97,70,29},{Verb::Minimum},tr("Мин.","Min."));
             ui.keycap({x+96,y+97,42,29},{Verb::Minus},"-");
             c.slit({x+143,y+97,128,29});

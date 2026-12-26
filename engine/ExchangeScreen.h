@@ -90,13 +90,31 @@ void drawTerms() {
     ui.keycap({387,374,109,27},{Verb::CashAuto},offer.automatic?tr("Авто","Auto"):tr("Вручную","Manual"),tr("Автоматически выровнять деньгами","Balance the offer with cash"),offer.automatic);
     ui.keycap({499,374,112,27},{Verb::Payment,0},tr("Мы  $","Pay  $")+num(std::max(offer.cash,0)),tr("Установить доплату от отряда","Set the party's payment"));
     ui.keycap({614,374,115,27},{Verb::Payment,1},tr("Нам  $","Get  $")+num(std::max(-offer.cash,0)),tr("Сколько денег получить","Set the cash to receive"));
-    ui.keycap({387,406,342,23},{Verb::Recipient,1},tr("Кому: ","To ")+nameOf(bag.receiver())+tr("   Свободно: ","   Free ")+num(spare(bag.receiver())),tr("Выбрать получателя покупки","Choose who gets the purchase"));
+    Rect owner{387,406,342,23};
+    Str receiving=tr("Кому: ","To ")+nameOf(bag.receiver())+tr("   Свободно: ","   Free ")+num(spare(bag.receiver()));
+    if(multipleOwners())ui.keycap(owner,{Verb::Recipient,1},receiving,tr("Выбрать получателя покупки","Choose who gets the purchase"));
+    else {c.slit(owner);c.text(owner.inner(3),receiving,soft,1,true);}
     ui.push({387,431,168,25},{Verb::Deal},tr("Обменять","Trade"),tr("Принять это предложение","Accept this offer"),!offer.empty());
     ui.keycap({558,431,171,25},{Verb::EmptyTray},tr("Сбросить","Clear"),tr("Убрать все товары и доплаты","Remove all items and cash"));
     if (hover || bag.tradeCard) {
         c.slit({387,341,342,29});
         c.text({396,341,324,29},"$"+num(offer.leftValue())+"   /   $"+num(offer.rightValue())+"     "+d,diff?amber:green,1);
     }
+}
+// The highlighted side determines the direction. A teammate in the
+// right column is a destination too, and cannot also own the left column.
+Obj* transferTarget() {
+    return bag.focus?bag.list[0].resolve(bag.who()):lootSource();
+}
+Str transferSummary(bool compact) {
+    auto* dest=transferTarget();
+    auto item=bag.selected();
+    Str name=nameOf(dest);
+    if(name.empty())name=bag.focus?nameOf(bag.who()):tr("Контейнер","Container");
+    Str line=tr("Кому: ","To ")+name;
+    if(!compact && item.it && item.weight)line+=tr("    Вес стопки ","    Stack weight ")+num(item.weight*item.qty);
+    if(dest && isMember(dest))line+=tr("    Свободно ","    Free ")+num(spare(dest));
+    return line;
 }
 void drawLootInfo() {
     auto& c=canvas();
@@ -107,13 +125,14 @@ void drawLootInfo() {
         unsigned(ui.over.n)<bag.list[ui.over.pane].rows.size()) current=bag.list[ui.over.pane].rows[ui.over.n];
     exchangeComparison({572,25,155,26},current,bag.who(),false);
     inspect(current,bag.who(),inspectOffset);
-    Str caption=bag.focus?tr("<  Забрать","<  Take"):tr("Положить  >","Store  >");
+    Str caption=bag.focus?tr("<  Забрать","<  Take"):isMember(contact())?tr("Отдать  >","Give  >"):tr("Положить  >","Store  >");
     ui.keycap({386,352,169,29},{Verb::Transfer},caption,tr("Один предмет. Shift: всё. Ctrl: часть.","One item. Shift for all, Ctrl for quantity."),false,selected.it);
     ui.keycap({558,352,171,29},{Verb::Quantity},tr("Количество","Quantity"),tr("Сколько единиц переложить","How many to transfer"),false,selected.it && selected.qty>1);
     ui.keycap({386,385,169,29},{Verb::Mark},tr("На продажу","For sale"),tr("Пометить стопку","Mark stack"),selected.junk,selected.it && !selected.protectedItem);
     ui.keycap({558,385,171,29},{Verb::Pin},selected.fav?tr("В избранном","Favorite"):tr("Избранное","Favorites"),tr("Запомнить тип предмета","Keep this item type in favorites"),selected.fav,selected.it);
-    ui.keycap({386,418,169,30},{Verb::PassTo},tr("Передать...","Give to..."),tr("Напрямую другому участнику отряда","Give directly to another party member"),false,hasDestination(selected));
-    ui.push({558,418,171,30},{Verb::TakeAll},tr("Забрать всё","Take all"),tr("Взять все вещи только отсюда, независимо от фильтра","Take everything here, ignoring filters"),lootAvailable());
+    bool alternate=multipleOwners();
+    if(alternate)ui.keycap({386,418,169,30},{Verb::PassTo},tr("Передать...","Give to..."),tr("Напрямую другому участнику отряда","Give directly to another party member"),false,hasDestination(selected));
+    ui.push(alternate?Rect{558,418,171,30}:Rect{386,418,343,30},{Verb::TakeAll},tr("Забрать всё","Take all"),tr("Взять все вещи только отсюда, независимо от фильтра","Take everything here, ignoring filters"),lootAvailable());
 }
 void drawExchangeModal() {
     auto& c=canvas();
@@ -177,7 +196,7 @@ void drawExchange() {
         if (!list.path.empty()) {
             auto* folder=list.resolve(pane?contact():bag.who());
             ui.keycap({x,25,334,26},{Verb::Back,0,pane},"<  "+nameOf(folder),tr("Выйти из контейнера","Leave container"));
-        } else if (!pane && trading() && party().size()<2) {
+        } else if (!pane && !multipleOwners()) {
             ui.header({x,25,334,26},nameOf(bag.who()));
         } else if (!pane) {
             selector({x,25,trading()?245:334,26},bag.owner,Verb::Source,bag.group?tr("Отряд","Party"):nameOf(bag.who()));
@@ -192,11 +211,11 @@ void drawExchange() {
     if (trading()) drawTerms(); else drawLootInfo();
     auto* p=bag.who();
     c.text({31,474,324,18},tr("Вес  ","Weight  ")+statsPair(burden(p),stat(p,12))+tr("     Свободно  ","     Free  ")+num(spare(p)),sand,1,true);
-    if (!trading()) ui.add({31,474,324,36},{Verb::Owner},tr("Выбрать получателя по свободному месту","Choose a recipient by free capacity"));
+    if (!trading() && multipleOwners()) ui.add({31,474,324,36},{Verb::Owner},tr("Выбрать получателя по свободному месту","Choose a recipient by free capacity"));
     gauge({31,494,325,15},burden(p),stat(p,12),spare(p)<0?red:green);
     c.slit({385,478,548,30});
     Str info=trading()?tr("Отряд  $","Party  $")+num(funds())+tr("     Торговец  $","     Merchant  $")+num(spendable(contact())):
-        tr("Получатель: ","Recipient ")+nameOf(p)+tr("    Вес стопки: ","    Stack weight ")+num(bag.selected().weight*bag.selected().qty);
+        transferSummary(false);
     c.text({395,478,527,30},ui.status.empty()?info:ui.status,green,1);
     ui.push({942,478,143,30},{Verb::Close},ui.kind==Screen::Trade?tr("К диалогу","Talk"):tr("Готово","Done"));
     drawExchangeModal();
@@ -209,7 +228,7 @@ void dismissExchangeModal() {
 }
 bool exchangeModal() {return offer.capacity || offer.amount || offer.warning || bag.modal();}
 void setBagOwner(int idx) {
-    if (unsigned(idx)>=party().size()) return;
+    if (unsigned(idx)>=party().size() || person(idx)==contact()) return;
     bag.owner=idx;bag.group=false;
     bag.list[0].reset();bag.list[0].path.clear();bag.fresh();
 }
@@ -222,7 +241,7 @@ void postTransfer(int amount) {
         if (bag.focus<2) offer.deposit(bag.focus,row,amount);
         else offer.withdraw(bag.focus-2,bag.list[bag.focus].cursor,amount);
     } else {
-        Obj* dest=bag.focus?bag.list[0].resolve(bag.who()):lootSource();
+        Obj* dest=transferTarget();
         if (bag.focus && isMember(dest) && amount*int64_t(row.weight)>spare(dest)) {
             offer.capacity=true;return;
         }
@@ -276,7 +295,7 @@ void exchangeClick(Act a,Event e,bool twice) {
     case Verb::Source: {
         auto team=party();
         int m=int(team.size());
-        if (m<2) {ui.message(tr("Вы в одиночку","Traveling alone"));return;}
+        if(!multipleOwners())return;
         int i=bag.owner;
         do {i=(i+m+dir*a.n)%m;} while(team[i]==contact() && i!=bag.owner);
         setBagOwner(i);return;
@@ -359,7 +378,7 @@ void exchangeKey(Event e) {
         auto& list=bag.list[bag.focus];
         list.select(k==DIK_HOME?0:int(list.rows.size())-1,spaceFor(bag.focus));bag.fresh();return;
     }
-    if (k==DIK_T && trading()) {closeScreen();return;}
+    if (k==DIK_T && ui.kind==Screen::Trade) {closeScreen();return;}
     if (k==DIK_M && trading()) {completeDeal(false);return;}
     if (k==DIK_A && !trading()) {collectAll();return;}
     if (k==DIK_UP || k==DIK_DOWN || k==DIK_PRIOR || k==DIK_NEXT) {

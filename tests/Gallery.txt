@@ -10,6 +10,7 @@ aim|Прицеливание|Called shot
 pack|Инвентарь|Inventory
 packs|Два рюкзака|Both packs
 chest|Обыск|Loot
+party-exchange|Обмен со спутником|Companion exchange
 barter|Торговля|Barter
 comparison|Сравнение оружия|Weapon comparison
 +|Отряд|Party

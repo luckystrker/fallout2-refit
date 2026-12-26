@@ -145,7 +145,8 @@ struct FieldWindows {
     void hint(){
         bool overPopup=hover==Dock::Bar && (exists(Dock::Tools) || exists(Dock::Modes) ||
             exists(Dock::Ammo) || exists(Dock::Log));
-        if(overPopup || tip.empty() || moved || capture!=Dock::None || nowMs()-hoverAt<DWORD(tooltipDelay)){
+        bool overCrew=hover==Dock::Crew && (exists(Dock::Member) || exists(Dock::Orders));
+        if(overPopup || overCrew || tip.empty() || moved || capture!=Dock::None || nowMs()-hoverAt<DWORD(tooltipDelay)){
             tooltip.destroy();return;
         }
         if(tooltip.ready())return;
