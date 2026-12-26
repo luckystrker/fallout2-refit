@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+#Requires -Version 7.3
 [CmdletBinding()]
 param([switch]$Refresh,[ValidateSet('play','game','native')][string]$Profile='play',[int[]]$Inspect=@())
 $ErrorActionPreference='Stop'

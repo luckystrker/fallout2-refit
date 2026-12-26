@@ -27,6 +27,14 @@ function Test-RefitFiles([string]$Project) {
     return $spec
 }
 
+function Test-RefitGameVersion([string]$Folder) {
+    $game = Join-Path $Folder 'fallout2.exe'
+    if ((Get-FileHash -LiteralPath $game).Hash -ne '048684F802B05859E2B160FA358BE1B99075BF31B49A312A536645581AA16B5F') {
+        throw 'Unrecognized fallout2.exe. This build requires the supported Fallout 2 1.02d executable.'
+    }
+    if ((Get-Item -LiteralPath "$Folder/ddraw.dll").VersionInfo.FileVersion -ne '4.5.2') { throw 'Tested with sfall 4.5.2 only' }
+}
+
 function Get-RefitProfile([string]$Project,[ValidateSet('play','native')][string]$Name) {
     $folder = [IO.Path]::GetFullPath("$Project/.local/$Name")
     $game = Join-Path $folder 'fallout2.exe'
@@ -36,10 +44,13 @@ function Get-RefitProfile([string]$Project,[ValidateSet('play','native')][string
             throw "The test copy must use real folders, got a link: $part"
         }
     }
-    if ((Get-FileHash -LiteralPath $game).Hash -ne '048684F802B05859E2B160FA358BE1B99075BF31B49A312A536645581AA16B5F') {
-        throw 'Unrecognized Fallout 2 executable in the copy'
+    Test-RefitGameVersion $folder
+    $saveRoot=Join-Path $folder 'DATA/SAVEGAME'
+    foreach ($part in @((Get-Item -LiteralPath $saveRoot -Force)) + @(Get-ChildItem -LiteralPath $saveRoot -Force -Directory -Filter 'SLOT*')) {
+        if (!$part.PSIsContainer -or ($part.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Linked save directory in the private profile: $part"
+        }
     }
-    if ((Get-Item "$folder/ddraw.dll").VersionInfo.FileVersion -ne '4.5.2') { throw 'Tested with sfall 4.5.2 only' }
     $gameIni=[IO.File]::ReadAllText("$folder/fallout2.cfg",[Text.Encoding]::Latin1)
     foreach ($key in @('master_patches','critter_patches')) {
         if ($gameIni -notmatch ('(?im)^'+$key+'=data\s*$')) { throw "Unsafe path $key in private profile" }

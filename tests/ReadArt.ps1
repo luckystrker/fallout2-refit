@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+#Requires -Version 7.3
 # Resolve the same local art by number as the renderer. All decoded files remain in memory.
 param([string]$Game, [string]$Destination)
 $ErrorActionPreference='Stop'
