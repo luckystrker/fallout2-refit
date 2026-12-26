@@ -8,6 +8,39 @@ constexpr int docks=int(Dock::Count);
 // Keep the entire top band available to the initiative cards. This also
 // applies on the first combat frame, before those cards have been painted.
 int turnMargin(int scale){return inFight() && option(Initiative)?77*scale/1000:0;}
+// Mash's windowed mode can deliver a mouse button in the same device poll
+// as a large move. At that point the game still reports the *previous* hex.
+// Only use client coordinates for hits after checking that both cursors agree.
+// Relative input and full-screen modes keep the engine's coordinate system.
+struct FieldPointer {
+    int matches=0;
+    bool windowed=false;
+    static bool convert(int& x,int& y,int w,int h){
+        if(w<=0 || h<=0 || x<0 || y<0 || x>=w || y>=h)return false;
+        x=int(int64_t(x)*screenW()/w);y=int(int64_t(y)*screenH()/h);
+        return true;
+    }
+    void observe(int x,int y,int clientX,int clientY){
+        if(std::abs(x-clientX)<=2 && std::abs(y-clientY)<=2)matches=std::min(4,matches+1);
+        else matches=std::max(0,matches-1);
+    }
+    bool absolute()const{return windowed && matches>=2;}
+    void read(long& x,long& y,bool sample=false){
+        game::mouse_get_position(&x,&y);
+#ifndef REFIT_PREVIEW
+        if(!windowed || (!sample && !absolute()))return;
+        HWND handle=(HWND)world::getInt(FO_VAR_GNW95_hwnd);
+        RECT r{};POINT point{};
+        if(!handle || GetForegroundWindow()!=handle || !GetClientRect(handle,&r) ||
+           !GetCursorPos(&point) || !ScreenToClient(handle,&point)){matches=0;return;}
+        int cx=point.x,cy=point.y;
+        if(!convert(cx,cy,r.right,r.bottom))return;
+        if(sample)observe(x,y,cx,cy);
+        if(absolute()){x=cx;y=cy;}
+#endif
+    }
+};
+FieldPointer fieldPointer;
 struct FieldWindows {
     Panel windows[docks];
     Surface tooltip,dragged;
@@ -66,8 +99,8 @@ struct FieldWindows {
         if(capture!=Dock::None && left && std::abs(x-downX)+std::abs(y-downY)>5)moved=true;
         return h;
     }
-    void updatePoint(){
-        long mx=0,my=0;game::mouse_get_position(&mx,&my);point(mx,my);
+    void updatePoint(bool sample=false){
+        long mx=0,my=0;fieldPointer.read(mx,my,sample);point(mx,my);
     }
     Rect box(Dock id){return (*this)[id].surface.rect;}
     bool prepare(Surface& s,Rect where,int w,int h,bool mask=false){

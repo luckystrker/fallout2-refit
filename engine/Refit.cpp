@@ -90,6 +90,7 @@
 #include "Movement.h"
 #include "TurnOrder.h"
 #include "Reticle.h"
+#include "Backdrop.h"
 #include "Cockpit.h"
 #include "AimView.h"
 #include "Conversation.h"

@@ -62,6 +62,11 @@ void record(){
     check(f.groups[Tab::SkillsList].size()==18 && f.groups[Tab::StatsList].size()==25,"Skills and derived stats");
     check(f.special[0].facts.size()==3 && f.special[0].sum==7,"Base, trait and stat perk named");
     check(f.groups[Tab::SkillsList][0].facts.size()==5 && f.groups[Tab::SkillsList][0].sum==65,"Tag, trait and SPECIAL contribution");
+    check(f.groups[Tab::SkillsList][0].facts.at(2).number=="+9","Training uses the character's invested skill points");
+    auto untrained=f.ability(1);
+    check(std::none_of(untrained.facts.begin(),untrained.facts.end(),[](auto& t){
+        return t.text==tr("Получено за обучение","From training");
+    }),"Untrained skills have no fictitious penalty");
     check(f.groups[Tab::Effects].size()==4,"Radiation, poison, armor and pending drug");
     check(f.groups[Tab::Effects].back().facts.size()==2,"Effect time and one real stat");
     check(f.groups[Tab::Talents].size()>=4,"Trait, perks and sfall extended entry");

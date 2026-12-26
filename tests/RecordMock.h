@@ -10,7 +10,7 @@ long stat_get_base_direct(Obj*,long n){return rawStat[n];}
 long stat_get_base(Obj*,long n){return rawStat[n]+(n<=6?1:0);}
 long stat_get_bonus(Obj*,long n){return statMods[n];}
 long stat_pc_min_exp(){return 3000;}
-long skill_base(Obj*,long n){return n==0?9:0;}
+long skill_points(Obj*,long n){return n==0?9:0;}
 long trait_adjust_skill(long){return -10;}
 long skill_is_tagged(long n){return n==0 || n==6 || n==14;}
 long perk_adjust_skill(Obj*,long){return 0;}

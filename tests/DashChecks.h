@@ -19,6 +19,16 @@ void dashboards(){
     feed.last=99;feed.ingest(rows[0],80,2);feed.ingest(rows[0],80,2);
     check(logbook.entries.size()==2 && logbook.entries[1].text=="Сулик входит в бой.","Join native message and wrap ring");
     check(logbook.entries[0].tone==red,"Color damage");
+    check(noticeColor("Быстрое сохранение игры прошло успешно.")==green &&
+          noticeColor("Автосохранение")!=red && noticeColor("Сулик ранен.")==red &&
+          noticeColor("Game saved.")==green,"A save receipt is not a wound");
+    session.notify("Быстрое сохранение",true);
+    std::strcpy(rows[2],"\x95" "Быстрое сохранение игры прошло");
+    std::strcpy(rows[3],"успешно.");
+    feed.ingest(rows[0],80,4);
+    check(logbook.entries.size()==3 && logbook.entries.front().text=="Быстрое сохранение",
+          "A verified quicksave is announced once");
+    session.notice.clear();logbook.entries.pop_front();
     logbook.add("Вы получили 125 очков опыта.",amber);
     logbook.add("Стимулятор восстановил 6 ОЗ.",green);
     logbook.add("Вы видите торговца.");

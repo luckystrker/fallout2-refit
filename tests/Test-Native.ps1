@@ -95,6 +95,10 @@ $names=@{}
 foreach ($entry in [regex]::Matches($bindings,'FUNC\(\s*(\w+),\s*0x([\da-fA-F]+)')) {
     $names[$entry.Groups[1].Value]=[Convert]::ToInt32($entry.Groups[2].Value,16)
 }
+if ($names['skill_points_'] -ne 0x4AA680 -or
+    (Get-Content "$root/engine/EngineCalls.inc" -Raw) -notmatch 'WRAP_WATCOM_FUNC2\(long, skill_points, fo::GameObject\*, critter, long, skill\)') {
+    throw 'Expected the two-argument invested-points function for skill breakdowns'
+}
 $checks=@{}
 foreach ($file in Get-ChildItem "$root/engine" -Filter '*.h') {
     $doc=Get-Content $file.FullName -Raw

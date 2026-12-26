@@ -127,7 +127,7 @@ void drawGear(int slot,Rect window,Obj* owner) {
         }
     }
     c.text({window.x-3,window.y-18,window.w+6,18},upper(slots[slot]),brass,1,true);
-    ui.add({window.x,window.y-16,window.w,window.h+16},a,row.it?row.title+tr("   ПКМ: снять","   Right-click to unequip"):tr("Перетащите предмет в этот слот","Drag an item to this slot"));
+    ui.add({window.x,window.y-16,window.w,window.h+16},a,row.it?row.title+tr("   Двойной щелчок: снять    ПКМ: действия","   Double-click to unequip   Right-click for actions"):tr("Перетащите предмет в этот слот","Drag an item to this slot"));
 }
 void drawRack() {
     auto& c=canvas();
@@ -155,10 +155,11 @@ void drawRack() {
     c.emblem(147,237);
     auto* protection=gear(p,0);
     c.text({148,290,125,25},protection?nameOf(protection):tr("Без брони","No armor"),protection?cream:211,1,true);
-    drawGear(1,{34,340,108,78},p);
-    drawGear(2,{162,340,108,78},p);
+    // Match the position of each hand on the dashboard.
+    drawGear(2,{34,340,108,78},p);
+    drawGear(1,{162,340,108,78},p);
     for(int i=0;i<2;i++) {
-        auto* it=gear(p,1+i);
+        auto* it=gear(p,2-i);
         c.text({29+i*126,420,118,29},it?nameOf(it):tr("Свободно","Free"),it?cream:118,1,true);
     }
 }
@@ -191,7 +192,11 @@ void inspect(const Row& a,Obj* who,int dx=0) {
     c.line(dx+793,159,dx+1066,159,88,true);
     int y=161;
     if (a.kind==weapon || a.kind==armor) {
-        Str vs=same?tr("Сравнение: ","Compare with ")+nameOf(ref):(ref==a.it?tr("Экипировано","Equipped"):tr("Слот: ","Slot ")+Str(slots[t]));
+        Str vs;
+        if(same)vs=tr("Сравнение: ","Compare with ")+nameOf(ref);
+        else if(ref==a.it || (bag.equip>=0 && who==a.bag && gear(who,bag.equip)==a.it))
+            vs=tr("Экипировано   ","Equipped   ")+Str(slots[ref==a.it?t:bag.equip]);
+        else vs=tr("Слот: ","Slot ")+Str(slots[t]);
         c.text({dx+792,y,275,16},vs,sand);
         y+=17;
     }

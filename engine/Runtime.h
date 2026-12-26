@@ -45,6 +45,7 @@ void cancelGesture(){
 void resetInput(){
     // Pure state reset: never destroy an engine window inside the window proc.
     // Changing applications must not commit a pending drag, shot or key binding.
+    fieldPointer.matches=0;
     std::fill_n(heldKeys,256,false);
     std::fill_n(swallowed,256,false);
     heldMouse[0]=heldMouse[1]=false;
@@ -141,6 +142,7 @@ void detach(bool restore) {
     if(current)current->leave();
     current=nullptr;closeAt=0;
     ui.surface.destroy();
+    backdrop.shade.destroy();
     if(reveal)ui.reveal();
     trace("close "+num(int(ui.kind)));
     ui=Panel{};
@@ -193,7 +195,10 @@ void startScreen(Screen k) {
     auto r=view->layout();
     auto target=view->placement(r);
     int flags=fo::WinFlags::MoveOnTop|(view->exclusive()?fo::WinFlags::Exclusive:0);
-    if (!ui.surface.create(r.w,r.h,target,flags)) {ui.kind=Screen::None;bypass=true;return;}
+    if(!deck.off)backdrop.open(k);
+    if (!ui.surface.create(r.w,r.h,target,flags)) {
+        backdrop.shade.destroy();ui.kind=Screen::None;bypass=true;return;
+    }
     current=view;
     int from=view->source();
     if(from>0)ui.hide(from);
@@ -430,6 +435,9 @@ bool showFieldGuide(){
 // Respect maximized, borderless and fullscreen profiles and allow manual resizing.
 void fitGameWindow() {
     auto* path=".\\f2_res.ini";
+    fieldPointer.windowed=GetPrivateProfileIntA("MAIN","WINDOWED",0,path)==1 &&
+        !GetPrivateProfileIntA("INPUT","ALT_MOUSE_INPUT",0,path) &&
+        !GetPrivateProfileIntA("Main","HiResMode",1,".\\ddraw.ini");
     if (GetPrivateProfileIntA("MAIN","WINDOWED",0,path)!=1 ||
         GetPrivateProfileIntA("MAIN","WINDOWED_FULLSCREEN",0,path) ||
         GetPrivateProfileIntA("MAIN","SCALE_2X",0,path) ||
@@ -492,7 +500,7 @@ void install() {
     sfall::LoadGameHook::OnGameModeChange() += changeMode;
     sfall::LoadGameHook::OnAfterNewGame() += [](){session.begin(0);};
     sfall::LoadGameHook::OnCombatEnd() += [](){session.time.request(EndCombat,nowMs());field.pendingRefill=option(AutoReload)!=0;};
-    sfall::LoadGameHook::OnBeforeMapLoad() += []() {deck.leave();quickMap.held=false;quickMap.hide();survey=Survey{};};
+    sfall::LoadGameHook::OnBeforeMapLoad() += []() {deck.leave();backdrop.clear();quickMap.held=false;quickMap.hide();survey=Survey{};};
     sfall::LoadGameHook::OnGameReset() += []() {
         quickMap.held=false;quickMap.hide();survey=Survey{};
         resetInput();detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};

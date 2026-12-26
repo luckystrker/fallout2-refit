@@ -382,6 +382,7 @@ void itemClick(Act a,Event e,bool twice) {
         if(bag.twoBags)bag.drawer=false;
         bag.focus=0;bag.fresh();break;
     case Verb::Gear:
+        if(n>0 && n<=2)bag.hand=n;
         if (!gear(bag.who(),n)) return;
         bag.fresh();bag.equip=n;
         if (e.code==1){bag.popup=true;bag.popupX=e.x;bag.popupY=e.y;}
@@ -420,7 +421,10 @@ void itemDrag(Act src,Act dst,Event e) {
     if(src.v==Verb::Gear && dst.v==Verb::Gear && src.n>0 && dst.n>0 && src.n!=dst.n &&
         bag.who()==world::inven_dude && gear(bag.who(),src.n)) {
         auto &from=wornSlot(src.n),&to=wornSlot(dst.n);
-        game::switch_hand(from,&to,&from,0);refreshBody();bag.fresh();return;
+        game::switch_hand(from,&to,&from,0);refreshBody();bag.fresh();
+        bag.hand=dst.n;
+        if(gear(bag.who(),dst.n))bag.equip=dst.n;
+        return;
     }
     if (src.v==Verb::Gear && (dst.v==Verb::Select || dst.v==Verb::Scroll)) {
         if (takeOff(src.n)) bag.fresh();
@@ -434,7 +438,10 @@ void itemDrag(Act src,Act dst,Event e) {
     if (dst.v==Verb::Gear) {
         if(r.bag!=bag.who()) {ui.message(tr("Сначала передайте предмет владельцу слота","Give the item to the slot owner first"));return;}
         if (r.kind==ammo) reload(r.bag,gear(r.bag,dst.n),r.it);
-        else wear(r,dst.n);
+        else if(wear(r,dst.n)){
+            if(dst.n>0)bag.hand=dst.n;
+            if(gear(bag.who(),dst.n))bag.equip=dst.n;
+        }
     } else if (dst.v==Verb::Other || dst.v==Verb::Transfer || ((dst.v==Verb::Select || dst.v==Verb::Scroll) && src.pane!=dst.pane)) {
         requestMove({Verb::Transfer},e);
     } else if (dst.v==Verb::Select && unsigned(dst.n)<bag.list[dst.pane].rows.size()) {

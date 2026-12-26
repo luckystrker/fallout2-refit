@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 namespace refit {
+bool saveReceipt(const Str& s){
+    return s.find("СОХРАНЕНИЕИГРЫПРОШЛОУСПЕШНО")!=Str::npos ||
+        s=="ИГРАСОХРАНЕНА." || s=="ИГРАСОХРАНЕНА" ||
+        s=="GAMESAVED." || s=="GAMESAVED" || s=="QUICKGAMESAVED." ||
+        s=="QUICKSAVESUCCESSFUL." || s=="GAMESAVESUCCESSFUL.";
+}
 Byte noticeColor(const Str& message){
     Str s=normalized(message);
     auto has=[&](const char* word){return s.find(word)!=Str::npos;};
+    if(saveReceipt(s))return green;
     if(has("ОПЫТ") || has("УРОВЕНЬ") || has("EXPERIENCE") || has("LEVELUP") || has("NEWLEVEL"))return amber;
     if(has("ВОССТАНОВ") || has("ВЫЛЕЧ") || has("ИСЦЕЛ") || has("HEAL") || has("CURED"))return green;
-    if(has("УРОН") || has("ПОВРЕЖД") || has("УБИТ") || has("ПОПАДАНИ") || has("РАНЕН") ||
+    if(has("УРОН") || has("ПОВРЕЖД") || has("УБИТ") || has("ПОПАДАНИ") || (has("РАНЕН") && !has("ХРАНЕН")) ||
         has("HITPOINT") || has("DAMAGE") || has("KILLED"))return red;
     if(has("ЗАДАНИ") || has("НЕХВАТАЕТ") || has("ЗАПЕРТ") || (has("LOCKED") && !has("UNLOCKED")) || has("QUEST") || has("NOTENOUGH"))return sand;
     return soft;
@@ -18,7 +25,13 @@ struct MonitorFeed {
     void ingest(const char* data,int stride,int next){
         if(!data || (stride!=80 && stride!=256) || unsigned(next)>=100)return;
         Str line;
-        auto commit=[&](){if(!line.empty())logbook.add(line,noticeColor(line));line.clear();};
+        auto commit=[&](){
+            // sfall and the stock F6 handler may report the same save.
+            // Keep one verified message with the correct save kind.
+            if(!line.empty() && (session.notice.empty() || nowMs()-session.noticeAt>4000 ||
+                                 !saveReceipt(normalized(line))))logbook.add(line,noticeColor(line));
+            line.clear();
+        };
         while(last!=next){
             auto* start=data+last*stride;
             auto end=std::find(start,start+stride,'\0');

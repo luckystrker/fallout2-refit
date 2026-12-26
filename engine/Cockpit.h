@@ -30,11 +30,12 @@ struct Cockpit {
         original=-1;saved=nullptr;
     }
     void leave(){
+        if(live && !off)backdrop.remember(pane,hidden);
         trail.reset();objectsMenu.reset(pane);tactics.reset();camera.cancel();
         foldButtons();crew.close(pane);pane.clear();restore();live=false;owner={};swallow=false;
         pending.clear();field.queue.clear();field.ammoMenu=field.targetSlot=-1;
     }
-    void reset(){leave();off=hidden=false;board=Dashboard{};crew=CrewPanel{};inventoryMember=-1;feed={};}
+    void reset(){leave();backdrop.clear();off=hidden=false;board=Dashboard{};crew=CrewPanel{};inventoryMember=-1;feed={};}
     // A player who opens a second small menu expects to reach every row of
     // that menu. Keep the hands and the rail, and fold the previous popup.
     void makeRoom(bool keepHistory=false){
@@ -59,7 +60,7 @@ struct Cockpit {
         if(!worldInputAllowed() || blockedByGame())return false;
         if(scan==DIK_F8 && !ctrl() && !alt() && !shift()){
             off=!off;
-            if(off)leave();
+            if(off){leave();backdrop.clear();}
             return true;
         }
         if(off || !live || !owner.matches())return false;
@@ -86,7 +87,10 @@ struct Cockpit {
             if(!down && pane.capture!=Dock::None)pane.cancelPress();
             return;
         }
-        long x=0,y=0;game::mouse_get_position(&x,&y);auto hit=pane.point(x,y);
+        long x=0,y=0;fieldPointer.read(x,y);auto hit=pane.point(x,y);
+        if(diagnostics && (pane.hover!=Dock::None || pane.capture!=Dock::None))
+            trace("dock "+statsPair(int(pane.hover),int(pane.capture))+" button="+statsPair(button,down)+
+                  " hit="+statsPair(int(hit.action.v),hit.action.n)+" absolute="+num(fieldPointer.absolute()));
         if(down){
             trail.abort();
             if(pane.capture!=Dock::None){own=true;return;}
@@ -291,7 +295,7 @@ struct Cockpit {
             pane.changed=true;field.targetSlot=field.ammoMenu=-1;
             pane.hide(Dock::Ammo);
         }
-        pane.updatePoint();
+        pane.updatePoint(true);
         camera.begin(pane,hidden?screenH():screenH()-dashboardHeight*fieldZoom()/1000);
         tactics.update(pane,board,camera.height,hidden);
         lens.refresh();

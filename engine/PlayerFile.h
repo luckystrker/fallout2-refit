@@ -123,7 +123,7 @@ struct PlayerFile {
         c.base(tr("Базовое значение","Base value"),k.base);
         for(long id:{k.statA,k.statB})if(id>=0 && id<fo::STAT_real_max_stat)
             c.change(statName(id),k.statMulti*stat(who,id));
-        int spent=game::skill_base(who,n)*k.skillPointMulti;
+        int spent=game::skill_points(who,n)*k.skillPointMulti;
         c.change(tr("Получено за обучение","From training"),spent);
         if(isPlayer){
             if(game::skill_is_tagged(n)){

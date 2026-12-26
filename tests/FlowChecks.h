@@ -35,6 +35,15 @@ void flows(){
     world::game_user_wants_to_quit=world::loadingGame=0;
     hero->tile=20100;friend1->tile=20503;
     enterField();
+    int px=5*screenW()/4,py=5*screenH()/4;
+    check(FieldPointer::convert(px,py,5*screenW()/2,5*screenH()/2) && px==screenW()/2 && py==screenH()/2,
+          "Map window pixels to the native resolution");
+    px=-1;check(!FieldPointer::convert(px,py,screenW(),screenH()),"Ignore outside the game");
+    FieldPointer pointer;pointer.windowed=true;
+    pointer.observe(12,10,13,10);pointer.observe(90,18,90,16);
+    check(pointer.absolute(),"Require aligned windowed cursors for same-frame button presses");
+    pointer.observe(400,200,99,99);
+    check(!pointer.absolute(),"Fall back when the game uses relative mouse motion");
     check(refit::key(DIK_W,true) && refit::key(DIK_M,true) && quickMap.held,"Held camera and quick map");
     check(refit::key(DIK_I,true) && !field.queue.empty(),"Pending shortcut");
     camera.captureMiddle(4,3,true);
@@ -68,6 +77,18 @@ void flows(){
     pollMode(sfall::INVENTORY);
     check(refit::key(DIK_I,false) && current==&bagView && !deck.live && active() &&
         hiddenWindow(world::i_wid) && !hiddenWindow(ui.surface.id),"Single visible inventory, release owned by field");
+    check(backdrop.shade.ready() && !hiddenWindow(backdrop.shade.id) && !backdrop.instruments.px.empty() &&
+          int(world::window_index[backdrop.shade.id])<int(world::window_index[ui.surface.id]),
+          "Only frozen Refit controls are visible behind a modal");
+    int left=-1,right=-1;
+    for(auto& a:ui.areas)if(a.action.v==Verb::Gear){
+        if(a.action.n==2)left=a.box.x;
+        if(a.action.n==1)right=a.box.x;
+    }
+    check(left>=0 && right>left,"Hands match field positions");
+    bag.hand=2;
+    pointAt({Verb::Gear,1});mouse(0,true);mouse(0,false);frame();
+    check(bag.hand==1 && bag.equip==1,"Inspect the actual equipped hand");
     pointAt({Verb::Select,0});mouse(0,true);frame();pointAt({Verb::Gear,1});frame();
     check(ui.dragging && heldMouse[0],"Drag an item");
     refit::key(DIK_LSHIFT,true);windowActivation(false);windowActivation(true);mouse(0,false);frame();
@@ -92,7 +113,7 @@ void flows(){
     game::win_delete(modal);frame();
     check(active() && !ui.lock,"Resume after native prompt");
     button(DIK_F8);frame();
-    check(current==nullptr && bypass && !hiddenWindow(world::i_wid) && !captureMouse(),"F8 shows original");
+    check(current==nullptr && bypass && !hiddenWindow(world::i_wid) && !captureMouse() && !backdrop.shade.ready(),"F8 shows original");
     frame();check(!current && !button(DIK_ESCAPE),"Keep fallback until inventory exits");
     game::win_delete(world::i_wid);
     pollMode(0);check(deck.live && !bypass,"Back on map");
