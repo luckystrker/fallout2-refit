@@ -24,7 +24,14 @@ int landmark(Obj* o) {
     if(t==0 || t==5)return service(nameOf(o));
     return -1;
 }
-struct LocationTag {int tile=0,kind=0;Str name;};
+struct LocationTag {
+    int tile=0,kind=0;
+    Str name;
+    int ordinal=0;
+    Str sign()const{
+        return Str(markSigns[kind])+(ordinal?num(ordinal):"");
+    }
+};
 struct Survey {
     static constexpr int words=313;
     int floor=-1,previous=-1,stored=0;
@@ -52,7 +59,7 @@ struct Survey {
     }
     void add(int tile,int type,Str title={}) {
         if(type<0 || type>=CountKinds || !validHex(tile))return;
-        for(auto& tag:places)if(tag.kind==type && game::tile_dist(tile,tag.tile)<(type==Exit?7:3))return;
+        for(auto& tag:places)if(tag.kind==type && game::tile_dist(tile,tag.tile)<(type==Exit?1:3))return;
         if(title.empty() || type==Exit || type==Car || type==Stair || type==Lift)title=placeTypes[type];
         places.push_back({tile,type,std::move(title)});
     }
