@@ -139,7 +139,8 @@ long item_weight(Obj* it){return proto[it->protoId].item.weight;}
 long item_cost(Obj* it){return proto[it->protoId].item.cost;}
 long item_w_max_ammo(Obj* it){return proto[it->protoId].item.weapon.maxAmmo;}
 long stat_level(Obj* who,long n){return stats[who][n];}
-long intface_is_item_right_hand(){return 1;}
+int whichHand=1;
+long intface_is_item_right_hand(){return whichHand;}
 long item_total_weight(Obj* p) {
     long w=0;
     for(int i=0;i<p->invenSize;++i) w+=item_weight(p->invenTable[i].object)*p->invenTable[i].count;
@@ -173,3 +174,4 @@ DWORD GetLoopFlags(){return preview::flags;}
 #include "SceneMock.h"
 #include "WorldMock.h"
 #include "SaveMock.h"
+#include "ArmsMock.h"

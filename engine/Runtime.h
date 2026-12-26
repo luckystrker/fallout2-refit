@@ -30,7 +30,7 @@ bool otherWindow(){
 }
 bool MenuView::otherModal()const{return otherWindow();}
 bool active() { return enabled && ui.kind!=Screen::None && !ui.lock && !otherWindow(); }
-bool captureMouse() {return active();}
+bool captureMouse() {return active() || deck.captured();}
 void enqueue(int type,int code) {
     long x=0,y=0;
     game::mouse_get_position(&x,&y);
@@ -39,7 +39,7 @@ void enqueue(int type,int code) {
         ui.events.push_back({type,code,win.localX(x),win.localY(y),ctrl(),shift(),alt()});
 }
 bool wheel(int delta) {
-    if (!active()) return false;
+    if (!active()) return deck.wheel(delta);
     enqueue(3,delta>0?-1:1);
     return true;
 }
@@ -57,7 +57,7 @@ bool key(unsigned scanCode,bool down) {
     }
     swallowed[scanCode]=false;
     if (!active()) {
-        return swallowed[scanCode]=field.press(scanCode);
+        return swallowed[scanCode]=deck.press(scanCode);
     }
     if (active() && current==&settingsView && settingsView.capture && !(alt() && scanCode==DIK_F4)){
         swallowed[scanCode]=true;enqueue(0,scanCode);return true;
@@ -76,6 +76,7 @@ bool key(unsigned scanCode,bool down) {
 }
 void mouse(unsigned button,bool down) {
     if (active() && button<2) enqueue(down?1:2,button);
+    else if(enabled)deck.mouse(button,down);
 }
 
 void detach(bool restore) {
@@ -111,7 +112,7 @@ void changeMode(DWORD state) {
     auto k=mode();
     if (k==Screen::None) bypass=false;
     if (ui.kind!=Screen::None && k!=ui.kind) detach(false);
-    if (k!=Screen::None) {quickMap.held=false;quickMap.hide();}
+    if (k!=Screen::None) {deck.leave();quickMap.held=false;quickMap.hide();}
 }
 void startScreen(Screen k) {
     if (k==Screen::None || (k!=Screen::Saves && k!=Screen::Title && k!=Screen::Settings && !player()) || screenW()<800 || screenH()<480) return;
@@ -246,7 +247,8 @@ void frame() {
     bool inField=sfall::IsGameLoaded() && (sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))==0;
     if (inField)survey.visit();
     session.tick(nowMs());
-    quickMap.update(inField);
+    deck.update(inField && desired==Screen::None);
+    quickMap.update(inField && !deck.off);
     if (nextScreenKey && desired==Screen::None) {
         unsigned k=nextScreenKey;nextScreenKey=0;
         if (nowMs()-requestedAt<1500 && !(sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))) {
@@ -316,12 +318,12 @@ void install() {
     sfall::LoadGameHook::OnAfterGameInit() += [](){settings.read();settings.apply();};
     sfall::LoadGameHook::OnGameModeChange() += changeMode;
     sfall::LoadGameHook::OnAfterNewGame() += [](){session.begin(0);};
-    sfall::LoadGameHook::OnCombatEnd() += [](){session.time.request(EndCombat,nowMs());};
-    sfall::LoadGameHook::OnBeforeMapLoad() += []() {quickMap.held=false;quickMap.hide();survey=Survey{};};
+    sfall::LoadGameHook::OnCombatEnd() += [](){session.time.request(EndCombat,nowMs());field.pendingRefill=option(AutoReload)!=0;};
+    sfall::LoadGameHook::OnBeforeMapLoad() += []() {deck.leave();quickMap.held=false;quickMap.hide();survey=Survey{};};
     sfall::LoadGameHook::OnGameReset() += []() {
         quickMap.held=false;quickMap.hide();survey=Survey{};
         detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};
-        field.reset();session.reset();saveView=SaveView{};
+        deck.reset();field.reset();session.reset();saveView=SaveView{};
         requestedRest=false;nextScreenKey=0;
     };
     sfall::OnMouseClick() += mouse;

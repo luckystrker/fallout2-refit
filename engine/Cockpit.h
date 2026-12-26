@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace refit {
+struct Cockpit {
+    FieldWindows pane;
+    Dashboard board;
+    std::deque<Gesture> pending;
+    int original=-1,owner=-1;
+    fo::Window* saved=nullptr;
+    bool live=false,off=false,hidden=false,busy=false,swallow=false;
+    DWORD drawn=0;
+    int barY() {return pane.exists(Dock::Bar)?pane.box(Dock::Bar).y:screenH();}
+    void hideOriginal(){
+        int id=world::interfaceWindow;
+        auto* window=lookup(id);
+        if(id>0 && window && !(window->flags&fo::WinFlags::Hidden)){
+            original=id;saved=window;game::win_hide(id);
+        }
+    }
+    void restore(){
+        if(original>0 && saved && saved==lookup(original) && world::interfaceWindow==original && !game::intface_is_hidden())
+            game::win_show(original);
+        original=-1;saved=nullptr;
+    }
+    void leave(){
+        pane.clear();restore();live=false;owner=-1;swallow=false;
+        pending.clear();field.ammoMenu=field.targetSlot=-1;
+    }
+    void reset(){leave();off=hidden=false;board=Dashboard{};feed={};}
+    bool closePopup(){
+        if(field.ammoMenu!=-1){field.ammoMenu=-1;pane.hide(Dock::Ammo);}
+        else if(field.targetSlot!=-1)field.targetSlot=-1;
+        else if(logbook.expanded){logbook.expanded=false;pane.hide(Dock::Log);}
+        else return false;
+        pane.changed=true;return true;
+    }
+    bool press(unsigned scan){
+        if(!worldInputAllowed())return false;
+        if(scan==DIK_F8 && !ctrl() && !alt() && !shift()){
+            off=!off;
+            if(off)leave();
+            return true;
+        }
+        if(off)return false;
+        if(scan==DIK_ESCAPE && closePopup())return true;
+        return field.press(scan);
+    }
+    bool useMouse(){
+        return live && !hidden && worldInputAllowed() && !blockedByGame();
+    }
+    bool captured()const{return swallow || pane.left || pane.right;}
+    void mouse(unsigned button,bool down){
+        if(button>1)return;
+        bool& own=button?pane.right:pane.left;
+        if(!down && own){own=false;swallow=true;}
+        else if(!down)return;
+        if(!useMouse())return;
+        long x=0,y=0;game::mouse_get_position(&x,&y);auto hit=pane.point(x,y);
+        if(down){
+            if(pane.capture!=Dock::None){own=true;return;}
+            if(field.ammoMenu>=0 && pane.hover!=Dock::Ammo && hit.action.v!=Verb::Magazine){
+                closePopup();own=true;return;
+            }
+            if(pane.hover==Dock::None)return;
+            pane.downX=x;pane.downY=y;own=true;
+            pane.capture=pane.hover;
+            pane.press=pane[pane.hover].pressed=hit.action;
+            pane.moved=false;
+            pane.changed=true;
+        }else if(pane.capture!=Dock::None){
+            if(pane.left || pane.right)return;
+            if(pending.size()<8 && pane.press.v!=Verb::None &&
+               (pane.moved || (pane.press==hit.action && hit.enabled)))
+                pending.push_back({pane.press,hit.action,bool(button),ctrl(),pane.moved,int(player()->id),nowMs()});
+            pane[pane.capture].pressed={};
+            pane.moved=false;pane.press={};pane.capture=Dock::None;
+            pane.dragged.destroy();pane.changed=true;
+        }
+    }
+    bool wheel(int delta){
+        if(!useMouse())return false;
+        pane.updatePoint();
+        int dir=delta>0?-1:1;
+        if(pane.hover==Dock::Ammo)board.offset+=dir;
+        else if(pane.hover==Dock::Log || pane.over.v==Verb::History || pane.over.v==Verb::Bottom || pane.over.v==Verb::LogSize)
+            board.monitor.scroll(dir);
+        else return pane.hover!=Dock::None;
+        pane.changed=true;return true;
+    }
+    long run(Gesture g){
+        auto a=g.a;
+        if(g.drag){
+            if(a.v==Verb::HotSlot && g.b.v==Verb::HotSlot)swapAssignment(player(),a.n,g.b.n);
+            return -1;
+        }
+        if(a.v==Verb::LogSize){logbook.expanded=!logbook.expanded;logbook.changed=true;return -1;}
+        if(a.v==Verb::Bottom){logbook.offset=0;logbook.changed=true;return -1;}
+        if(a.v==Verb::Cancel){closePopup();return -1;}
+        if(a.v==Verb::Trigger && a.n==0)return 27;
+        if(a.v==Verb::Trigger)return command(Command(a.n));
+        if(!canAct())return -1;
+        if(a.v==Verb::HotSlot){
+            if(g.right && g.ctrl){assign(player(),a.n,0);field.targetSlot=-1;return -1;}
+            auto quick=shortcut(player(),a.n);
+            if(g.right && quick.kind==drug && quick.count){
+                field.targetSlot=field.targetSlot==a.n?-1:a.n;
+                if(field.targetSlot>=0)logbook.add(quick.title+"   /   Выберите портрет или нажмите Esc",amber);
+                return -1;
+            }
+            if(g.right && quick.kind==weapon){useQuick(a.n,true);return -1;}
+            return field.execute(Command(Slot1+a.n));
+        }
+        if(a.v==Verb::Hand){
+            Arm arm;arm.read(a.n);
+            if(arm.blocked)return -1;
+            if(!arm.active){activateHand(a.n);if(!g.right)return -1;}
+            if(g.right){game::intface_toggle_item_state();return -1;}
+            if(arm.mode==5){field.load(a.n);return -1;}
+            if(affordable(arm.current().cost))game::intface_use_item();
+        }
+        if(a.v==Verb::Attack){
+            Arm arm;arm.read(a.pane);
+            if(!arm.active || arm.blocked)return -1;
+            if(a.n==5)field.load(a.pane,g.right);
+            else if(arm.select(a.n))clickSound();
+        }
+        if(a.v==Verb::Magazine){
+            if(field.ammoMenu==a.n)closePopup();
+            else{field.ammoMenu=a.n;board.offset=0;}
+        }
+        if(a.v==Verb::Rounds && field.ammoMenu==a.pane && explicitLoad(a.pane,a.n))closePopup();
+        return -1;
+    }
+    int command(Command id){
+        if(id==HideHud){
+            hidden=!hidden;
+            if(hidden){pane.clear();field.ammoMenu=field.targetSlot=-1;}
+            else pane.changed=true;
+            return -1;
+        }
+        if(id==ChangeMode && canAct()){game::intface_toggle_item_state();return -1;}
+        return field.execute(id);
+    }
+    long input(long native){
+        if(!enabled || off || busy)return native;
+        if(!worldInputAllowed() || blockedByGame()){pending.clear();field.queue.clear();return native;}
+        busy=true;
+        int event=-1;
+        if(field.pendingRefill && !inFight() && canAct()){field.pendingRefill=false;refillTeam();}
+        while(!pending.empty()){
+            auto g=pending.front();pending.pop_front();
+            if(g.owner!=player()->id || nowMs()-g.when>450)continue;
+            pane.changed=true;
+            event=run(g);
+            break;
+        }
+        if(event<0 && !field.queue.empty() && worldInputAllowed()){
+            auto request=field.queue.front();field.queue.pop_front();
+            if(nowMs()-request.at<450){event=command(request.id);pane.changed=true;}
+        }
+        busy=false;
+        return event>0?event:native;
+    }
+    bool paintBar(){
+        int z=fieldZoom(),w=limit(screenW()*1000/z,800,1280),h=156;
+        int sw=std::min(screenW(),w*z/1000),sh=h*z/1000;
+        Rect r{(screenW()-sw)/2,screenH()-sh,sw,sh};
+        if(!pane.paint(Dock::Bar,r,w,h,[&](Panel& p){board.draw(p);}))return false;
+        hideOriginal();
+        if(logbook.expanded){
+            int lw=limit(w/2,395,560),lh=limit(r.y*1000/z-22,140,350);
+            auto where=Rect{r.x,r.y-lh*z/1000,lw*z/1000,lh*z/1000};
+            pane.paint(Dock::Log,where,lw,lh,[&](Panel& p){
+                board.monitor.draw(p,{0,0,lw,lh});
+            });
+        }else pane.hide(Dock::Log);
+        if(field.ammoMenu>=0){
+            auto* gun=handItem(player(),field.ammoMenu);
+            auto n=int(cartridges(player(),gun).size());
+            int aw=464,ah=86+49*limit(n,1,4);
+            auto where=Rect{r.right()-aw*z/1000,r.y-ah*z/1000,aw*z/1000,ah*z/1000};
+            pane.paint(Dock::Ammo,where,aw,ah,[&](Panel& p){board.ammunition(p,field.ammoMenu);});
+        }else pane.hide(Dock::Ammo);
+        return true;
+    }
+    void update(bool inField){
+        swallow=false;
+        if(inField && sfall::IsGameLoaded())feed.read();
+        if(!inField || off || screenW()<800 || screenH()<480 || !inLocation() || game::intface_is_hidden() ||
+            world::interfaceWindow<=0 || !lookup(world::interfaceWindow) || blockedByGame()){
+            if(live || original!=-1)leave();
+            return;
+        }
+        if(!live || owner!=player()->id){
+            live=true;owner=player()->id;
+            pane.changed=true;field.targetSlot=field.ammoMenu=-1;
+            pane.hide(Dock::Ammo);
+        }
+        if(hidden){hideOriginal();return;}
+        pane.updatePoint();
+        if(!pane.changed && !logbook.changed && nowMs()-drawn<88){pane.hint();pane.showDrag();return;}
+        Font f;
+        if(!paintBar()){leave();return;}
+        pane.changed=false;logbook.changed=false;drawn=nowMs();
+        pane.hint();pane.showDrag();
+    }
+};
+Cockpit deck;
+long __stdcall fieldInput(long native){return deck.input(native);}
+} // namespace refit

@@ -82,10 +82,12 @@ bool reload(Obj* who,Obj* gun,Obj* pack) {
     if (!gun || !pack || game::item_get_type(gun)!=weapon || game::item_get_type(pack)!=ammo ||
         !contains(who,pack) || !game::item_w_can_reload(gun,pack)) return false;
     int pid=pack->protoId;
+    if(gun->item.charges>=game::item_w_max_ammo(gun))return false;
+    int before=gun->item.charges;
     int left=game::item_w_reload(gun,pack);
-    if (left<0) return false;
-    if (!left) {game::item_remove_mult(who,pack,1); game::obj_destroy(pack);}
-    setPref('A',gun->protoId,pid);
+    if (left<0 || gun->item.charges<=before) return false;
+    if (!left && game::item_remove_mult(who,pack,1)==0)game::obj_destroy(pack);
+    rememberAmmo(gun,pid);
     return true;
 }
 void unload(const Row& r) {

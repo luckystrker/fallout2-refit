@@ -10,6 +10,8 @@
 #include "Modules/Interface.h"
 #include "Modules/Message.h"
 #include "Modules/ExtraSaveSlots.h"
+#include "Modules/Inventory.h"
+#include "HRP/InterfaceBar.h"
 #undef min
 #undef max
 #include <array>
@@ -60,5 +62,10 @@
 #include "SettingsView.h"
 #include "Menus.h"
 #include "Shortcut.h"
+#include "Arms.h"
 #include "Field.h"
+#include "Instruments.h"
+#include "Dashboard.h"
+#include "FieldWindows.h"
+#include "Cockpit.h"
 #include "Runtime.h"

@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace scene {
+using namespace refit;
+void exportPanel(const char* name,Panel& panel){
+    auto& g=panel.surface.raster;
+    preview::dump(name,g.px,g.w,g.h);
+    for(auto& hit:panel.areas){
+        check(hit.box.x>=0 && hit.box.y>=0 && hit.box.right()<=g.w && hit.box.bottom()<=g.h,"Field control fits surface");
+    }
+}
+void dashboards(){
+    logbook={};feed={};settings.defaults();settings.apply();
+    enabled=true;ui=Panel{};preview::flags=0;
+    hero->critter.health=33;hero->critter.poison=3;
+    preview::stats[hero][7]=47;preview::stats[hero][13]=14;
+    char rows[100][80]={};std::strcpy(rows[99],"\x95" "Сулик входит");std::strcpy(rows[0]," в бой.");
+    std::strcpy(rows[1],"\x95" "Крыса получает 3 урона.");
+    feed.last=99;feed.ingest(rows[0],80,2);feed.ingest(rows[0],80,2);
+    check(logbook.entries.size()==2 && logbook.entries[1].text=="Сулик входит в бой.","Join native message and wrap ring");
+    check(logbook.entries[0].tone==red,"Color damage");
+    logbook.add("Вы получили 125 очков опыта.",amber);
+    logbook.add("Стимулятор восстановил 6 ОЗ.",green);
+    logbook.add("Вы видите торговца.");
+    field.reset();
+    assign(hero,0,9);assign(hero,1,40);assign(hero,2,-5);assign(hero,3,-2);assign(hero,4,29);
+    assign(hero,5,36);assign(hero,6,-7);assign(hero,7,0);assign(hero,8,0);assign(hero,9,-1);
+    Dashboard layout;Panel panel;
+    int widths[]={800,960,1120,1280};
+    for(int w:widths){
+        panel.surface.raster.reset(w,156);
+        layout.draw(panel);
+        auto name="hud-"+num(w);exportPanel(name.c_str(),panel);
+    }
+    preview::flags=sfall::COMBAT|sfall::PCOMBAT;world::combat_free_move=2;
+    hero->critter.movePoints=7;world::itemButtonItems[1].mode=1;
+    handItem(hero,1)->item.charges=4;
+    panel.over={Verb::Attack,1,1};layout.draw(panel);
+    exportPanel("hud-turn",panel);
+    check(layout.reviewCost(panel.over)==5 && layout.reviewCost({Verb::HotSlot,1})==3,"Dashboard AP preview");
+    panel.surface.raster.reset(450,184);layout.ammunition(panel,1);exportPanel("ammo",panel);
+    panel.surface.raster.reset(442,260);
+    panel.areas.clear();logbook.expanded=true;
+    layout.monitor.draw(panel,{0,0,442,260});exportPanel("history",panel);
+    layout.monitor.scroll(-1);check(logbook.offset==1,"Read previous event");
+    logbook.add("Новый текст");check(logbook.offset==2,"Scroll anchor");
+    layout.monitor.scroll(5);check(logbook.offset==0,"Return to latest");
+    logbook.expanded=false;hero->critter.poison=0;world::combat_free_move=0;preview::flags=0;enabled=false;
+}
+
+void enterField(){
+    enabled=true;bypass=false;ui=Panel{};preview::flags=0;
+    field.reset();deck.reset();
+    world::scr_size.offx=1279;world::scr_size.offy=719;
+    world::num_windows=1;game::allowWindows=true;
+    world::main_window=game::win_add(0,0,1280,720,0,0);
+    world::interfaceWindow=game::win_add(320,621,640,99,0,0);
+    deck.update(true);
+    check(deck.pane.exists(Dock::Bar),"Show field bar");
+    check((lookup(world::interfaceWindow)->flags&fo::WinFlags::Hidden)!=0,"Do not stack native bar");
+}
+void leaveField(){
+    deck.leave();
+    check(world::num_windows==3 && !(lookup(world::interfaceWindow)->flags&fo::WinFlags::Hidden),"Close every field surface and restore native controls");
+    game::win_delete(world::interfaceWindow);game::win_delete(world::main_window);
+    world::main_window=world::interfaceWindow=0;game::allowWindows=false;enabled=false;
+}
+void aimAt(Dock dock,Act act){
+    auto& p=deck.pane[dock];
+    auto spot=std::find_if(p.areas.begin(),p.areas.end(),[&](auto& h){return h.action==act;});
+    check(spot!=p.areas.end(),"Field button present");
+    preview::mx=p.surface.rect.x+spot->box.cx()*p.surface.rect.w/p.surface.raster.w;
+    preview::my=p.surface.rect.y+spot->box.cy()*p.surface.rect.h/p.surface.raster.h;
+    deck.pane.updatePoint();
+}
+long tapAt(Dock dock,Act act,bool altButton=false){
+    aimAt(dock,act);
+    mouse(altButton,true);check(captureMouse(),"No click through");
+    mouse(altButton,false);check(captureMouse(),"No release through");
+    int event=fieldInput(-1);deck.update(true);
+    return event;
+}
+void barActions(){
+    enterField();
+    preview::mx=402;preview::my=297;
+    mouse(0,true);check(!captureMouse(),"No field input grabbed outside a surface");mouse(0,false);
+    check(tapAt(Dock::Bar,{Verb::Trigger,Bag})=='i',"Inventory button");
+    check(tapAt(Dock::Bar,{Verb::Trigger,Skills})=='s',"Skills button");
+    tapAt(Dock::Bar,{Verb::LogSize});
+    check(deck.pane.exists(Dock::Log),"Expanded log");
+    aimAt(Dock::Log,{Verb::History});check(wheel(120) && logbook.offset==1,"Wheel scroll");
+    check(key(DIK_ESCAPE,true) && key(DIK_ESCAPE,false) && !deck.pane.exists(Dock::Log),"Escape collapses history");
+    tapAt(Dock::Bar,{Verb::Magazine,1});
+    check(deck.pane.exists(Dock::Ammo),"Ammo tray shown");
+    int oldAmount=handItem(hero,1)->item.charges,other=roundsOf(hero,36);
+    preview::flags=sfall::COMBAT|sfall::PCOMBAT;
+    hero->critter.movePoints=6;
+    tapAt(Dock::Ammo,{Verb::Rounds,36,1});
+    check(!deck.pane.exists(Dock::Ammo) && ap()==4 && handItem(hero,1)->item.ammoPid==36 &&
+        oldAmount>0 && handItem(hero,1)->item.charges==other,"Explicit swap replaces magazine and spends one reload");
+    tapAt(Dock::Bar,{Verb::Hand,0});check(activeHand()==0,"Switch to left hand");
+    tapAt(Dock::Bar,{Verb::Hand,1});check(activeHand()==1,"Switch to right hand");
+    aimAt(Dock::Bar,{Verb::HotSlot,1});mouse(0,true);
+    aimAt(Dock::Bar,{Verb::HotSlot,8});mouse(0,false);fieldInput(-1);deck.update(true);
+    check(assignment(hero,8)==40 && !assignment(hero,1),"Move slot without using it");
+    tapAt(Dock::Bar,{Verb::HotSlot,8},true);
+    check(field.targetSlot==8 && key(DIK_ESCAPE,true) && key(DIK_ESCAPE,false) && field.targetSlot==-1,"Begin and cancel target selection");
+    check(key(DIK_F8,true) && key(DIK_F8,false) && deck.off && !deck.live,"Native field fallback");
+    check(!key(DIK_I,true) && !key(DIK_I,false),"Release native keys to the game");
+    key(DIK_F8,true);key(DIK_F8,false);deck.update(true);
+    check(deck.live && !deck.off && world::num_windows==4,"Resume once");
+    preview::flags=0;
+    leaveField();
+}
+}

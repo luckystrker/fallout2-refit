@@ -81,6 +81,21 @@ int quantityOf(Obj* bag,int pid) {
     }
     return tally;
 }
+// Remember the individual weapon, including two copies of the same PID.
+// A different object reusing a short lookup key does not inherit the choice.
+int gunKey(Obj* gun){
+    unsigned n=unsigned(gun->id);
+    return int((n^(n>>20)*40503u)&0xfffffu);
+}
+int rememberedAmmo(Obj* gun){
+    if(!gun || !gun->id)return 0;
+    int k=gunKey(gun);
+    return pref('W',k)==gun->id && pref('w',k)==gun->protoId?pref('B',k):0;
+}
+void rememberAmmo(Obj* gun,int pid){
+    if(!gun || !gun->id || pid<=0)return;
+    int k=gunKey(gun);setPref('W',k,gun->id);setPref('w',k,gun->protoId);setPref('B',k,pid);
+}
 int roundsOf(Obj* bag,int pid) {
     if (!bag || pid<=0) return 0;
     fo::Proto* description=nullptr;

@@ -37,7 +37,24 @@ bool screenCommand(Event e){
 struct FieldControls {
     struct Pending {Command id;DWORD at;};
     std::deque<Pending> queue;
-    void reset(){queue.clear();}
+    bool pendingRefill=false;
+    int ammoMenu=-1,targetSlot=-1;
+    void reset(){queue.clear();pendingRefill=false;ammoMenu=targetSlot=-1;}
+    bool load(int side,bool pick=false){
+        auto* gun=handItem(player(),side);
+        if(!gun || game::item_get_type(gun)!=weapon)return false;
+        if(gun->protoId==390){
+            if(side!=activeHand())return false;
+            Arm solar;solar.read(side);
+            if(solar.select(5))game::intface_use_item();
+            return true;
+        }
+        auto options=cartridges(player(),gun);
+        int autoType=ammoChoice(gun,options);
+        if(!pick && autoType>0 && gun->item.charges<game::item_w_max_ammo(gun))return loadGun(player(),side,autoType,false);
+        if(!options.empty()){ammoMenu=side;return true;}
+        logbook.add("Нет подходящих боеприпасов",amber);return false;
+    }
     bool queueCommand(Command id){
         if(queue.size()>=6)return false;
         queue.push_back({id,nowMs()});return true;
@@ -61,23 +78,15 @@ struct FieldControls {
         if(command>=Slot1 && command<=Slot10){
             auto h=shortcut(player(),command-Slot1);
             if(h.skill>=0)return '1'+h.skill;
-            if(!h.count)logbook.add(h.pid?h.title+"   /   Нет в запасе":"Слот не назначен",amber);
+            if(h.count)useQuick(command-Slot1);
+            else logbook.add(h.pid?h.title+"   /   Нет в запасе":"Слот не назначен",amber);
             return -1;
         }
+        if(command==Reload){load(activeHand());return -1;}
+        if(command==Expand){logbook.expanded=!logbook.expanded;logbook.changed=true;return -1;}
         if(command==EndTurn || command==EndFight)if(!inFight())return -1;
         return engineEvent(commands[command].original);
     }
-    long input(long native){
-        if(!worldInputAllowed()){reset();return native;}
-        while(!queue.empty()){
-            auto request=queue.front();queue.pop_front();
-            if(nowMs()-request.at>450)continue;
-            auto result=execute(request.id);
-            return result>0?result:native;
-        }
-        return native;
-    }
 };
 FieldControls field;
-long __stdcall fieldInput(long native){return field.input(native);}
 } // namespace refit

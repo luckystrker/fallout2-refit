@@ -86,11 +86,35 @@ Obj* item_w_unload(Obj* o) {
 void mouse_get_position(long* x,long* y){*x=mx;*y=my;}
 long obj_destroy(Obj*) {return 0;}
 void obj_drop(Obj* p,Obj* o){item_remove_mult(p,o,1);}
-long win_add(long,long,long,long,long,long){return -1;}
-void win_show(unsigned long){}
-void win_hide(unsigned long){}
+// Opt-in, in-memory GNW stand-in for testing the module's complete window
+// lifecycle. Nothing is ever displayed or sent to an input device.
+bool allowWindows=false;
+fo::Window windows[50]{};
+std::vector<Byte> pixels[50];
+long win_add(long x,long y,long w,long h,long bg,long flags){
+    if(!allowWindows || var::num_windows>=50 || w<=0 || h<=0)return -1;
+    int id=1;
+    while(id<50 && !pixels[id].empty())++id;
+    if(id>=50)return -1;
+    pixels[id].assign(w*h,Byte(bg));
+    auto* p=&windows[id];std::memset(p,0,sizeof(*p));
+    p->wID=id;p->width=w;p->height=h;p->wRect={x,y,x+w-1,y+h-1};p->flags=flags;
+    p->surface=pixels[id].data();var::window_index[id]=var::num_windows;var::window[var::num_windows++]=p;
+    return id;
+}
+void win_show(unsigned long id){if(id<50)windows[id].flags&=~fo::WinFlags::Hidden;}
+void win_hide(unsigned long id){if(id<50)windows[id].flags|=fo::WinFlags::Hidden;}
 void win_draw(unsigned long){}
-void win_delete(unsigned long){}
+void win_delete(unsigned long id){
+    if(id>=50 || pixels[id].empty())return;
+    pixels[id].clear();
+    int index=var::window_index[id];
+    for(int i=index+1;i<int(var::num_windows);++i){
+        var::window[i-1]=var::window[i];
+        var::window_index[var::window[i]->wID]=i-1;
+    }
+    var::window_index[id]=99;var::window[--var::num_windows]=nullptr;
+}
 void adjust_ac(Obj*,Obj*,Obj*){}
 void adjust_fid(){}
 void inven_update_lighting(Obj*){}
