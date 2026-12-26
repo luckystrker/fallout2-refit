@@ -2,6 +2,7 @@
 #pragma once
 
 namespace refit {
+bool trading();
 constexpr int invW=1116,invH=532;
 constexpr Rect leftColumn={18,17,268,447};
 constexpr Rect mainColumn={294,17,460,447};
@@ -23,6 +24,7 @@ void inventoryBackdrop(Canvas& c) {
     }
 }
 void selector(Rect rect,int index,Verb action,const Str& title) {
+    if(party().size()<2){ui.header(rect,title);return;}
     ui.keycap({rect.x,rect.y,30,rect.h},{action,-1},"<",tr("Предыдущий персонаж","Previous character"));
     ui.header({rect.x+32,rect.y,rect.w-64,rect.h},title);
     ui.keycap({rect.right()-30,rect.y,30,rect.h},{action,1},">",tr("Следующий персонаж","Next character"));
@@ -53,16 +55,19 @@ void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
     bool slim=r.w<300;
     bool scrolling=int(list.rows.size())>rows;
     int x=r.x+16,w=r.w-32-(scrolling?9:0);
-    int iconWidth=slim?34:52;
+    bool priced=!slim && trading();
+    int iconWidth=slim?34:priced?42:52;
     int y=r.y+15;
-    int margin=slim?68:89;
+    int margin=slim || priced?68:89;
+    int col=priced?55:0;
     int each=(r.h-47)/rows;
     int left=x+iconWidth;
     int right=x+w;
     ui.add(r,{Verb::Scroll,0,pane},tr("Колесо прокручивает список","Use the wheel to scroll the list"));
     Str count=num(int(list.rows.size()));
     if(scrolling && !slim)count=num(list.start+1)+"-"+num(list.start+rows)+" / "+count;
-    c.text({x+4,y,w-margin-8,15},tr("ПРЕДМЕТЫ  ","ITEMS  ")+count,sand);
+    c.text({x+4,y,w-margin-8-col,15},tr("ПРЕДМЕТЫ  ","ITEMS  ")+count,sand);
+    if(priced)c.text({right-margin-col,y,col-3,15},tr("$/ШТ.","$/EA"),sand,2);
     c.text({right-margin-1,y,margin/2,15},tr("ШТ.","QTY"),sand,2);
     c.text({right-margin/2,y,margin/2-3,15},tr("ВЕС","WT"),sand,2);
     y+=17;
@@ -89,11 +94,15 @@ void listRowsView(Rect r,int pane,int rows=listRows,bool showOwner=false) {
         if (extra) c.text({left-2,rr.y,13,rr.h},a.fav?"*":"$",a.fav?57:amber);
         Str name=a.title;
         if (showOwner) name+="   / "+nameOf(a.bag);
-        int freeWidth=right-margin-left-extra-3;
+        int freeWidth=right-margin-col-left-extra-3;
+        if(priced)c.text({right-margin-col,rr.y,col-3,rr.h},"$"+num(a.unitPrice()),active?green:sand,2);
         stockName({left+extra,rr.y,freeWidth,rr.h},name,active?green:soft);
         c.text({right-margin,rr.y,margin/2-1,rr.h},num(a.qty),active?green:cream,2);
         c.text({right-margin/2,rr.y,margin/2-3,rr.h},num(a.weight*a.qty),active?green:olive,2);
-        ui.add(rr,act,name+"   "+num(a.weight)+tr(" за шт.   $"," each   $")+num(a.price));
+        Str hint=priced?name+tr("    Цена $","    Price $")+num(a.unitPrice())+
+            (a.qty>1?tr("   Стопка $","   Stack $")+num(a.totalPrice()):""):
+            name+"   "+num(a.weight)+tr(" за шт.   $"," each   $")+num(a.price);
+        ui.add(rr,act,hint);
     }
     if(scrolling)stockRail({right,y+2,11,each*rows-1},pane,rows);
 }
@@ -212,7 +221,8 @@ void inspect(const Row& a,Obj* who,int dx=0) {
                legal && stat(who,0)>=gun.minStrength?olive:amber);y+=17;
         if (gun.maxAmmo>0) {
             int pid=a.it->item.ammoPid>0?a.it->item.ammoPid:gun.ammoPid;
-            attribute(dx,y,tr("Магазин","Capacity"),statsPair(a.it->item.charges,gun.maxAmmo)+"   +"+num(roundsOf(who,pid)));
+            int extra=roundsOf(who,pid);
+            attribute(dx,y,tr("Магазин","Capacity"),statsPair(a.it->item.charges,gun.maxAmmo)+(extra?"   +"+num(extra):""));
             c.text({dx+792,y,275,16},protoName(pid),soft);
             y+=17;
         }
@@ -237,7 +247,8 @@ void inspect(const Row& a,Obj* who,int dx=0) {
     }
     c.line(dx+793,285,dx+1066,285,88,true);
     c.text({dx+792,287,275,17},tr("Вес ","Weight ")+num(a.weight)+" x "+num(a.qty)+tr("   Всего ","   Total ")+num(a.weight*a.qty),soft);
-    c.text({dx+792,304,275,17},tr("Цена $","Value $")+num(a.price)+(a.qty>1?tr("   Стопка $","   Stack $")+num(a.stackCost()):""),green);
+    Str price=trading()?tr("Цена $","Price $"):tr("Цена $","Value $");
+    c.text({dx+792,304,275,17},price+num(a.unitPrice())+(a.qty>1?tr("   Стопка $","   Stack $")+num(a.totalPrice()):""),green);
     ui.add({dx+778,70,303,263},{Verb::Inspect},protoName(a.pid,1));
 }
 Str defaultVerb(const Row& a) {
@@ -270,10 +281,15 @@ void drawInventory() {
     auto& c=canvas();
     drawRack();
     auto& list=bag.list[0];
-    ui.header({304,25,201,26},tr("Инвентарь","Inventory"));
-    ui.keycap({509,25,104,26},{Verb::Group},bag.group?tr("Весь отряд","Entire party"):tr("Отряд","Party"),tr("Общий список с указанием владельцев","List everyone's items by owner"),bag.group);
-    ui.keycap({617,25,127,26},{Verb::Display},bag.twoBags?tr("Экипировка","Equipment"):tr("Два рюкзака","Two packs"),tr("Показать рюкзак получателя","Show the recipient's pack"),bag.twoBags);
-    if (!list.path.empty()) ui.keycap({304,25,201,26},{Verb::Back},tr("<  Назад","<  Back"));
+    if(party().size()<2 && !bag.twoBags && !bag.group) {
+        if(list.path.empty())ui.header({304,25,440,26},tr("Инвентарь","Inventory"));
+        else ui.keycap({304,25,440,26},{Verb::Back},tr("<  Назад","<  Back"));
+    } else {
+        ui.header({304,25,201,26},tr("Инвентарь","Inventory"));
+        ui.keycap({509,25,104,26},{Verb::Group},bag.group?tr("Весь отряд","Entire party"):tr("Отряд","Party"),tr("Общий список с указанием владельцев","List everyone's items by owner"),bag.group);
+        ui.keycap({617,25,127,26},{Verb::Display},bag.twoBags?tr("Экипировка","Equipment"):tr("Два рюкзака","Two packs"),tr("Показать рюкзак получателя","Show the recipient's pack"),bag.twoBags);
+        if (!list.path.empty()) ui.keycap({304,25,201,26},{Verb::Back},tr("<  Назад","<  Back"));
+    }
     listControls({304,56,440,80},0);
     listRowsView({302,139,444,317},0,listRows,bag.group);
     drawInspector();

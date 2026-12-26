@@ -116,7 +116,7 @@ struct Panel {
     bool dirty=false,dragging=false,lock=false,english=false;
     DWORD lastHover=0,lastClick=0,changed=0,lastDraw=0;
     Str status,tip;
-    void message(Str s) {status=s;changed=nowMs();dirty=true;}
+    void message(Str s) {status=std::move(s);lastHover=changed=nowMs();dirty=true;}
     void hide(int id) {
         auto* win=lookup(id);
         if (!win || id<=0 || id==surface.id || (win->flags&fo::WinFlags::Hidden)) return;
@@ -177,15 +177,22 @@ struct Panel {
         Font large(103);
         c.text(r.inner(4),upper(title),brass,1,true);
     }
+    // Keep the bottom readout clear, including after a click when the
+    // cursor stays on the same control. Long hints still fit at the top.
+    Rect hintBounds(int w,int h) const {
+        auto& c=surface.raster;
+        int x=limit(mx+12,3,c.w-w-3),y=limit(my+24,3,c.h-h-3);
+        if(y+h>c.h-65 && my>=h+15)y=my-h-12;
+        return {x,y,w,h};
+    }
     void tooltip() {
         if (dragging || over.v==Verb::Find || tip.empty() || nowMs()-lastHover<DWORD(tooltipDelay)) return;
         auto& c=surface.raster;
         int w=std::min({widthOf(tip)+24,395,c.w-6});
         auto h=std::min(c.h-6,int(wrap(tip,w-18).size())*(fontHeight()+2)+16);
-        int x=limit(mx+12,3,c.w-w-3), y=limit(my+24,3,c.h-h-3);
-        if (my>=y && my<y+h) y=std::max(3,my-h-8);
-        c.fill({x,y,w,h},100); c.rim({x,y,w,h},223,black);
-        c.paragraph({x+9,y+8,w-18,h-14},tip,cream);
+        auto r=hintBounds(w,h);
+        c.fill(r,100);c.rim(r,223,black);
+        c.paragraph({r.x+9,r.y+8,w-18,h-14},tip,cream);
     }
     void search(Rect r,int pane,Str query,bool edit,const Str& caption=tr("Поиск","Search")) {
         auto& c=surface.raster;

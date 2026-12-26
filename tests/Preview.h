@@ -191,8 +191,11 @@ long item_caps_total(Obj* p) {
     for(int i=0;i<p->invenSize;i++) if(p->invenTable[i].object->protoId==41) n+=p->invenTable[i].count;
     return n;
 }
+int priceNumerator=2,priceDenominator=1,priceCalls=0;
 long barter_compute_value(Obj*,Obj*) {
-    return item_total_cost(var::btable)*2-item_caps_total(var::btable);
+    ++priceCalls;
+    long cash=item_caps_total(var::btable);
+    return (item_total_cost(var::btable)-cash)*priceNumerator/priceDenominator+cash;
 }
 long art_id(long kind,long n,long,long,long){return (kind<<24)|n;}
 }

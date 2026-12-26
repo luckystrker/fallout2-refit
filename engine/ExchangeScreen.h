@@ -41,14 +41,14 @@ void drawOfferTray(int side) {
         itemIcon(r,{405,row.y,32,18});
         c.text({440,row.y,173,18},r.title,selected?green:soft);
         c.text({613,row.y,38,18},"x"+num(r.qty),cream,2);
-        c.text({653,row.y,row.right()-654,18},"$"+num(r.stackCost()),sand,2);
+        c.text({653,row.y,row.right()-654,18},"$"+num(r.totalPrice()),sand,2);
         ui.add(row,a,nameOf(r.bag)+"   "+r.title+tr("   ПКМ: убрать","   Right-click to remove"));
     }
     int n=int(list.rows.size());
     if(n>offerRows)stockRail({702,y+32,11,76},pane,offerRows);
     int pay=std::max(0,side?-offer.cash:offer.cash);
     c.text({407,y+109,158,16},tr("Деньги   $","Cash   $")+num(pay),pay?green:olive);
-    c.text({564,y+109,142,16},n>offerRows?statsPair(list.start+1,n):tr("База за стопку","Stack value"),olive,2);
+    c.text({564,y+109,142,16},n>offerRows?statsPair(list.start+1,n):tr("Цена стопки","Stack price"),olive,2);
     ui.add({404,y+109,300,17},{Verb::Payment,side},tr("Указать сумму вручную","Enter an amount"));
 }
 void exchangeComparison(Rect box,const Row& current,Obj* receiver,bool shortName){
@@ -65,15 +65,15 @@ void exchangeComparison(Rect box,const Row& current,Obj* receiver,bool shortName
 void drawTerms() {
     auto& c=canvas();
     if(bag.tradeCard) {
-        ui.keycap({387,25,104,26},{Verb::Compare},tr("К сделке","Offer"),tr("Показать обе стороны сделки","Show both sides of the trade"));
+        ui.keycap({387,25,104,26},{Verb::Compare},tr("К сделке","Summary"),tr("Показать обе стороны сделки","Show both sides of the trade"));
         exchangeComparison({493,25,120,26},bag.selected(),bag.receiver(),true);
-        ui.keycap({615,25,113,26},{Verb::Transfer},bag.focus>=2?tr("Убрать","Remove"):tr("Отложить","Offer"),tr("Перенести выбранную вещь. Ctrl: часть, Shift: всё","Move selected item. Ctrl for quantity, Shift for all"),false,bag.selected().it);
+        ui.keycap({615,25,113,26},{Verb::Transfer},bag.focus>=2?tr("Убрать","Remove"):tr("Отложить","Add item"),tr("Перенести выбранную вещь. Ctrl: часть, Shift: всё","Move selected item. Ctrl for quantity, Shift for all"),false,bag.selected().it);
     } else {
         ui.header({387,25,141,26},tr("Торговля","Barter"));
         ui.keycap({531,25,78,26},{Verb::Compare},tr("Осмотр","Inspect"),tr("Закрепить сравнение выбранной вещи","Pin the selected item for comparison"));
         ui.keycap({611,25,117,26},{Verb::SellAll},tr("Продать хлам","Sell junk"),tr("Положить в предложение отмеченные вещи отряда","Offer the party's marked items"));
     }
-    bool hover=!bag.tradeCard && ui.over.v==Verb::Select && ui.over.pane<2 && !ui.dragging && !bag.quantity &&
+    bool hover=offer.empty() && !bag.tradeCard && ui.over.v==Verb::Select && ui.over.pane<2 && !ui.dragging && !bag.quantity &&
         !offer.amount && !offer.capacity && !offer.warning && !bag.popup && !bag.details &&
         nowMs()-ui.lastHover>=DWORD(tooltipDelay) && unsigned(ui.over.n)<bag.list[ui.over.pane].rows.size();
     if(bag.tradeCard || hover){
@@ -107,7 +107,7 @@ void drawLootInfo() {
         unsigned(ui.over.n)<bag.list[ui.over.pane].rows.size()) current=bag.list[ui.over.pane].rows[ui.over.n];
     exchangeComparison({572,25,155,26},current,bag.who(),false);
     inspect(current,bag.who(),inspectOffset);
-    Str caption=bag.focus?tr("<  Забрать","<  Take"):tr("Положить  >","Give  >");
+    Str caption=bag.focus?tr("<  Забрать","<  Take"):tr("Положить  >","Store  >");
     ui.keycap({386,352,169,29},{Verb::Transfer},caption,tr("Один предмет. Shift: всё. Ctrl: часть.","One item. Shift for all, Ctrl for quantity."),false,selected.it);
     ui.keycap({558,352,171,29},{Verb::Quantity},tr("Количество","Quantity"),tr("Сколько единиц переложить","How many to transfer"),false,selected.it && selected.qty>1);
     ui.keycap({386,385,169,29},{Verb::Mark},tr("На продажу","For sale"),tr("Пометить стопку","Mark stack"),selected.junk,selected.it && !selected.protectedItem);
@@ -125,14 +125,15 @@ void drawExchangeModal() {
         bool hand=r.kind==weapon,open=!trading() && r.kind==container;
         bool compare=trading() && (hand || r.kind==armor) && !bag.tradeCard;
         bool pass=!trading() && hasDestination(r);
-        int rows=5+(r.qty>1)+(open||hand)+(!r.protectedItem)+(compare||pass);
+        bool sale=!trading() || bag.focus==0;
+        int rows=4+(r.qty>1)+(open||hand)+sale+(sale && !r.protectedItem)+(compare||pass);
         int height=33+rows*30;
         int x=limit(bag.popupX,6,c.w-278),y=limit(bag.popupY,5,c.h-height-5),i=0;
         c.body({x,y,273,height});
         auto option=[&](Verb v,Str t,int icon,bool enabled=true,Str why="") {
             ui.action({x+20,y+17+(i++)*30,232,29},{v},t,icon,why,enabled);
         };
-        option(Verb::Transfer,trading()?(bag.focus<2?tr("В предложение","Offer"):tr("Убрать","Remove")):(bag.focus?tr("Забрать","Take"):tr("Положить","Give")),265);
+        option(Verb::Transfer,trading()?(bag.focus<2?tr("В предложение","Offer"):tr("Убрать","Remove")):(bag.focus?tr("Забрать","Take"):tr("Положить","Store")),265);
         if(r.qty>1)option(Verb::Quantity,tr("Количество","Quantity"),257,true,tr("Выбрать количество в стопке","Choose a quantity from the stack"));
         if(pass)option(Verb::PassTo,tr("Передать...","Give to..."),304,true,tr("Выбрать получателя в отряде","Choose a recipient in the party"));
         if(open)option(Verb::SubBag,tr("Открыть","Open"),257);
@@ -140,9 +141,9 @@ void drawExchangeModal() {
         if(hand)option(Verb::Hand,bag.hand==1?tr("Сравнить с левой","Compare with left"):tr("Сравнить с правой","Compare with right"),261);
         option(Verb::Inspect,tr("Описание","Description"),259);
         option(Verb::Pin,r.fav?tr("Убрать из избранного","Remove from favorites"):tr("В избранное","Add to favorites"),83);
-        option(Verb::Mark,r.junk?tr("Снять отметку","Unmark"):tr("Отметить на продажу","Mark for sale"),84,!r.protectedItem,
+        if(sale)option(Verb::Mark,r.junk?tr("Снять отметку","Unmark"):tr("Отметить на продажу","Mark for sale"),84,!r.protectedItem,
             r.protectedItem?tr("Эту вещь нельзя добавить в массовую продажу","Cannot add this item to Sell Junk"):tr("Одна стопка","One stack"));
-        if(!r.protectedItem)option(Verb::MarkType,pref('J',r.pid)?tr("Снять со всего типа","Unmark this type"):tr("Отметить весь тип","Mark this type"),261,true,tr("Для всех вещей этого типа","All items of this type"));
+        if(sale && !r.protectedItem)option(Verb::MarkType,pref('J',r.pid)?tr("Снять со всего типа","Unmark this type"):tr("Отметить весь тип","Mark this type"),261,true,tr("Для всех вещей этого типа","All items of this type"));
         option(Verb::Cancel,tr("Назад","Back"),253);
         return;
     }
@@ -163,7 +164,7 @@ void drawExchangeModal() {
         ui.keycap({456,268,82,28},{Verb::Minus},"-");
         ui.keycap({541,268,82,28},{Verb::Plus},"+");
         ui.keycap({626,268,114,28},{Verb::Maximum},tr("Все","All"));
-        ui.push({370,310,178,30},{Verb::Confirm},tr("Принять","Take"));
+        ui.push({370,310,178,30},{Verb::Confirm},tr("Принять","Set amount"));
         ui.push({556,310,185,30},{Verb::Cancel},tr("Отмена","Cancel"));
     }
 }
@@ -176,6 +177,8 @@ void drawExchange() {
         if (!list.path.empty()) {
             auto* folder=list.resolve(pane?contact():bag.who());
             ui.keycap({x,25,334,26},{Verb::Back,0,pane},"<  "+nameOf(folder),tr("Выйти из контейнера","Leave container"));
+        } else if (!pane && trading() && party().size()<2) {
+            ui.header({x,25,334,26},nameOf(bag.who()));
         } else if (!pane) {
             selector({x,25,trading()?245:334,26},bag.owner,Verb::Source,bag.group?tr("Отряд","Party"):nameOf(bag.who()));
             if (trading()) ui.keycap({x+247,25,87,26},{Verb::Group},tr("Все","All"),tr("Вещи отряда","Party items"),bag.group);

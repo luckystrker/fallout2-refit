@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 namespace refit {
+int exchangePrice(const Row& row,int count);
 void Inventory::rebuild() {
     for (auto &items:list) items.rows.clear();
     if (group) {
@@ -278,8 +279,11 @@ void drawItemModal() {
             if(bag.pending.v==Verb::TransferTo)target=person(bag.pending.n);
             int mass=r.weight*bag.quantity;
             bool show=target && bag.pending.v!=Verb::Drop && ui.kind!=Screen::Trade;
-            c.text({x+32,y+51,348,20},tr("Вес ","Weight ")+num(mass)+tr("   из ","   of ")+num(r.weight*r.qty)+
-                (show?tr("   Остаток места ","   Space left ")+num(spare(target)-mass):tr("   В стопке ","   In stack ")+num(r.qty)),show && spare(target)<mass?amber:soft,1);
+            Str detail;
+            if(trading())detail=tr("   За ","   For ")+statsPair(bag.quantity,r.qty)+"    $"+num(exchangePrice(r,bag.quantity));
+            else if(show)detail=tr("   Остаток места ","   Space left ")+num(spare(target)-mass);
+            else detail=tr("   В стопке ","   In stack ")+num(r.qty);
+            c.text({x+32,y+51,348,20},tr("Вес ","Weight ")+num(mass)+tr("   из ","   of ")+num(r.weight*r.qty)+detail,show && spare(target)<mass?amber:soft,1);
             ui.keycap({x+23,y+97,70,29},{Verb::Minimum},tr("Мин.","Min."));
             ui.keycap({x+96,y+97,42,29},{Verb::Minus},"-");
             c.slit({x+143,y+97,128,29});

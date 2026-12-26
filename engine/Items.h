@@ -148,6 +148,10 @@ struct Row {
     Obj* it=nullptr;
     int id=0,pid=0,fid=0,kind=-1,qty=0,weight=0,price=0,cat=All;
     bool locked=false,fav=false,junk=false,protectedItem=false;
+    // Only filled while bartering. Never change the item's underlying value.
+    int quoteEach=-1,quoteStack=-1;
+    int unitPrice()const{return quoteEach<0?price:quoteEach;}
+    int totalPrice()const{return quoteStack<0?stackCost():quoteStack;}
     // Only the representative ammunition pack can be partly empty. The
     // remaining packs are full, even when we reserve that first pack for sale.
     int firstRounds=0,packSize=0,packCost=0;
@@ -236,8 +240,8 @@ struct BagList {
             switch (order) {
             case 1: return normalized(a.title)<normalized(b.title);
             case 2: return int64_t(a.weight)*a.qty<int64_t(b.weight)*b.qty;
-            case 3: return a.price<b.price;
-            case 4: return a.price*int64_t(std::max(b.weight,1))<b.price*int64_t(std::max(a.weight,1));
+            case 3: return a.unitPrice()<b.unitPrice();
+            case 4: return a.unitPrice()*int64_t(std::max(b.weight,1))<b.unitPrice()*int64_t(std::max(a.weight,1));
             default: return a.qty<b.qty;
             }
         });

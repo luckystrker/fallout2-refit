@@ -19,6 +19,15 @@ void distribution(){
     world::target_stack[0]=chest;
     item(friend1,40,29,drug,"Стимулятор",0,175,5);
     beginView(Screen::Loot);show("loot-initial");
+    {
+        ui.mx=476;ui.my=446;
+        auto above=ui.hintBounds(204,32);
+        check(above.bottom()<ui.my && above.y>=3,"Trade and loot hints leave room for the result");
+        ui.mx=canvas().w-6;ui.my=10;
+        auto below=ui.hintBounds(390,102);
+        check(below.y>ui.my && below.right()<=canvas().w-3,"Wide hint fits in the top corner");
+        ui.mx=ui.my=-1;
+    }
     auto actionAvailable=[](Verb id){
         for(auto& area:ui.areas)if(area.action.v==id && area.enabled)return true;
         return false;
@@ -110,7 +119,51 @@ void combatBags(){
     world::obj_dude=world::inven_dude=hero;preview::flags=0;
     ui=Panel{};current=nullptr;
 }
+void quotedPrices(){
+    setup();preview::flags=0;preview::failTransaction=0;
+    world::target_stack[0]=trader;
+    auto* table=world::btable;
+    auto* ammoStock=findIn(trader,29);
+    ammoStock->item.charges=6;
+    auto* knife=item(trader,4,12,weapon,"Нож",1,40,1);
+    auto* pipe=item(trader,810,4,weapon,"Самопал",11,203,1);
+    preview::func::priceNumerator=7;preview::func::priceDenominator=3;
+    auto stock=[](Obj* what){
+        for(auto& r:bag.list[1].rows)if(r.it==what)return r;
+        throw std::runtime_error("Missing stock for quote");
+    };
+    beginView(Screen::Trade);
+    show("trade-price");bag.focus=1;
+    check(stock(pipe).unitPrice()==473 && stock(knife).unitPrice()==93,"Displayed asking price includes the game's markup");
+    int calls=preview::func::priceCalls;
+    exchangeLists();
+    check(preview::func::priceCalls==calls,"Hover redraws do not repeatedly call the game for prices");
+    check(stock(ammoStock).unitPrice()==23 && stock(ammoStock).totalPrice()==770,"Quote partial first pack and eight full ones");
+    check(offer.deposit(1,stock(knife),1),"Reserve knife");
+    exchangeLists();
+    int surcharge=stock(pipe).unitPrice();
+    check(offer.npc==93 && surcharge==474,"First price and next increment");
+    check(offer.deposit(1,stock(pipe),1),"Reserve pipe rifle");
+    exchangeLists();
+    check(offer.npc==567 && offer.goods[1][1].totalPrice()==surcharge,"Buyer sees the exact increment");
+    check(offer.deposit(1,stock(ammoStock),1),"Reserve first partial pack");
+    exchangeLists();
+    int before=offer.npc,increment=exchangePrice(stock(ammoStock),3);
+    check(stock(ammoStock).qty==8 && stock(ammoStock).unitPrice()>=93 && increment>=279,
+        "Remainder is priced in full packs, after rounding");
+    offer.deposit(1,stock(ammoStock),3);exchangeLists();
+    int sum=0;for(auto& row:offer.goods[1])sum+=row.totalPrice();
+    check(offer.npc==before+increment && offer.npc==sum,"Line totals include the last dollar of rounding");
+    bag.focus=3;
+    int refund=exchangePrice(offer.goods[1][1],1);
+    offer.withdraw(1,1,1);exchangeLists();
+    check(offer.npc==sum-refund && world::btable==table && !table->invenSize &&
+        ammoStock->item.charges==6 && quantityOf(trader,29)==9,"Removing an item reprices without touching native stocks");
+    preview::func::priceNumerator=2;preview::func::priceDenominator=1;
+    bagView.leave();ui=Panel{};current=nullptr;
+}
 void stacks(){
+    quotedPrices();
     setup();preview::flags=0;preview::failTransaction=0;
     auto* guns=item(friend1,810,4,weapon,"Пистолет",3,200,4);
     guns->item.charges=0;

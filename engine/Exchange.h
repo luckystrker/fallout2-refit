@@ -45,9 +45,54 @@ struct QuoteTable {
     Obj header;
     std::vector<Obj::InvenItem> contents;
     QuoteTable(Obj* original,const std::vector<Row>& goods):header(*original) {
+        contents.reserve(goods.size()+1);
         for(const auto& r:goods) contents.push_back({r.it,r.qty});
         header.invenSize=header.invenMax=int(contents.size());
         header.invenTable=contents.empty()?nullptr:contents.data();
+    }
+    int value(int side,int n){
+        if(n<=0)return 0;
+        header.invenTable=contents.data();
+        header.invenSize=header.invenMax=n;
+        if(!side)return game::item_total_cost(&header);
+        auto* saved=world::btable;
+        world::btable=&header;
+        int total=game::barter_compute_value(player(),contact());
+        world::btable=saved;
+        return total;
+    }
+    // Price in order. The engine rounds the whole deal, not each stack.
+    // Adjacent differences ensure all displayed lines add up to that total.
+    int annotate(int side,std::vector<Row>& goods){
+        int running=0;
+        for(int i=0;i<int(goods.size());++i){
+            auto& row=goods[i];
+            int each=0;
+            if(row.qty>1){
+                contents[i].count=1;
+                each=value(side,i+1)-running;
+                contents[i].count=row.qty;
+            }
+            int total=value(side,i+1);
+            row.quoteStack=total-running;
+            row.quoteEach=row.qty>1?each:row.quoteStack;
+            running=total;
+        }
+        return running;
+    }
+    int addition(const Row& item,int count,int total){
+        // Increase the existing entry instead of adding a second partial
+        // ammo pack. Only the first pack of a stack can be incomplete.
+        for(auto& slot:contents)if(slot.object==item.it){
+            slot.count+=count;
+            int price=value(1,int(contents.size()))-total;
+            slot.count-=count;
+            return price;
+        }
+        contents.push_back({item.it,count});
+        int price=value(1,int(contents.size()))-total;
+        contents.pop_back();
+        return price;
     }
 };
 struct Offer {
@@ -81,15 +126,30 @@ struct Offer {
         for(const auto& r:goods[1]) space-=r.weight*r.qty;
         return space;
     }
+    struct Rate {int id,pid,qty,base,each,all;};
+    std::unordered_map<Obj*,Rate> rates;
+    void priceStock(std::vector<Row>& stock){
+        // Quotes stay local to this transaction. Reuse them on mouse movement,
+        // but discard the cache on each change to the goods or payment.
+        std::unique_ptr<QuoteTable> table;
+        for(auto& row:stock){
+            auto& rate=rates[row.it];
+            if(rate.id!=row.id || rate.pid!=row.pid || rate.qty!=row.qty || rate.base!=row.price){
+                if(!table)table=std::make_unique<QuoteTable>(world::btable,goods[1]);
+                int each=table->addition(row,1,npc);
+                rate={row.id,row.pid,row.qty,row.price,each,row.qty==1?each:table->addition(row,row.qty,npc)};
+            }
+            row.quoteEach=rate.each;
+            row.quoteStack=rate.all;
+        }
+    }
     void quote() {
         if (!changed || !trading()) return;
         if(!valid()) {clear();ui.message(tr("Состав вещей изменился. Предложение сброшено","The items changed. Offer cleared"));}
         QuoteTable sell(world::ptable,goods[0]), buy(world::btable,goods[1]);
-        auto* saved=world::btable;
-        world::btable=&buy.header;
-        pc=game::item_total_cost(&sell.header);
-        npc=game::barter_compute_value(player(),contact());
-        world::btable=saved;
+        pc=sell.annotate(0,goods[0]);
+        npc=buy.annotate(1,goods[1]);
+        rates.clear();
         cash=limit(automatic?npc-pc:cash,-spendable(contact()),funds());
         warning=changed=false;
         if (diagnostics) trace("quote "+statsPair(pc,npc)+" money="+num(cash)+" delta="+num(delta()));
@@ -124,6 +184,26 @@ struct Offer {
     }
 };
 Offer offer;
+int exchangePrice(const Row& row,int count){
+    if(!trading() || !row.it || count<=0)return 0;
+    if(bag.focus<2){
+        if(count==1)return row.unitPrice();
+        if(count==row.qty)return row.totalPrice();
+        if(bag.focus==1){
+            QuoteTable table(world::btable,offer.goods[1]);
+            return table.addition(row,count,offer.npc);
+        }
+        auto partial=row;partial.qty=count;return partial.stackCost();
+    }
+    int side=bag.focus-2;
+    QuoteTable table(side?world::btable:world::ptable,offer.goods[side]);
+    for(auto it=table.contents.begin();it!=table.contents.end();++it)if(it->object==row.it){
+        if(it->count>count)it->count-=count;
+        else table.contents.erase(it);
+        return (side?offer.npc:offer.pc)-table.value(side,int(table.contents.size()));
+    }
+    return 0;
+}
 void exchangeLists() {
     for (auto& list:bag.list) list.rows.clear();
     // Each pane owns its search. Only one open container ever supplies pane 1.
@@ -139,6 +219,7 @@ void exchangeLists() {
             v.erase(std::remove_if(v.begin(),v.end(),[](const Row& a) {
                 return a.qty<=0 || a.pid==moneyPid;
             }),v.end());
+            if(i==1)offer.priceStock(v);
             bag.list[i+2].rows=offer.goods[i];
             bag.list[i+2].select(bag.list[i+2].cursor,offerRows);
         }
@@ -229,8 +310,8 @@ void completeDeal(bool accepted) {
     auto proceeds=-offer.cash;
     offer.clear();bag.fresh();bag.focus=0;
     if (ok) {
-        ui.message(tr("Обмен завершён.   ","Trade complete.   ")+nameOf(recipient)+"   $"+num(pc));
         returnReceipt(recipient,proceeds);
+        ui.message(tr("Обмен на $","Traded $")+num(pc)+tr("   В отряде $","   Party cash $")+num(funds()));
         if (diagnostics) trace("dealt party="+num(funds())+" seller="+num(spendable(contact())));
     } else {
         bool back=sale.revert();

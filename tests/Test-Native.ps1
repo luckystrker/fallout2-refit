@@ -16,7 +16,7 @@ if ([BitConverter]::ToUInt16($code,$head+4) -ne 332 -or !([BitConverter]::ToUInt
     throw 'The engine must be a Win32 library'
 }
 $compiled=[Text.Encoding]::GetEncoding(1251).GetString($code)
-foreach ($needle in 'Refit / native init','RefitPrefs.ini','Применить предмет','К ответам','Обмен завершён','Очки навыков','Контейнеры','Ctrl+F','Interface language','Use item','Skill points','Containers','Mark read','Close inventory','InterfaceLanguage') {
+foreach ($needle in 'Refit / native init','RefitPrefs.ini','Применить предмет','К ответам','Обмен на $','В отряде $','Traded $','Party cash $','Fast Shot','Стрельба навскидку','Очки навыков','Контейнеры','Ctrl+F','Interface language','Use item','Skill points','Containers','Mark read','Close inventory','InterfaceLanguage') {
     if (!$compiled.Contains($needle)) { throw "Missing compiled resource $needle" }
 }
 foreach ($needle in 'rftside','rftlist','rfthud','rftcard') {
