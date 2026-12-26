@@ -1,10 +1,10 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([switch]$Install)
+param([switch]$Install, [ValidateSet('native','play')][string]$Profile='play')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $work = Join-Path $root '.local'
-$base = Join-Path $work 'native'
+$base = Join-Path $work $Profile
 $src = Join-Path $work 'sfall/sfall'
 $dest = Join-Path $work 'engine'
 $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -47,6 +47,26 @@ Edit-RefitSource InputFuncs.cpp @(
     @('std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));','if (refit::captureMouse()) MouseState.rgbButtons[0] = MouseState.rgbButtons[1] = 0;' + $nl + '        std::memcpy(b, &MouseState, sizeof(DIMOUSESTATE));'),
     @('HookCommon::KeyPressHook(&dxKey,', 'if (refit::key(dxKey,state != 0)) { buf[i].dwOfs = 102; continue; }' + $nl + '                HookCommon::KeyPressHook(&dxKey,')
 )
+# Let the original sfall price hook calculate the final offer prices. A sale
+# to a party inventory still uses the player as negotiator, independent of bag.
+$prices = @"
+void RefitPrice(long& pc, long& npc) {
+    auto* source=fo::var::obj_dude;
+    auto* target=fo::var::target_stack[0];
+    if (HookScripts::HookHasScript(HOOK_BARTERPRICE)) {
+        pc=lastTableCostPC=BarterPriceHook_Script(source,target,-1);
+        npc=lastTableCostNPC=BarterPriceHook_Script(source,target,0);
+    } else {
+        pc=fo::func::item_total_cost(fo::var::ptable);
+        npc=fo::func::barter_compute_value(source,target);
+    }
+}
+"@
+Edit-RefitSource 'Modules/HookScripts/MiscHs.cpp' @(
+    @('#include "MiscHs.h"','#include "MiscHs.h"'+$nl+'#include "../../Bridge.h"'),
+    @('bool barterIsParty =','if (refit::pricingForHero()) source = fo::var::obj_dude;'+$nl+'    bool barterIsParty ='),
+    @('void BarterPriceHook_GetLastCosts(', $prices+$nl+'void BarterPriceHook_GetLastCosts(')
+)
 $macroFile = 'FalloutEngine/Functions_def.h'
 $wrappers = [IO.File]::ReadAllText("$src/$macroFile",[Text.Encoding]::Latin1)
 Write-RefitSource "$dest/$macroFile" ($wrappers + $nl + '#include "../EngineCalls.inc"' + $nl) ([Text.Encoding]::Latin1)
@@ -75,7 +95,7 @@ if ($Install) {
     if ((Get-FileHash "$base/fallout2.exe").Hash -ne '048684F802B05859E2B160FA358BE1B99075BF31B49A312A536645581AA16B5F') { throw 'Unsupported test game' }
     if ((Get-Item "$base/ddraw.dll").VersionInfo.FileVersion -ne '4.5.2') { throw 'Tested with sfall 4.5.2 only' }
     if (Get-Process -Name fallout2 -ErrorAction SilentlyContinue | Where-Object Path -eq "$base\fallout2.exe") { throw 'Close the test window first' }
-    if (!(Test-Path "$work/ddraw.before-refit")) { Copy-Item "$base/ddraw.dll" "$work/ddraw.before-refit" }
+    if (!(Test-Path "$work/$Profile.ddraw.before-refit")) { Copy-Item "$base/ddraw.dll" "$work/$Profile.ddraw.before-refit" }
     # The mod has its own filters and shortcuts. Do not load an extra column over them.
     $order = "$base/mods/mods_order.txt"
     $orders = [IO.File]::ReadAllText($order,[Text.Encoding]::Latin1)

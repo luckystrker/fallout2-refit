@@ -3,7 +3,12 @@
 
 namespace refit {
 void install();
+bool pricingForHero();
 bool captureMouse();
 bool wheel(int delta);
 bool key(unsigned scanCode, bool down);
+}
+
+namespace sfall {
+void RefitPrice(long& pc, long& npc);
 }

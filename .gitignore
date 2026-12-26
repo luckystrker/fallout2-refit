@@ -15,3 +15,7 @@
 !/engine/*.cpp
 !/engine/*.h
 !/engine/*.inc
+!/tests/*.h
+!/tests/*.cpp
+!/tests/*.inc
+!/tests/*.txt

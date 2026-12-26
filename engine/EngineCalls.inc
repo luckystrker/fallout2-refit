@@ -17,3 +17,6 @@ WRAP_WATCOM_FUNC2(long, obj_disconnect, fo::GameObject*, item, fo::BoundRect*, r
 WRAP_WATCOM_FUNC2(long, protinst_use_item, fo::GameObject*, obj, fo::GameObject*, item)
 WRAP_WATCOM_FUNC3(long, protinst_use_item_on, fo::GameObject*, obj, fo::GameObject*, target, fo::GameObject*, item)
 WRAP_WATCOM_FUNC4(long, barter_attempt_transaction, fo::GameObject*, obj, fo::GameObject*, offer, fo::GameObject*, target, fo::GameObject*, stock)
+
+WRAP_WATCOM_FUNC4(long, item_move_force, fo::GameObject*, who, fo::GameObject*, target, fo::GameObject*, item, long, count)
+WRAP_WATCOM_FUNC2(long, item_identical, fo::GameObject*, a, fo::GameObject*, b)

@@ -4,7 +4,7 @@ param(
     [string]$Compiler = $env:SSLC,
     [switch]$TestGame,
     [string]$Game,
-    [ValidateSet('game','integration','native')][string]$Profile = 'integration'
+    [ValidateSet('game','integration','native','play')][string]$Profile = 'play'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot

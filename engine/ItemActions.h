@@ -16,7 +16,7 @@ void refreshBody() {
     ui.dirty=true;
 }
 bool wear(const Row& r,int index) {
-    if (!r.valid() || !isMember(r.bag) || (inFight() && r.bag!=player())) return false;
+    if (!r.valid() || !isMember(r.bag) || (inFight() && r.bag!=player()) || index<0 || index>2) return false;
     if (index==0 && r.kind!=armor) return false;
     if (r.bag!=world::inven_dude) {
         if (r.kind==weapon && !game::ai_can_use_weapon(r.bag,r.it,index==1?2:0)) {
@@ -89,7 +89,7 @@ bool reload(Obj* who,Obj* gun,Obj* pack) {
     return true;
 }
 void unload(const Row& r) {
-    if (!r.it || r.kind!=weapon || !game::item_w_can_unload(r.it)) return;
+    if (!r.it || (inFight() && r.bag!=player()) || r.kind!=weapon || !game::item_w_can_unload(r.it)) return;
     bool stored=bag.equip<0;
     if (stored && (!r.valid() || game::item_remove_mult(r.bag,r.it,1))) return;
     for (int i=0;i<100 && r.it->item.charges>0;i++) {
@@ -175,26 +175,57 @@ void drawItemModal() {
             itemIcon(describe(bag.who(),gear(bag.who(),ui.pressed.n)),{ui.mx-36,ui.my-23,72,46});
         }
     }
-    if (!bag.popup && !bag.quantity && !bag.bind) return;
+    if (!bag.modal()) return;
     ui.areas.clear();
     ui.add({0,0,c.w,c.h},{Verb::Cancel});
-    if (!r.it) {bag.resetModal();return;}
+    if (bag.picker) {
+        auto v=party();
+        int total=std::min(12,int(v.size())), ht=total*30+105, top=c.h/2-ht/2,x=c.w/2-190;
+        c.body({x,top,380,ht});
+        ui.header({x+19,top+16,342,29},"Получатель");
+        for(int i=0;i<total;i++) {
+            int free=spare(v[i]);
+            ui.keycap({x+21,top+50+i*30,338,28},{Verb::TransferTo,i},nameOf(v[i])+"   свободно "+num(free),
+                v[i]==bag.who()?"Сейчас выбран владелец":"Поменять получателя",i==bag.recipient,v[i]!=bag.who());
+        }
+        ui.push({x+99,top+ht-49,182,28},{Verb::Cancel},"Назад");return;
+    }
+    if (!r.it) {bag.resetModal();ui.dirty=true;return;}
+    if (bag.details) {
+        int x=c.w/2-237,y=c.h/2-163;
+        c.body({x,y,474,326});ui.header({x+24,y+18,426,29},r.title);
+        c.glass({x+19,y+52,436,210});
+        itemIcon(r,{x+34,y+71,401,58},130);
+        auto desc=protoName(r.pid,1);
+        auto words=wrap(desc,391);
+        int height=fontHeight()+2, max=std::max(0,int(words.size())-102/height);
+        bag.detailOffset=limit(bag.detailOffset,0,max);
+        c.paragraph({x+41,y+138,391,102},desc.empty()?"Дополнительного описания нет":desc,soft,bag.detailOffset);
+        ui.add({x+19,y+52,436,210},{Verb::Scroll},"Колесо прокручивает описание");
+        ui.keycap({x+33,y+270,68,28},{Verb::Prev},"<","Раньше",false,bag.detailOffset>0);
+        ui.keycap({x+105,y+270,68,28},{Verb::Next},">","Дальше",false,bag.detailOffset<max);
+        ui.push({x+278,y+270,166,28},{Verb::Cancel},"Готово");return;
+    }
     if (bag.popup) {
-        int x=limit(bag.popupX,5,c.w-237),y=limit(bag.popupY,5,c.h-317);
-        c.body({x,y,232,312});
-        auto menu=[&](int n,Verb v,Str s,bool enabled=true,Str msg=""){
-            ui.keycap({x+20,y+17+n*28,192,27},{v},s,msg,false,enabled);
+        int x=limit(bag.popupX,5,c.w-278),y=limit(bag.popupY,5,c.h-338);
+        c.body({x,y,273,333});
+        auto menu=[&](int n,Verb v,Str s,int icon,bool enabled=true,Str msg=""){
+            if(!enabled && msg.empty()) msg=inFight()?"В бою действие недоступно":"Сначала переместите предмет в рюкзак";
+            ui.action({x+20,y+17+n*30,232,29},{v},s,icon,msg,enabled);
         };
-        menu(0,Verb::ItemUse,defaultVerb(r),!inFight() || r.bag==player());
-        menu(1,Verb::Transfer,"Передать",!inFight() && bag.equip<0);
-        menu(2,Verb::Pin,r.fav?"Убрать из избранного":"В избранное");
-        menu(3,Verb::Mark,"Продать стопку",!r.protectedItem && bag.equip<0);
-        menu(4,Verb::MarkType,pref('J',r.pid)?"Снять со всего типа":"Продать весь тип",!r.protectedItem);
-        menu(5,Verb::Shortcut,"Быстрый слот");
-        menu(6,Verb::Unload,"Разрядить",r.kind==weapon && r.it->item.charges>0);
-        menu(7,Verb::Drop,"Выбросить",bag.equip<0 && r.pid!=moneyPid && !inFight());
-        menu(8,Verb::Inspect,"Описание");
-        menu(9,Verb::Cancel,"Закрыть");
+        bool active=!inFight() || r.bag==player(), carried=isMember(r.bag);
+        bool sale=!r.protectedItem && bag.equip<0;
+        Str why=sale?"Пометка для следующей торговли":"Экипировка, деньги, контейнеры, избранное и квестовые вещи защищены";
+        menu(0,Verb::ItemUse,defaultVerb(r),265,active && (carried || r.kind==container));
+        menu(1,Verb::Transfer,"Передать",257,!inFight() && bag.equip<0 && (party().size()>1 || !carried));
+        menu(2,Verb::Pin,r.fav?"Убрать из избранного":"В избранное",83);
+        menu(3,Verb::Mark,r.junk?"Снять отметку":"Отметить на продажу",84,sale,why);
+        menu(4,Verb::MarkType,pref('J',r.pid)?"Снять со всего типа":"Отметить весь тип",261,sale,why);
+        menu(5,Verb::Shortcut,"Быстрый слот",304,carried);
+        menu(6,Verb::Unload,"Разрядить",302,active && carried && r.kind==weapon && r.it->item.charges>0,"Доступно для заряженного оружия владельца");
+        menu(7,Verb::Drop,"Выбросить",255,carried && bag.equip<0 && r.pid!=moneyPid && !inFight());
+        menu(8,Verb::Inspect,"Описание",259);
+        menu(9,Verb::Cancel,"Закрыть",253);
     } else {
         Rect m{c.w/2-207,c.h/2-94,414,188};
         int x=m.x,y=m.y;
@@ -205,14 +236,18 @@ void drawItemModal() {
             c.text({x+38,y+51,336,20},"Выберите быстрый слот",soft,1);
             for (int i=0;i<10;i++) ui.keycap({x+23+37*i,y+97,36,30},{Verb::Shortcut,i+1},num((i+1)%10));
         } else {
-            c.text({x+32,y+51,348,20},"Вес: "+num(r.weight*bag.quantity)+"   Всего: "+num(r.qty),soft,1);
+            Obj* target=ui.kind==Screen::Inventory?(bag.focus?bag.who():bag.receiver()):(bag.focus==1?bag.who():nullptr);
+            int mass=r.weight*bag.quantity;
+            bool show=target && bag.pending.v!=Verb::Drop && ui.kind!=Screen::Trade;
+            c.text({x+32,y+51,348,20},"Вес "+num(mass)+"   из "+num(r.weight*r.qty)+
+                (show?"   Остаток места "+num(spare(target)-mass):"   В стопке "+num(r.qty)),show && spare(target)<mass?amber:soft,1);
             ui.keycap({x+23,y+97,70,29},{Verb::Minimum},"Мин.");
             ui.keycap({x+96,y+97,42,29},{Verb::Minus},"-");
             c.slit({x+143,y+97,128,29});
             c.text({x+143,y+97,128,29},num(bag.quantity),green,1);
             ui.keycap({x+276,y+97,42,29},{Verb::Plus},"+");
             ui.keycap({x+321,y+97,70,29},{Verb::Maximum},"Все");
-            ui.push({x+27,y+136,174,28},{Verb::Confirm},bag.pending.v==Verb::Drop?"Выбросить":"Передать");
+            ui.push({x+27,y+136,174,28},{Verb::Confirm},bag.pending.v==Verb::Drop?"Выбросить":(ui.kind==Screen::Trade?"Готово":"Перенести"));
         }
         ui.push({x+216,y+136,173,28},{Verb::Cancel},"Отмена");
     }
@@ -220,12 +255,8 @@ void drawItemModal() {
 void bindSlot(int slot) {
     auto r=bag.selected();
     if (slot<0 || slot>9 || !r.it) return;
-    if (r.bag==player()) {
-        // The script layer owns the field shortcuts until the panel opens.
-        sfall::SetGlobalVar("RftHotID",r.pid);
-        sfall::SetGlobalVar("RftHotNo",slot+1);
-    }
-    setPref('H',int(bag.who()->protoId&65535)*16+slot,r.pid);
+    if(!isMember(r.bag)) {bag.resetModal();return;}
+    setPref('H',int(r.bag->protoId&65535)*16+slot,r.pid);
     ui.message("Назначено: "+num((slot+1)%10)+"   "+r.title);
     bag.resetModal();
 }
@@ -261,7 +292,8 @@ void requestMove(Act a,Event e) {
 }
 void itemScroll(Act hit,int amount) {
     if(bag.quantity) {bag.quantity=limit(bag.quantity+amount,1,bag.selected().qty);return;}
-    if(bag.popup || bag.bind) return;
+    if(bag.details) {bag.detailOffset=std::max(0,bag.detailOffset+amount);return;}
+    if(bag.popup || bag.bind || bag.picker) return;
     if (hit.v==Verb::Inspect) {bag.detailOffset=limit(bag.detailOffset+amount,0,16);return;}
     int pane=hit.v==Verb::Select || hit.v==Verb::Scroll?hit.pane:bag.focus;
     auto& list=bag.list[pane];
@@ -301,7 +333,13 @@ void itemClick(Act a,Event e,bool twice) {
     case Verb::Sort:list.order=(list.order+6+dir)%6;list.save();list.reset();break;
     case Verb::Direction:list.reverse=!list.reverse;list.save();list.reset();break;
     case Verb::Show:list.show=(list.show+3+dir)%3;list.reset();break;
-    case Verb::Source:case Verb::Other:chooseMember(a.v==Verb::Other,n*dir);break;
+    case Verb::Compact:bag.drawer=!bag.drawer;break;
+    case Verb::Source:chooseMember(false,n*dir);break;
+    case Verb::Other:
+        if(e.code==1)chooseMember(true,-1);else bag.picker=true;
+        break;
+    case Verb::TransferTo:
+        bag.recipient=n;bag.focus=0;bag.list[1].reset();bag.fresh();break;
     case Verb::Group:
         bag.group=!bag.group;bag.list[0].reset();bag.list[0].path.clear();bag.focus=0;bag.fresh();break;
     case Verb::Display:
@@ -319,7 +357,8 @@ void itemClick(Act a,Event e,bool twice) {
     case Verb::Mark:case Verb::MarkType:case Verb::Pin:mark(bag.selected(),a.v);break;
     case Verb::Shortcut:if(n) bindSlot(n-1);else bag.bind=true;break;
     case Verb::More:bag.popup=true;bag.popupX=e.x-180;bag.popupY=e.y-248;break;
-    case Verb::Inspect:ui.message(protoName(bag.selected().pid,1));break;
+    case Verb::Inspect:bag.details=bag.selected().it!=nullptr;bag.detailOffset=0;break;
+    case Verb::Prev:case Verb::Next:bag.detailOffset=std::max(0,bag.detailOffset+(a.v==Verb::Next?1:-1));break;
     case Verb::Minimum:bag.quantity=1;break;
     case Verb::Maximum:bag.quantity=bag.selected().qty;break;
     case Verb::Minus:case Verb::Plus:
@@ -330,6 +369,11 @@ void itemClick(Act a,Event e,bool twice) {
     }
 }
 void itemDrag(Act src,Act dst,Event e) {
+    if(src.v==Verb::Gear && dst.v==Verb::Gear && src.n>0 && dst.n>0 && src.n!=dst.n &&
+        bag.who()==world::inven_dude && gear(bag.who(),src.n)) {
+        auto &from=wornSlot(src.n),&to=wornSlot(dst.n);
+        game::switch_hand(from,&to,&from,0);refreshBody();bag.fresh();return;
+    }
     if (src.v==Verb::Gear && (dst.v==Verb::Select || dst.v==Verb::Scroll)) {
         if (takeOff(src.n)) bag.fresh();
         return;
@@ -337,8 +381,10 @@ void itemDrag(Act src,Act dst,Event e) {
     if(src.v!=Verb::Select || unsigned(src.n)>=bag.list[src.pane].rows.size()) return;
     bag.focus=src.pane;bag.list[src.pane].select(src.n);bag.fresh();
     auto r=bag.selected();
-    if (!r.valid()) return;
+    if (!r.valid() || (inFight() && r.bag!=player())) return;
+    if(dst.v==Verb::Shortcut) {bag.bind=true;return;}
     if (dst.v==Verb::Gear) {
+        if(r.bag!=bag.who()) {ui.message("Сначала передайте предмет владельцу слота");return;}
         if (r.kind==ammo) reload(r.bag,gear(r.bag,dst.n),r.it);
         else wear(r,dst.n);
     } else if (dst.v==Verb::Other || dst.v==Verb::Transfer || ((dst.v==Verb::Select || dst.v==Verb::Scroll) && src.pane!=dst.pane)) {
@@ -354,8 +400,9 @@ void itemKey(Event e) {
     int k=e.code;
     ui.dirty=true;
     if (k==DIK_ESCAPE) {
-        if (bag.popup || bag.quantity || bag.bind) bag.resetModal();
+        if (bag.modal()) bag.resetModal();
         else if (bag.edit>=0) bag.edit=-1;
+        else if(bag.drawer)bag.drawer=false;
         else if(!bag.list[0].path.empty()) itemClick({Verb::Back},e,false);
         else closeScreen();
         return;
@@ -369,7 +416,8 @@ void itemKey(Event e) {
         }
         return;
     }
-    if (bag.popup) return;
+    if (bag.details && (k==DIK_UP || k==DIK_DOWN)) itemScroll({},k==DIK_UP?-1:1);
+    if (bag.popup || bag.picker || bag.details) return;
     if (bag.bind) {if (k>=2 && k<=11) bindSlot(k-2);return;}
     if (bag.edit>=0) {
         auto& edit=bag.list[bag.edit];
@@ -382,6 +430,7 @@ void itemKey(Event e) {
     if(k==DIK_F && e.ctrl) {bag.edit=bag.focus;bag.fresh();}
     else if(k>=2 && k<=8) {list.cat=k-2;list.reset();bag.fresh();}
     else if(k==DIK_I) closeScreen();
+    else if(k==DIK_SPACE && bag.compact()) bag.drawer=!bag.drawer;
     else if(k==DIK_RETURN) useThing(bag.selected());
     else if(k==DIK_UP || k==DIK_LBRACKET) {list.select(list.cursor-1);bag.fresh();}
     else if(k==DIK_DOWN || k==DIK_RBRACKET) {list.select(list.cursor+1);bag.fresh();}

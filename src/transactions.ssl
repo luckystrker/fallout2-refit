@@ -115,7 +115,7 @@ end
 
 procedure on_price begin
     variable diff;
-    if (not(get_game_mode bwand TRADE)) then return;
+    if (nativeUI or not(get_game_mode bwand TRADE)) then return;
     tradeParty := ARG(9);
     tradeSeller := ARG(6);
     tradeBuyer := ARG(3);
@@ -323,7 +323,7 @@ procedure on_remove begin
     variable n := ARG(2);
     variable i;
     variable amount;
-    if (not(unsafeOK) or not(it) or tradeParty or not(table) or not(dest)) then return;
+    if (nativeUI or not(unsafeOK) or not(it) or tradeParty or not(table) or not(dest)) then return;
     if (table == tradeBuyer and dest == dude_obj and selectedPayee > 0 and obj_pid(it) != MONEY and simple_stack(it)) then begin
         call queue_return(member_at(selectedPayee),obj_pid(it),n);
     end

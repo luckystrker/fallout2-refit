@@ -51,14 +51,16 @@ void detach(bool restore) {
     if (ui.kind==Screen::None) return;
     ui.lock=true;
     ui.surface.destroy();
-    if (restore) ui.reveal();
+    if (restore || ui.kind==Screen::Trade) ui.reveal();
     trace("close "+num(int(ui.kind)));
     ui=Panel{};
-    bag=Inventory{};
+    bag=Inventory{};offer.clear();
     sprites.prune();
 }
 Screen mode() {
     auto m=sfall::GetLoopFlags();
+    if (m&sfall::BARTER) return Screen::Trade;
+    if (m&sfall::INTFACELOOT) return Screen::Loot;
     if ((m&sfall::INVENTORY) && !(m&(sfall::INTFACEUSE|sfall::INTFACELOOT|sfall::BARTER))) return Screen::Inventory;
     return Screen::None;
 }
@@ -71,12 +73,20 @@ void changeMode(DWORD state) {
 void startScreen(Screen k) {
     if (k==Screen::None || !player() || screenW()<800 || screenH()<480) return;
     if (!lookup(world::i_wid) || !world::inven_dude) return;
-    auto target=centerRect(invW,invH,0);
-    if (!ui.surface.create(invW,invH,target)) {bypass=true;return;}
+    if (k!=Screen::Inventory && !exchangeAllowed(k)) return;
+    auto target=centerRect(inventoryWidth(),invH,uiScale);
+    if (!ui.surface.create(inventoryWidth(),invH,target)) {bypass=true;return;}
     ui.kind=k;
     ui.hide(world::i_wid);
     bag.init();
-    inventoryBackdrop(ui.background);
+    if (exchangeOpen()) {
+        bag.focus=1;bag.recipient=0;
+        if (k==Screen::Trade) {
+            ui.hide(world::dialogueBackWindow);
+            ui.hide(world::getInt(FO_VAR_dialogueWindow));
+        }
+    }
+    itemBackdrop(ui.background);
     ui.dirty=true;
     trace("open "+num(int(k))+" "+statsPair(target.w,target.h)+" src="+num(world::i_wid)+" view="+num(ui.surface.id));
 }
@@ -86,17 +96,15 @@ void fallback() {
 }
 void closeScreen() {
     ui.lock=true;
-    sfall::TapKey(DIK_ESCAPE);
+    sfall::TapKey(ui.kind==Screen::Trade?DIK_T:DIK_ESCAPE);
 }
 void paint() {
     if (ui.kind==Screen::None || !ui.surface.ready()) return;
     Font font;
     ui.areas.clear();
     canvas()=ui.background;
-    bag.rebuild();
-    drawInventory();
-    drawItemModal();
-    ui.tooltip();
+    paintItems();
+    if (!exchangeOpen() || (!exchangeModal() && ui.over.v!=Verb::Select)) ui.tooltip();
     ui.surface.show();
     if (diagnostics) {
         static Str last;
@@ -125,7 +133,7 @@ void hover(int x,int y) {
 void process(Event e) {
     if (!e.type) {
         if (e.code==DIK_F8 && !bag.bind) {fallback();return;}
-        itemKey(e);
+        if (exchangeOpen()) exchangeKey(e); else itemKey(e);
         return;
     }
     // sfall reports buttons before the engine applies this frame's mouse delta.
@@ -135,15 +143,18 @@ void process(Event e) {
     hover(e.x,e.y);
     auto target=ui.hit(e.x,e.y);
     if (e.type==3) {
-        itemScroll(target.action,e.code);
+        if (exchangeOpen()) exchangeScroll(target.action,e.code); else itemScroll(target.action,e.code);
     } else if (e.type==1) {
         ui.downX=e.x;ui.downY=e.y;ui.pressed=target.action;ui.dragging=false;
     } else {
         Act a=target.action;
         bool twice=ui.previous==a && nowMs()-ui.lastClick<370 && !e.code;
-        if (ui.dragging && !e.code) itemDrag(ui.pressed,a,e);
+        if (ui.dragging && !e.code) {
+            if (exchangeOpen()) exchangeDrag(ui.pressed,a,e);else itemDrag(ui.pressed,a,e);
+        }
         else if (a==ui.pressed && target.enabled) {
             if (a.v==Verb::Close) closeScreen();
+            else if (exchangeOpen()) exchangeClick(a,e,twice);
             else itemClick(a,e,twice);
         } else if (!target.enabled && !target.hint.empty()) ui.message(target.hint);
         ui.lastClick=twice?0:nowMs();
@@ -175,18 +186,20 @@ void frame() {
             game::mouse_get_position(&x,&y);
             hover(ui.surface.localX(x),ui.surface.localY(y));
             auto now=nowMs();
-            if (now>=bag.nextTurn) {
+            if (ui.kind==Screen::Inventory && now>=bag.nextTurn) {
                 bag.rotation=(bag.rotation+1)%6;
                 bag.nextTurn=now+560;
                 ui.dirty=true;
             }
             if (ui.changed && now-ui.changed>3700) {ui.status.clear();ui.changed=0;ui.dirty=true;}
-            if (!ui.tip.empty() && now-ui.lastHover>=400 && ui.lastDraw-ui.lastHover<400) ui.dirty=true;
+            if (!ui.tip.empty() && now-ui.lastHover>=DWORD(tooltipDelay) &&
+                (int(ui.lastDraw-ui.lastHover)<tooltipDelay)) ui.dirty=true;
             if (ui.dirty) paint();
         }
     }
     inFrame=false;
 }
+#ifndef REFIT_PREVIEW
 // Mash's resizable renderer uses its own previous window placement on startup.
 // Apply a requested *client* size once while the main menu is being initialized.
 // Respect maximized, borderless and fullscreen profiles and allow manual resizing.
@@ -223,4 +236,5 @@ void install() {
     sfall::OnMouseClick() += mouse;
     sfall::OnInputLoop() += frame;
 }
+#endif
 } // namespace refit

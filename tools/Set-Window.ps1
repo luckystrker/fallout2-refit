@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 [CmdletBinding()]
 param(
-    [ValidateSet('game','integration','native')][string]$Profile = 'native',
+    [ValidateSet('game','integration','native','play')][string]$Profile = 'play',
     [ValidateRange(800,3840)][int]$Width = 1440,
     [ValidateRange(480,2160)][int]$Height = 800
 )

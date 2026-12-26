@@ -2,10 +2,10 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Game,
-    [ValidateSet('game','integration','native')][string]$Profile = 'integration',
+    [ValidateSet('game','integration','native','play')][string]$Profile = 'play',
     [ValidatePattern('^SLOT[0-9]{2,4}$')][string]$Slot,
-    [ValidateRange(800,3840)][int]$Width = 1720,
-    [ValidateRange(480,2160)][int]$Height = 720
+    [ValidateRange(800,3840)][int]$Width = 1440,
+    [ValidateRange(480,2160)][int]$Height = 800
 )
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path -LiteralPath $Game).Path
@@ -38,6 +38,10 @@ function Set-TestValue($File, $Key, $Value) {
 Set-TestValue f2_res.ini UAC_AWARE 0
 & "$PSScriptRoot/Set-Window.ps1" -Profile $Profile -Width $Width -Height $Height
 Set-TestValue ddraw.ini SkipOpeningMovies 1
+if ($Profile -eq 'play') {
+    Set-TestValue f2_res.ini IFACE_BAR_WIDTH 640
+    Set-TestValue f2_res.ini IFACE_BAR_SIDE_ART 0
+}
 # Absolute paths from the source profile must not direct saves back to the original.
 Set-TestValue fallout2.cfg master_patches data
 Set-TestValue fallout2.cfg critter_patches data

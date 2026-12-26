@@ -1,0 +1,349 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace refit {
+constexpr int stockX[]={18,748};
+constexpr int centerX=376;
+constexpr int inspectOffset=398-770;
+void exchangeBackdrop(Canvas& c) {
+    c.reset(invW,invH); c.body({0,0,invW,invH});
+    for(int x:stockX) {
+        c.metal({x,17,350,447});
+        c.glass({x+7,139,336,317});
+    }
+    c.metal({centerX,17,364,447});
+    c.metal({18,469,1080,47});
+    if (trading()) {
+        c.glass({386,55,344,139});
+        c.glass({386,197,344,139});
+    } else c.glass({398,55,320,292});
+    for(int x:{368,740}) {
+        c.part(114,{160,158,7,142},{x,47,7,390},false,true);
+        c.screw(x-3,22);c.screw(x-3,445);
+    }
+}
+void drawOfferTray(int side) {
+    auto& c=canvas();
+    int pane=side+2,y=side?197:55;
+    Rect screen{386,y,344,139};
+    auto& list=bag.list[pane];
+    ui.add(screen,{Verb::Scroll,0,pane},"Перетащите сюда товар. Двойной щелчок возвращает предмет");
+    c.text({405,y+14,169,16},side?"ПОЛУЧАЕМ":"ОТДАЁМ",sand);
+    c.text({561,y+14,148,16},"$"+num(side?offer.rightValue():offer.leftValue()),green,2);
+    c.line(405,y+31,708,y+31,88,true);
+    if (list.rows.empty()) c.text({404,y+42,306,42},"Нет товаров",olive,1);
+    for(int j=0;j<offerRows && j+list.start<int(list.rows.size());++j) {
+        int i=list.start+j;
+        const Row& r=list.rows[i];
+        Rect row{404,y+32+j*19,307,19};
+        Act a{Verb::Select,i,pane};
+        bool selected=bag.focus==pane && list.cursor==i;
+        if (selected || ui.over==a) c.fill(row,selected?94:95);
+        itemIcon(r,{405,row.y,32,18});
+        c.text({440,row.y,173,18},r.title,selected?green:soft);
+        c.text({613,row.y,38,18},"x"+num(r.qty),cream,2);
+        c.text({653,row.y,56,18},"$"+num(r.price*r.qty),sand,2);
+        ui.add(row,a,nameOf(r.bag)+"   "+r.title+"   ПКМ: убрать");
+    }
+    int n=int(list.rows.size());
+    if(n>offerRows) c.fill({713,y+32+list.start*76/n,3,offerRows*76/n},olive);
+    int pay=std::max(0,side?-offer.cash:offer.cash);
+    c.text({407,y+109,158,16},"Деньги   $"+num(pay),pay?green:olive);
+    c.text({564,y+109,142,16},n>offerRows?statsPair(list.start+1,n):"База за стопку",olive,2);
+    ui.add({404,y+109,300,17},{Verb::Payment,side},"Указать сумму вручную");
+}
+void drawTerms() {
+    auto& c=canvas();
+    ui.header({387,25,172,26},"Торговля");
+    ui.keycap({563,25,165,26},{Verb::SellAll},"Продать хлам","Положить в предложение отмеченные вещи отряда");
+    drawOfferTray(0);drawOfferTray(1);
+    int diff=offer.delta();
+    c.slit({387,341,342,29});
+    Str d=diff>0?"Потеря  $"+num(diff):diff<0?"Не хватает  $"+num(-diff):"Разница  $0";
+    c.text({396,341,324,29},d,diff?amber:green,1);
+    ui.keycap({387,374,109,27},{Verb::CashAuto},offer.automatic?"Авто":"Вручную","Автоматически выровнять деньгами",offer.automatic);
+    ui.keycap({499,374,112,27},{Verb::Payment,0},"Мы  $"+num(std::max(offer.cash,0)),"Установить доплату от отряда");
+    ui.keycap({614,374,115,27},{Verb::Payment,1},"Нам  $"+num(std::max(-offer.cash,0)),"Сколько денег получить");
+    ui.keycap({387,406,342,23},{Verb::Recipient,1},"Кому: "+nameOf(bag.receiver())+"   Свободно: "+num(spare(bag.receiver())),"Выбрать получателя покупки");
+    ui.push({387,431,168,25},{Verb::Deal},"Обменять","Принять это предложение",!offer.empty());
+    ui.keycap({558,431,171,25},{Verb::EmptyTray},"Сбросить","Убрать все товары и доплаты");
+    bool hover=!bag.compact() && ui.over.v==Verb::Select && ui.over.pane<2 && !ui.dragging && !bag.quantity && !offer.amount && !offer.warning &&
+        nowMs()-ui.lastHover>=DWORD(tooltipDelay) && unsigned(ui.over.n)<bag.list[ui.over.pane].rows.size();
+    if (hover) {
+        c.metal({382,53,352,287});
+        c.glass({398,53,320,286});
+        inspect(bag.list[ui.over.pane].rows[ui.over.n],bag.receiver(),inspectOffset);
+        c.slit({387,341,342,29});
+        c.text({396,341,324,29},"$"+num(offer.leftValue())+"   /   $"+num(offer.rightValue())+"     "+d,diff?amber:green,1);
+    }
+}
+void drawLootInfo() {
+    auto& c=canvas();
+    auto selected=bag.selected();
+    ui.header({387,25,181,26},ui.kind==Screen::Loot?"Обыск":"Обмен");
+    ui.keycap({572,25,155,26},{Verb::Hand},bag.hand==1?"Правая рука":"Левая рука","С чем сравнить");
+    Row current=selected;
+    if (!ui.dragging && !bag.quantity && ui.over.v==Verb::Select && ui.over.pane<2 &&
+        unsigned(ui.over.n)<bag.list[ui.over.pane].rows.size()) current=bag.list[ui.over.pane].rows[ui.over.n];
+    inspect(current,bag.who(),inspectOffset);
+    Str caption=bag.focus?"<  Забрать":"Положить  >";
+    ui.keycap({386,352,169,29},{Verb::Transfer},caption,"Один предмет. Shift: всё. Ctrl: часть.",false,selected.it);
+    ui.keycap({558,352,171,29},{Verb::Quantity},"Количество","Сколько единиц переложить",false,selected.it && selected.qty>1);
+    ui.keycap({386,385,169,29},{Verb::Mark},"На продажу","Пометить стопку",selected.junk,selected.it && !selected.protectedItem);
+    ui.keycap({558,385,171,29},{Verb::Pin},selected.fav?"В избранном":"Избранное","Запомнить тип предмета",selected.fav,selected.it);
+    ui.push({386,418,343,30},{Verb::TakeAll},"Забрать всё","Взять все вещи только отсюда, независимо от фильтра");
+}
+void drawExchangeModal() {
+    auto& c=canvas();
+    if (bag.quantity || bag.details || ui.dragging) {drawItemModal();return;}
+    if (!offer.warning && !offer.capacity && !offer.amount && !bag.popup) return;
+    ui.areas.clear();ui.add({0,0,c.w,c.h},{Verb::Cancel});
+    if (bag.popup) {
+        auto r=bag.selected();
+        int x=limit(bag.popupX,6,c.w-278),y=limit(bag.popupY,5,c.h-248);
+        c.body({x,y,273,243});
+        auto option=[&](int n,Verb v,Str t,int icon,bool enabled=true,Str why="") {
+            ui.action({x+20,y+17+n*30,232,29},{v},t,icon,why,enabled);
+        };
+        option(0,Verb::Transfer,trading()?(bag.focus<2?"В предложение":"Убрать"):(bag.focus?"Забрать":"Положить"),265);
+        option(1,Verb::Quantity,"Количество",257,r.qty>1,"Выбрать количество в стопке");
+        option(2,Verb::Pin,r.fav?"Убрать из избранного":"В избранное",83);
+        option(3,Verb::Mark,r.junk?"Снять отметку":"Отметить на продажу",84,!r.protectedItem,
+            r.protectedItem?"Эту вещь нельзя добавить в массовую продажу":"Одна стопка");
+        if (!trading() && r.kind==container) option(4,Verb::SubBag,"Открыть",257);
+        else option(4,Verb::Hand,bag.hand==1?"Сравнить с левой":"Сравнить с правой",261);
+        option(5,Verb::Inspect,"Описание",259);
+        option(6,Verb::Cancel,"Назад",253);
+        return;
+    }
+    if (offer.capacity) {
+        auto team=party();
+        int ht=std::min(496,126+29*int(team.size())), y=(invH-ht)/2;
+        c.body({350,y,416,ht});ui.header({368,y+15,380,30},"Получатель");
+        c.text({371,y+47,373,24},"Свободный вес в рюкзаке",sand,1,true);
+        for(int i=0;i<int(team.size()) && i<12;++i) {
+            int available=spare(team[i]);
+            bool valid=team[i]!=contact();
+            ui.keycap({371,y+71+i*29,374,27},{Verb::TransferTo,i},nameOf(team[i])+"    "+num(available),
+                "Выбрать и вернуться к списку",i==(trading()?bag.recipient:bag.owner),valid);
+        }
+        ui.push({431,y+ht-50,254,30},{Verb::Cancel},"Назад");return;
+    }
+    c.body({350,167,416,198});
+    c.glass({366,181,384,86});
+    if(offer.warning) {
+        c.text({385,197,346,20},"Потеря при обмене   $"+num(offer.delta()),amber,1);
+        c.text({385,218,346,17},"Предложение дороже встречного.",soft,1);
+        c.text({385,235,346,17},"Завершить сделку с потерей?",soft,1);
+        ui.push({370,289,178,30},{Verb::AcceptLoss},"Обменять");
+        ui.push({556,289,185,30},{Verb::Cancel},"Вернуться");
+    } else {
+        auto max=offer.maxPayment(offer.amountSide);
+        c.text({383,197,350,20},offer.amountSide?"Получить от торговца":"Отдать от отряда",soft,1);
+        c.text({383,220,350,21},"$"+num(offer.digits)+"_    Доступно: $"+num(max),green,1);
+        ui.keycap({371,268,82,28},{Verb::Minimum},"Ноль");
+        ui.keycap({456,268,82,28},{Verb::Minus},"-");
+        ui.keycap({541,268,82,28},{Verb::Plus},"+");
+        ui.keycap({626,268,114,28},{Verb::Maximum},"Все");
+        ui.push({370,310,178,30},{Verb::Confirm},"Принять");
+        ui.push({556,310,185,30},{Verb::Cancel},"Отмена");
+    }
+}
+void drawExchange() {
+    exchangeLists();
+    auto& c=canvas();
+    for (int pane=0;pane<2;++pane) {
+        int x=stockX[pane]+9;
+        auto& list=bag.list[pane];
+        if (!list.path.empty()) {
+            auto* folder=list.resolve(pane?contact():bag.who());
+            ui.keycap({x,25,334,26},{Verb::Back,0,pane},"<  "+nameOf(folder),"Выйти из контейнера");
+        } else if (!pane) {
+            selector({x,25,trading()?245:334,26},bag.owner,Verb::Source,bag.group?"Отряд":nameOf(bag.who()));
+            if (trading()) ui.keycap({x+247,25,87,26},{Verb::Group},"Все","Вещи отряда",bag.group);
+        } else {
+            Str t=nameOf(contact());
+            ui.header({x,25,334,26},t.empty()?"Добыча":t);
+        }
+        listControls({x,56,333,79},pane);
+        listRowsView({stockX[pane]+7,139,336,317},pane,listRows,!pane && bag.group);
+    }
+    if (trading()) drawTerms(); else drawLootInfo();
+    auto* p=bag.who();
+    c.text({31,474,324,18},"Вес  "+statsPair(burden(p),stat(p,12))+"     Свободно  "+num(spare(p)),sand,1,true);
+    if (!trading()) ui.add({31,474,324,36},{Verb::Owner},"Выбрать получателя по свободному месту");
+    gauge({31,494,325,15},burden(p),stat(p,12),spare(p)<0?red:green);
+    c.slit({385,478,548,30});
+    Str info=trading()?"Отряд  $"+num(funds())+"     Торговец  $"+num(spendable(contact())):
+        "Получатель: "+nameOf(p)+"    Вес стопки: "+num(bag.selected().weight*bag.selected().qty);
+    c.text({395,478,527,30},ui.status.empty()?info:ui.status,green,1);
+    ui.push({942,478,143,30},{Verb::Close},ui.kind==Screen::Trade?"К диалогу":"Готово");
+    drawExchangeModal();
+}
+
+void dismissExchangeModal() {
+    offer.capacity=offer.amount=offer.warning=offer.typing=false;
+    bag.resetModal();
+}
+bool exchangeModal() {return offer.capacity || offer.amount || offer.warning || bag.modal();}
+void setBagOwner(int idx) {
+    if (unsigned(idx)>=party().size()) return;
+    bag.owner=idx;bag.group=false;
+    bag.list[0].reset();bag.list[0].path.clear();bag.fresh();
+}
+void postTransfer(int amount) {
+    Row row=bag.selected();
+    if (!row.valid() || amount<1 || amount>row.qty || !exchangeAllowed(ui.kind)) return;
+    if (trading()) {
+        if (bag.focus<2) offer.deposit(bag.focus,row,amount);
+        else offer.withdraw(bag.focus-2,bag.list[bag.focus].cursor,amount);
+    } else {
+        Obj* dest=bag.focus?bag.who():lootSource();
+        if (bag.focus && amount*int64_t(row.weight)>spare(dest)) {
+            offer.capacity=true;return;
+        }
+        if (moveRow(row,dest,amount) && diagnostics) trace("loot moved="+num(amount)+" side="+num(bag.focus));
+    }
+    bag.fresh();ui.lastHover=nowMs();ui.lastClick=0;
+}
+void chooseQuantity(Event e,bool manual=false) {
+    Row row=bag.selected();
+    if (!row.it) return;
+    if ((manual || e.ctrl) && row.qty>1) {
+        bag.pending={Verb::Transfer};bag.quantity=e.shift?row.qty:1;bag.numberInput=false;return;
+    }
+    postTransfer(e.shift?row.qty:1);
+}
+void exchangeClick(Act a,Event e,bool twice) {
+    auto dir=e.code==1?-1:1;
+    bag.popup=false;
+    if (a.v!=Verb::Find && a.v!=Verb::Language) bag.edit=-1;
+    switch (a.v) {
+    case Verb::Compact:bag.drawer=!bag.drawer;return;
+    case Verb::Cancel: dismissExchangeModal();return;
+    case Verb::Deal:completeDeal(false);return;
+    case Verb::AcceptLoss:if (offer.warning) completeDeal(true);return;
+    case Verb::SellAll:addJunk();return;
+    case Verb::TakeAll:collectAll();return;
+    case Verb::EmptyTray:offer.clear();bag.focus=0;return;
+    case Verb::Payment:
+        offer.amount=true;offer.amountSide=a.n;offer.typing=false;
+        offer.digits=std::max(0,offer.cash*(a.n?-1:1));return;
+    case Verb::CashAuto:offer.automatic=!offer.automatic;offer.refresh();return;
+    case Verb::TransferTo:
+        if (trading()) bag.recipient=a.n;else setBagOwner(a.n);
+        dismissExchangeModal();return;
+    case Verb::Recipient:case Verb::Owner:
+        offer.capacity=true;return;
+    case Verb::Source: {
+        auto team=party();
+        int m=int(team.size());
+        if (m<2) {ui.message("Вы в одиночку");return;}
+        int i=bag.owner;
+        do {i=(i+m+dir*a.n)%m;} while(team[i]==contact() && i!=bag.owner);
+        setBagOwner(i);return;
+    }
+    case Verb::Select: {
+        auto& list=bag.list[a.pane];
+        if (unsigned(a.n)>=list.rows.size()) return;
+        bag.focus=a.pane;bag.fresh();list.select(a.n,spaceFor(a.pane));
+        if(e.code==1 && a.pane<2) {bag.popup=true;bag.popupX=e.x;bag.popupY=e.y;}
+        else if(twice || e.ctrl || e.shift || e.code==1) chooseQuantity(e);
+        return;
+    }
+    case Verb::SubBag: {
+        Row row=bag.selected();auto& list=bag.list[bag.focus];
+        if (trading() || row.kind!=container || !row.valid() || list.path.size()>=9) return;
+        list.path.emplace_back(row.id,row.pid);list.clearFilters();return;
+    }
+    case Verb::Transfer:chooseQuantity(e);return;
+    case Verb::Quantity:chooseQuantity(e,true);return;
+    case Verb::Confirm:
+        if (offer.amount) {
+            offer.cash=offer.digits*(offer.amountSide?-1:1);offer.automatic=false;offer.refresh();
+            offer.amount=false;
+        } else if(bag.quantity) {postTransfer(bag.quantity);bag.resetModal();}
+        return;
+    case Verb::Minimum:case Verb::Maximum:case Verb::Minus:case Verb::Plus:
+        if (offer.amount) {
+            int max=offer.maxPayment(offer.amountSide);
+            int step=e.shift?100:e.ctrl?10:1;
+            offer.digits=limit(a.v==Verb::Minimum?0:a.v==Verb::Maximum?max:offer.digits+(a.v==Verb::Plus?step:-step),0,max);
+            return;
+        } break;
+    default:break;
+    }
+    itemClick(a,e,twice);
+}
+void exchangeKey(Event e) {
+    int k=e.code;
+    ui.dirty=true;
+    if (k==DIK_ESCAPE) {
+        if (exchangeModal()) dismissExchangeModal();
+        else if (bag.edit<0 && bag.drawer) bag.drawer=false;
+        else if (bag.edit>=0) bag.edit=-1;
+        else if (!bag.list[bag.focus].path.empty()) itemClick({Verb::Back,0,bag.focus},e,false);
+        else closeScreen();
+        return;
+    }
+    if (bag.details) {itemKey(e);return;}
+    if (offer.capacity || offer.warning || bag.popup) return;
+    if (offer.amount || bag.quantity) {
+        if (k==DIK_RETURN) {exchangeClick({Verb::Confirm},e,false);return;}
+        int& v=offer.amount?offer.digits:bag.quantity;
+        bool& seen=offer.amount?offer.typing:bag.numberInput;
+        int hi=offer.amount?offer.maxPayment(offer.amountSide):bag.selected().qty;
+        if (k==DIK_BACK) v/=10;
+        if (k>=2 && k<=11) {
+            v=(int)std::min<int64_t>((seen?int64_t(v)*10:0)+(k-1)%10,hi);seen=true;
+        }
+        if (k==DIK_UP || k==DIK_ADD) v+=e.shift?10:1;
+        if (k==DIK_DOWN || k==DIK_SUBTRACT) v-=e.shift?10:1;
+        v=limit(v,offer.amount?0:1,hi);
+        return;
+    }
+    if (bag.edit>=0) {itemKey(e);return;}
+    int pane=bag.focus%2;
+    if (bag.compact() && bag.drawer) pane=1;
+    else if (ui.mx>=(bag.compact()?402:stockX[1])) pane=1;
+    else if (ui.mx>=0 && ui.mx<stockX[0]+350) pane=0;
+    if ((k==DIK_F && e.ctrl) || (k>=DIK_1 && k<=DIK_7)) {
+        bag.focus=pane;itemKey(e);return;
+    }
+    if (bag.compact() && k==DIK_SPACE) {bag.drawer=!bag.drawer;return;}
+    if (k==DIK_TAB || k==DIK_LEFT || k==DIK_RIGHT) {
+        bag.focus=k==DIK_TAB?(bag.focus+1)%(trading()?4:2):k==DIK_LEFT?0:1;
+        bag.fresh();return;
+    }
+    if (k==DIK_RETURN) {chooseQuantity(e);return;}
+    if (k==DIK_T && trading()) {closeScreen();return;}
+    if (k==DIK_M && trading()) {completeDeal(false);return;}
+    if (k==DIK_A && !trading()) {collectAll();return;}
+    if (k==DIK_UP || k==DIK_DOWN || k==DIK_PRIOR || k==DIK_NEXT) {
+        auto& list=bag.list[bag.focus];
+        int count=spaceFor(bag.focus);
+        list.select(list.cursor+(k==DIK_UP || k==DIK_PRIOR?-1:1)*(k==DIK_PRIOR || k==DIK_NEXT?count:1),count);
+        bag.fresh();
+    }
+}
+void exchangeDrag(Act from,Act to,Event e) {
+    if (exchangeModal() || from.v!=Verb::Select) return;
+    if (to.v!=Verb::Select && to.v!=Verb::Scroll && to.v!=Verb::Transfer && to.v!=Verb::Inspect) return;
+    if (to.v==Verb::Scroll || to.v==Verb::Select) {
+        if (trading()?to.pane!=((from.pane+2)%4):to.pane==from.pane) return;
+    }
+    auto& list=bag.list[from.pane];
+    if (unsigned(from.n)>=list.rows.size()) return;
+    bag.focus=from.pane;list.select(from.n,spaceFor(from.pane));chooseQuantity(e);
+}
+void exchangeScroll(Act a,int amount) {
+    if (offer.amount) {offer.digits=limit(offer.digits-amount,0,offer.maxPayment(offer.amountSide));return;}
+    if (offer.warning || offer.capacity || bag.popup) return;
+    if ((a.v==Verb::Select || a.v==Verb::Scroll) && a.pane>=2) {
+        auto& l=bag.list[a.pane];
+        l.start=limit(l.start+amount,0,int(l.rows.size())-offerRows);
+        l.select(limit(l.cursor+amount,l.start,l.start+offerRows-1),offerRows);
+        bag.focus=a.pane;return;
+    }
+    itemScroll(a,amount);
+}
+} // namespace refit

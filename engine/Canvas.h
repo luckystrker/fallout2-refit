@@ -7,9 +7,15 @@ namespace refit {
 using Byte = unsigned char;
 using Str = std::string;
 using Obj = fo::GameObject;
+#ifdef REFIT_PREVIEW
+namespace game = preview::func;
+namespace world = preview::var;
+namespace util = preview::util;
+#else
 namespace game = fo::func;
 namespace world = fo::var;
 namespace util = fo::util;
+#endif
 
 constexpr Byte black=228, ink=207, ash=12, brass=59, cream=221, sand=222,
                green=215, soft=196, olive=71, faint=87, amber=144, red=130;
@@ -52,6 +58,9 @@ struct Frame {
     std::vector<Byte> data;
     void read(int fid,int dir=0,int frame=0) {
         if (fid<0 || dir<0 || dir>=6) return;
+#ifdef REFIT_PREVIEW
+        preview::sprite(fid,dir,frame,width,height,data);
+#else
         util::ArtCacheLock lock;
         auto* a=game::art_ptr_lock(fid,&lock.entryPtr);
         if (!a || frame<0 || frame>=a->numFrames) return;
@@ -61,6 +70,7 @@ struct Frame {
         if (!pixels) return;
         width=w; height=h;
         data.assign(pixels,pixels+w*h);
+#endif
     }
 };
 
@@ -80,6 +90,25 @@ public:
     void prune() { if (frames.size()>200) clear(); }
 };
 ArtCache sprites;
+// The Russian RP font maps 0xB8 to punctuation, and 103 has no Yo glyph.
+Str displayText(Str s) {
+    for(char& c:s) {
+        if(Byte(c)==184)c=char(229);
+        else if(Byte(c)==168)c=char(197);
+        else if(Byte(c)==160)c=' ';
+        else if(Byte(c)==150 || Byte(c)==151)c='-';
+        else if(Byte(c)==171 || Byte(c)==187)c='"';
+        else if(Byte(c)==133)c='.';
+        else if(Byte(c)<32)c=' ';
+    }
+    return s;
+}
+int textPercent=100;
+struct TextSize {
+    int old;
+    explicit TextSize(int value):old(textPercent) {textPercent=value;}
+    ~TextSize(){textPercent=old;}
+};
 struct Font {
     int old;
     explicit Font(int requested=101):old(game::text_curr()) {
@@ -87,8 +116,9 @@ struct Font {
     }
     ~Font() { if (old!=game::text_curr()) game::text_font(old); }
 };
-int widthOf(const Str& s) {return int(util::GetTextWidth(s.c_str()));}
-int fontHeight() {return int(util::GetTextHeight());}
+int rawWidth(const Str& s) {return int(util::GetTextWidth(s.c_str()));}
+int widthOf(const Str& s) {return (rawWidth(displayText(s))*textPercent+50)/100;}
+int fontHeight() {return (int(util::GetTextHeight())*textPercent+50)/100;}
 Str ellipsis(const Str& s,int width) {
     if (widthOf(s)<=width) return s;
     const int gap=widthOf("...");
@@ -111,6 +141,11 @@ std::vector<Str> wrap(const Str& text,int width) {
             lines.push_back(row);
             row=word;
         } else row=both;
+        while(row.size()>1 && widthOf(row)>width) {
+            size_t n=1;
+            while(n+1<row.size() && widthOf(row.substr(0,n+1))<=width) ++n;
+            lines.push_back(row.substr(0,n));row.erase(0,n);
+        }
         word.clear();
     };
     for (char c:text) {
@@ -183,6 +218,46 @@ struct Canvas {
         int fw=std::max(1,f.width*scale/1000), fh=std::max(1,f.height*scale/1000);
         patch(f,{0,0,f.width,f.height},{area.cx()-fw/2,area.cy()-fh/2,fw,fh},true);
     }
+    void tint(Rect r,const std::array<Byte,256>& lut) {
+        for(int y=std::max(0,r.y);y<std::min(h,r.bottom());++y)
+            for(int x=std::max(0,r.x);x<std::min(w,r.right());++x)
+                px[y*w+x]=lut[px[y*w+x]];
+    }
+    void dim(Rect r) {
+        static auto tones=[] {
+            std::array<Byte,256> lut{};
+            for (int i=0;i<256;++i) {
+                auto n=std::min(227,i+2);
+                if(i<16)n=std::min(15,i+6);
+                if(i>=56 && i<69)n=std::min(68,i+6);
+                if(i>=69 && i<=75)n=std::min(75,i+3);
+                if(i>=85 && i<=100)n=std::min(100,i+6);
+                if(i>=126 && i<=140)n=std::min(140,i+7);
+                if(i>=141 && i<=155)n=std::min(155,i+5);
+                if(i>=196 && i<=220)n=(i>=215 && i<220)?89:14;
+                if(i>=220 && i<=228)n=std::min(228,i+3);
+                lut[i]=Byte(i?n:0);
+            }
+            return lut;
+        }();
+        tint(r,tones);
+    }
+    void blit(const Canvas& src,Rect origin,int x,int y) {
+        int left=std::max({0,-origin.x,-x}),right=std::min({src.w-origin.x,origin.w,w-x});
+        if (left>=right) return;
+        for (int sy=std::max({0,-y,-origin.y});sy<std::min({src.h-origin.y,origin.h,h-y});++sy)
+            std::memcpy(px.data()+(y+sy)*w+x+left,src.px.data()+(origin.y+sy)*src.w+origin.x+left,right-left);
+    }
+    void copy(const Canvas& src,int x,int y,bool mask=false) {
+        for(int sy=std::max(0,-y);sy<std::min(src.h,h-y);++sy) {
+            int left=std::max(0,-x), right=std::min(src.w,w-x);
+            if (left>=right) continue;
+            const Byte* from=src.px.data()+sy*src.w+left;
+            Byte* to=px.data()+(y+sy)*w+x+left;
+            if (!mask) std::memcpy(to,from,right-left);
+            else for (int i=0;i<right-left;i++) if (from[i])to[i]=from[i];
+        }
+    }
     // Nine sections keep screws and radii at their original pixel size.
     // Centre and edges are tiled for metal and stretched for tube glass.
     void panel(int id,Rect src,Rect dst,int lr,int tb,bool metal=true,bool mask=false) {
@@ -207,6 +282,14 @@ struct Canvas {
     void plate(Rect r) {panel(238,{20,53,120,27},r,12,9);}
     void glass(Rect r) {
         panel(48,{278,27,186,222},r,23,19,false);
+        // Keep the reflections in the curved glass, darken the tube for green text.
+        static auto dark=[] {
+            std::array<Byte,256> t{};
+            for(int i=0;i<256;i++) t[i]=Byte(i);
+            t[12]=14;t[13]=15;t[14]=202;t[15]=207;t[202]=207;t[208]=15;
+            return t;
+        }();
+        tint(r.inner(11),dark);
     }
     void socket(Rect r) {panel(48,{146,175,108,80},r,14,13);}
     void slit(Rect r) {panel(214,{0,0,111,20},r,6,4);}
@@ -218,23 +301,45 @@ struct Canvas {
     }
     void text(Rect r,const Str& s,Byte c,int align=0,bool shadow=false) {
         if (s.empty() || r.x<0 || r.w<1 || r.right()>w) return;
-        Str out=ellipsis(s,r.w);
+        int available=std::min(textPercent,r.h>0?std::max(100,r.h*100/int(std::max<DWORD>(1,util::GetTextHeight()))):100);
+        TextSize fit(available);
+        Str out=displayText(ellipsis(s,r.w));
         if (out.empty()) return;
         int th=fontHeight();
         int y=r.y+std::max(0,(r.h-th)/2), x=r.x;
         if (align) x+=std::max(0,(r.w-widthOf(out))/(align==1?2:1));
         if (y<0 || y+th+1>h || x>=w) return;
         auto stamp=[&](int offset,Byte color){
-            util::PrintText(&out[0],color,x+offset,y+offset,
-                        std::min(r.right()-x,w-x-offset),w,px.data());
+            int room=std::min(r.right()-x,w-x-offset);
+            if(room<1) return;
+            if(textPercent==100) {
+                util::PrintText(&out[0],color,x+offset,y+offset,room,w,px.data());
+                return;
+            }
+            // Stamp the actual AAF glyphs, then enlarge pixels with nearest-neighbour sampling.
+            int sw=rawWidth(out),sh=int(util::GetTextHeight());
+            int dw=std::min(room,widthOf(out));
+            if(sw<=0 || sh<=0 || dw<=0) return;
+            static std::vector<Byte> mask;
+            mask.assign((sw+2)*(sh+2),0);
+            util::PrintText(&out[0],color,0,0,sw,sw+2,mask.data());
+            for(int v=0;v<th;++v) {
+                auto* from=mask.data()+(v*sh/th)*(sw+2);
+                auto* to=px.data()+(y+v+offset)*w+x+offset;
+                for (int u=0;u<dw;++u) {
+                    Byte a=from[u*sw/dw];
+                    if(a) to[u]=a;
+                }
+            }
         };
         if (shadow) stamp(1,black);
         stamp(0,c);
     }
     void paragraph(Rect r,const Str& str,Byte c,int skip=0,int step=0) {
+        if (r.w<1 || r.h<1) return;
         auto lines=wrap(str,r.w);
         if (!step) step=fontHeight()+2;
-        for (int i=skip;i<int(lines.size()) && (i-skip+1)*step<=r.h;++i)
+        for (int i=std::max(0,skip);i<int(lines.size()) && (i-skip+1)*step<=r.h;++i)
             text({r.x,r.y+(i-skip)*step,r.w,step},lines[i],c);
     }
     void scaleTo(Byte* buffer,int dw,int dh) const {

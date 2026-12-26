@@ -6,7 +6,8 @@ enum class Verb {
     None, Close, Basic, Select, Back, Forward, Page, Prev, Next, Source, Group, Other,
     Find, Clear, Language, Filter, Sort, Direction, Show, Hand, Gear, Transfer, ItemUse, Drop, Unload,
     Pin, Mark, MarkType, Shortcut, Cancel, Quantity, Minimum, Maximum, Minus, Plus, Confirm,
-    More, TakeAll, SellAll, Balance, Deal, Table, Cash, Toggle, Button, Inspect, Scroll, Display
+    More, TakeAll, SellAll, Balance, Deal, Table, Cash, Toggle, Button, Inspect, Scroll, Display,
+    Compact, Recipient, TransferTo, AddOffer, Revise, Abort, AcceptLoss, CashLess, CashMore, CashAuto, CashMax, Payment, SubBag, Owner, EmptyTray
 };
 struct Act {
     Verb v=Verb::None;
@@ -33,6 +34,7 @@ bool ctrl() {return heldKeys[DIK_LCONTROL] || heldKeys[DIK_RCONTROL];}
 bool shift() {return heldKeys[DIK_LSHIFT] || heldKeys[DIK_RSHIFT];}
 bool alt() {return heldKeys[DIK_LMENU] || heldKeys[DIK_RMENU];}
 bool diagnostics=false;
+int tooltipDelay=400, uiScale=0;
 DWORD nowMs() {return GetTickCount();}
 void trace(const Str& line) {
     FILE* fp=nullptr;
@@ -86,7 +88,7 @@ struct Surface {
 };
 Rect centerRect(int w,int h,int scale) {
     int maxScale=std::min((screenW()-6)*1000/w,(screenH()-6)*1000/h);
-    int k=scale?scale:((maxScale>=2000)?2000:1000);
+    int k=scale?scale:((maxScale>=2000)?2000:(maxScale>=1500?1500:1000));
     k=std::min(k,maxScale);
     int aw=w*k/1000,ah=h*k/1000;
     return {(screenW()-aw)/2,(screenH()-ah)/2,aw,ah};
@@ -133,6 +135,19 @@ struct Panel {
         c.text(title.inner(2),caption,enabled?(hot?cream:(active?green:brass)):209,1,true);
         add(r,cmd,hint,enabled);
     }
+    void action(Rect r,Act cmd,Str caption,int icon,Str hint={},bool enabled=true) {
+        auto& c=surface.raster;
+        bool hot=cmd==over && enabled,down=cmd==pressed && enabled;
+        c.panel(down?222:221,{0,0,137,34},r,9,7);
+        if(icon>0) {
+            bool pair=icon==253||icon==255||icon==257||icon==259||icon==261||icon==263||icon==265||icon==302||icon==304||icon==435;
+            Rect glyph{r.x+5,r.y+2,26,r.h-4};
+            c.fit(artBase+icon-(hot && pair?1:0),glyph);
+            if (!enabled)c.dim(glyph);
+        }
+        c.text({r.x+34,r.y+int(down),r.w-40,r.h},caption,enabled?(hot?cream:brass):211,0,true);
+        add(r,cmd,hint,enabled);
+    }
     void push(Rect r,Act cmd,Str caption,Str hint={},bool enabled=true) {
         auto& c=surface.raster;
         c.plate(r);
@@ -146,10 +161,10 @@ struct Panel {
         c.text(r.inner(4),upper(title),brass,1,true);
     }
     void tooltip() {
-        if (dragging || over.v==Verb::Find || tip.empty() || nowMs()-lastHover<400) return;
+        if (dragging || over.v==Verb::Find || tip.empty() || nowMs()-lastHover<DWORD(tooltipDelay)) return;
         auto& c=surface.raster;
-        int w=std::min(widthOf(tip)+24,325);
-        auto h=int(wrap(tip,w-18).size())*(fontHeight()+2)+16;
+        int w=std::min({widthOf(tip)+24,395,c.w-6});
+        auto h=std::min(c.h-6,int(wrap(tip,w-18).size())*(fontHeight()+2)+16);
         int x=limit(mx+12,3,c.w-w-3), y=limit(my+24,3,c.h-h-3);
         if (my>=y && my<y+h) y=std::max(3,my-h-8);
         c.fill({x,y,w,h},100); c.rim({x,y,w,h},223,black);

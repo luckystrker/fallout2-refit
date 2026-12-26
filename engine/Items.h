@@ -30,6 +30,19 @@ bool storyItem(int pid,int kind) {
     };
     return kind==keyItem || ids.count(pid)!=0;
 }
+Str attackLabel(int flags,int mode=0) {
+    static const char* names[]={"","Удар","Ногой","Замах","Укол","Бросок","Одиночный","Очередь","Струя"};
+    int n=(flags>>(mode*4))&15;
+    return n<9?names[n]:"";
+}
+Str attacks(fo::Proto::Item& it) {
+    if(it.type!=weapon) return "";
+    Str first=attackLabel(it.flagsExt), second=attackLabel(it.flagsExt,1);
+    if (first.empty()) first="Атака";
+    first+=" "+num(it.weapon.movePointCost[0]);
+    if (!second.empty()) first+="   "+second+" "+num(it.weapon.movePointCost[1]);
+    return first+" ОД";
+}
 int groupOf(int pid,int kind) {
     if (storyItem(pid,kind)) return Quest;
     if (kind==weapon) return Weapons;
@@ -203,16 +216,23 @@ struct BagList {
 struct Inventory {
     BagList list[4];
     int owner=0,recipient=0,hand=1,focus=0,edit=-1,equip=-1;
-    bool group=false,twoBags=false;
+    bool group=false,twoBags=false,drawer=false;
+    bool compact() const {return canvas().w<1100;}
+    bool modal() const {return popup || bind || quantity || details || picker;}
     int popupX=0,popupY=0,quantity=0,detailOffset=0;
-    bool popup=false,bind=false,numberInput=false;
+    bool popup=false,bind=false,numberInput=false,details=false,picker=false;
     Act pending;
     int rotation=3;
     DWORD nextTurn=0;
-    void resetModal() {popup=bind=numberInput=false; quantity=0;pending={};}
+    void resetModal() {popup=bind=numberInput=details=picker=false; quantity=0;pending={};}
     void fresh() {equip=-1;detailOffset=0;resetModal();}
     Obj* who() const {return person(owner);}
     Obj* receiver() const {return person(recipient);}
+    Obj* comparison() const {
+        if (ui.kind==Screen::Inventory && focus==1) return receiver();
+        if (group && ui.kind==Screen::Inventory && isMember(list[0].chosen().bag)) return list[0].chosen().bag;
+        return who();
+    }
     Row selected() const {return equip>=0?describe(who(),gear(who(),equip)):list[focus].chosen();}
     void init() {
         *this=Inventory{};

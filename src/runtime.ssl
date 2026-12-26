@@ -1,8 +1,8 @@
 // One dispatcher owns the two panels and routes input to the foreground mode.
 procedure resolve_mode(variable mode) begin
     if (mode bwand COUNTER) then return active;
-    if (mode bwand TRADE) then return BARTERING;
-    if (mode bwand LOOT) then return LOOTING;
+    if (mode bwand TRADE) then return (0 if nativeUI else BARTERING);
+    if (mode bwand LOOT) then return (0 if nativeUI else LOOTING);
     if (mode bwand BAG) then return (0 if nativeUI else ITEMS);
     if (mode bwand MAPVIEW) then return LOCAL;
     if (mode bwand SKILLS) then return SKILLBOOK;
