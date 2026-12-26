@@ -12,6 +12,8 @@ aim|Прицеливание|Called shot
 pack|Инвентарь|Inventory
 packs|Два рюкзака|Both packs
 chest|Обыск|Loot
+chest-recipient|Выбор добычи|Select loot
+chest-owners|Кому передать добычу|Loot recipient
 party-exchange|Обмен со спутником|Companion exchange
 barter|Торговля|Barter
 comparison|Сравнение оружия|Weapon comparison
@@ -44,6 +46,7 @@ pause-exit|Возврат в меню|Return to menu
 load|Загрузка игры|Load game
 save-name|Имя сохранения|Save name
 display|Настройки интерфейса|Interface settings
+save-settings|Настройки сохранений|Save settings
 controls|Клавиши|Key bindings
 help-items|Справка по предметам|Item shortcuts
 help-text|Поиск и журнал|Search and log

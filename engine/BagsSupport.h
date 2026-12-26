@@ -54,7 +54,7 @@ void scrubStock(int point,bool initial=false){
 }
 // Split long localized item names into two physical lines using the original
 // bitmap font, even when there is no space inside the first word.
-void stockName(Rect box,const Str& name,Byte color){
+void stockName(Rect box,const Str& name,Byte color,bool centered=false){
     auto& c=canvas();
     if(box.h>=26 && widthOf(name)>box.w){
         TextSize fit(std::min(textPercent,110));
@@ -63,11 +63,11 @@ void stockName(Rect box,const Str& name,Byte color){
             Str tail=lines[1];
             for(size_t i=2;i<lines.size();++i)tail+=" "+lines[i];
             int half=box.h/2;
-            c.text({box.x,box.y,box.w,half},lines[0],color);
-            c.text({box.x,box.y+half,box.w,box.h-half},tail,color);
+            c.text({box.x,box.y,box.w,half},lines[0],color,int(centered),centered);
+            c.text({box.x,box.y+half,box.w,box.h-half},tail,color,int(centered),centered);
             return;
         }
     }
-    c.text(box,name,color);
+    c.text(box,name,color,int(centered),centered);
 }
 } // namespace refit

@@ -277,10 +277,44 @@ struct Canvas {
             else for (int i=0;i<right-left;i++) if (from[i])to[i]=from[i];
         }
     }
+    // Metal plates have a lit edge and a shaded edge. Joining the two with
+    // a modulo repeat creates a vertical stripe. Fold the interior through
+    // an odd number of passes so both ends meet their own border texels.
+    static int metalSample(int pixel,int span,int original,int edge){
+        if(pixel<edge)return pixel;
+        if(pixel>=span-edge)return original-(span-pixel);
+        int len=span-2*edge,run=original-2*edge-1;
+        if(len<2 || run<1)return edge;
+        int passes=std::max(1,(len-1)/run);
+        if(passes%2==0)--passes;
+        int index=((pixel-edge)*passes*run+(len-1)/2)/(len-1);
+        int folded=index%(run*2);
+        return edge+(folded>run?run*2-folded:folded);
+    }
+    void pressedMetal(int id,Rect src,Rect dst,int ew,int eh){
+        const auto& f=sprites.get(artBase+id);
+        if(src.x<0 || src.y<0 || src.right()>f.width || src.bottom()>f.height)return;
+        int x0=std::max(0,-dst.x),x1=std::min(dst.w,w-dst.x);
+        int y0=std::max(0,-dst.y),y1=std::min(dst.h,h-dst.y);
+        if(x1<=x0 || y1<=y0)return;
+        std::array<int,2048> column;
+        for(int x=x0;x<x1;++x)column[x]=src.x+metalSample(x,dst.w,src.w,ew);
+        for(int y=y0;y<y1;++y){
+            int v=src.y+metalSample(y,dst.h,src.h,eh);
+            const auto* row=f.data.data()+f.width*v;
+            auto* out=px.data()+(dst.y+y)*w+(dst.x+x0);
+            for(int x=x0;x<x1;++x)*out++=row[column[x]];
+        }
+    }
     // Nine sections keep screws and radii at their original pixel size.
     // Centre and edges are tiled for metal and stretched for tube glass.
     void panel(int id,Rect src,Rect dst,int lr,int tb,bool metal=true,bool mask=false) {
         int ew=std::min({lr,src.w/2-1,dst.w/2}),eh=std::min({tb,src.h/2-1,dst.h/2});
+        if(metal && !mask && dst.w>0 && dst.h>0 && dst.w<=2048 && dst.h<=4096 &&
+           (id==220 || id==221 || id==222 || id==238 || id==240)){
+            pressedMetal(id,src,dst,ew,eh);
+            return;
+        }
         int u[]={src.x,src.x+ew,src.right()-ew,src.right()};
         int v[]={src.y,src.y+eh,src.bottom()-eh,src.bottom()};
         int x[]={dst.x,dst.x+ew,dst.right()-ew,dst.right()};
@@ -313,7 +347,20 @@ struct Canvas {
     void socket(Rect r) {panel(48,{146,175,108,80},r,14,13);}
     void slit(Rect r) {panel(214,{0,0,111,20},r,6,4);}
     void screw(int x,int y) {part(48,{24,21,14,14},{x,y,14,14},true);}
-    void emblem(int x,int y) {part(114,{22,296,127,53},{x,y,127,53},true);}
+    void emblem(int x,int y) {
+        const auto& f=sprites.get(artBase+114);
+        if(f.width<150 || f.height<350)return;
+        // The badge is cast into an opaque metal sheet. Follow its ring and
+        // three pairs of ribs so no rectangle of a different patina survives.
+        for(int v=0;v<53;++v)for(int u=0;u<127;++u){
+            int dx=u-65,dy=v-26;
+            bool ring=dx*dx+dy*dy<=25*25;
+            bool rib=(v>=11 && v<20 && u>=25 && u<108) ||
+                     (v>=22 && v<32 && u>=2 && u<127) ||
+                     (v>=34 && v<43 && u>=20 && u<107);
+            if(ring || rib)pixel(x+u,y+v,f.data[(296+v)*f.width+22+u]);
+        }
+    }
     void warning(Rect r) {
         part(99,{24,155,37,21},r,false,true);
         rim(r,black,76);

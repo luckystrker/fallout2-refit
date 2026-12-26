@@ -80,11 +80,15 @@ void matchedScreens(){
     check(chordName(DIK_NUMPAD7+Ctrl)=="Ctrl+Num 7" && scanName(DIK_DELETE)=="Del","Physical key labels");
     beginView(Screen::Settings);v.collect(Controls);v.moveFocus(8);show("controls");
     v.collect(Display);show("display");
+    v.collect(Saves);show("save-settings");
     beginView(Screen::Pause);show("pause");press(DIK_E);show("pause-exit");press(DIK_N);
+    world::inven_dude=hero;
     beginView(Screen::Inventory);show("pack");
     bag.twoBags=true;bag.rebuild();show("packs");
     world::target_stack[0]=chest;beginView(Screen::Loot);show("chest");
-    check(multipleOwners(),"Both adventurers can loot a chest");
+    check(multipleOwners() && lootAvailable(),"Both adventurers can loot a chest");
+    choose({Verb::Select,1,1});show("chest-recipient");
+    choose({Verb::Owner});show("chest-owners");press(DIK_ESCAPE);
     world::target_stack[0]=friend1;world::dialog_target_is_party=1;
     beginView(Screen::Trade);show("party-exchange");
     check(!trading() && !multipleOwners() && std::none_of(ui.areas.begin(),ui.areas.end(),[](auto& a){
@@ -204,6 +208,7 @@ void languages(){
     check(v.accepted && !uiEnglish && restart[UiLanguage]==AutoLocale,"Settings apply and persist");
     settings.value[UiLanguage]=English;settings.apply();
     beginView(Screen::Journal);show("pipboy-ru-quests");
+    world::inven_dude=hero;
     beginView(Screen::Inventory);show("inventory-ru-items");
     check(!ui.english && uiEnglish,"Keyboard follows content");
     press(DIK_F,true);press(DIK_C);press(DIK_N);show("search-ru");

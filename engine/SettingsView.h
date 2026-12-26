@@ -30,7 +30,10 @@ struct SettingsView final:View {
         c.panel(220,{0,0,164,217},{246,22,c.w-269,483},12,12);
         c.slit({247,22,c.w-273,33});
         c.plate({35,36,193,39});
-        c.panel(246,{0,0,207,89},{24,507,215,70},8,10);
+        // Preserve the complete stamped badge without repeating its centre.
+        c.part(246,{0,0,207,8},{24,507,215,8});
+        c.part(246,{0,12,207,64},{24,515,215,57});
+        c.part(246,{0,84,207,5},{24,572,215,5});
         c.slit({249,477,c.w-278,25});
         c.slit({249,509,c.w-278,27});
     }
@@ -141,7 +144,8 @@ void SettingsView::drawRow(int n,int y){
     bool hot=row.inside(ui.mx,ui.my);
     bool binding=i>OptionCount;
     bool changed=binding?draft.bindings.get(i-OptionCount)!=before.bindings.get(i-OptionCount):draft[i]!=before[i];
-    c.panel(240,{7,41,188,76},row,14,14);
+    static const int plates[]={41,119,198,280,358};
+    c.panel(240,{7,plates[n%5],188,76},row,14,14);
     if(changed || hot || line==n)c.decal(changed?84:83,x+14,y+20);
     Str label=binding?commands[i-OptionCount].label():optionDefs[i].title();
     int col=right-(w>590?295:251);
@@ -188,11 +192,15 @@ void SettingsView::draw(){
     for(int i=0;i<visible && first+i<int(rows.size());++i)drawRow(first+i,58+i*rowH);
     if(rows.size()<visible){
         int top=58+int(rows.size())*rowH;
-        c.panel(246,{0,0,207,89},{249,top,c.w-277,471-top},13,15,true);
-        // Fill the unused section with unmarked, inset metal.
-        c.part(240,{30,48,135,53},{258,top+7,c.w-295,457-top},false,true);
-        int corner=(top+471)/2;
-        if(471-top>=67)c.emblem((c.w+230)/2-62,corner-26);
+        Rect cover{249,top,c.w-275,471-top};
+        c.panel(220,{0,0,164,217},cover,15,15);
+        // One recessed grille under the last control. Leave the rest of the
+        // plate clear rather than repeating a second Vault badge.
+        if(cover.h>=44){
+            static const int louvers[]={249,259,270};
+            for(int i=-2;i<=2;++i)for(int j=0;j<3;++j)
+                c.part(114,{432,louvers[j],38,7},{cover.cx()+i*46-19,cover.cy()-14+j*11,38,7},true);
+        }
     }
     pageDirections({257,477,c.w-296,25},first,visible,int(rows.size()));
     bool restart=draft[Resolution]!=before[Resolution] || draft[Windowed]!=before[Windowed] || draft[DirectControl]!=before[DirectControl];

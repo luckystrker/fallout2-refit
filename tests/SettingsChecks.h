@@ -3,6 +3,18 @@
 namespace scene {
 using namespace refit;
 void prefs(){
+    for(int span:{1,8,13,23,32,34,53,137,220,460,723,1152,1400,2048}){
+        int edge=std::min(span/2,13);
+        int previous=-1;
+        for(int x=0;x<span;++x){
+            int s=Canvas::metalSample(x,span,137,edge);
+            check(s>=0 && s<137,"Bounded source texture sample");
+            if(span>=137 && previous>=0)check(std::abs(s-previous)<=1,"No discontinuity between plate repeats");
+            if(x<edge || x>=span-edge)
+                check(s==(x<edge?x:137-span+x),"Preserve rivets on both sides of each plate");
+            previous=s;
+        }
+    }
     for(int i=0;i<OptionCount;++i){
         auto& d=optionDefs[i];
         if(d.store==EngineReal)writeReal(d.address,d.initial/100.);

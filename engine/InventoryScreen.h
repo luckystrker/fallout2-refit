@@ -168,13 +168,13 @@ void drawRack() {
     drawGear(0,{34,235,108,79},p);
     c.emblem(147,237);
     auto* protection=gear(p,0);
-    c.text({148,290,125,25},protection?nameOf(protection):tr("Без брони","No armor"),protection?cream:211,1,true);
+    stockName({148,289,125,28},protection?nameOf(protection):tr("Без брони","No armor"),protection?cream:211,true);
     // Match the position of each hand on the dashboard.
     drawGear(2,{34,340,108,78},p);
     drawGear(1,{162,340,108,78},p);
     for(int i=0;i<2;i++) {
         auto* it=gear(p,2-i);
-        c.text({29+i*126,420,118,29},it?nameOf(it):tr("Свободно","Free"),it?cream:118,1,true);
+        stockName({29+i*126,420,118,29},it?nameOf(it):tr("Свободно","Free"),it?cream:118,true);
     }
 }
 
