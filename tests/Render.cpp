@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../engine/Refit.cpp"
 #include "Checks.h"
+#include "BookChecks.h"
+#include "MapChecks.h"
+#include "SavedTown.h"
 
 int main(int argc,char** argv) {
     try {
@@ -10,6 +13,9 @@ int main(int argc,char** argv) {
         scene::setup();
         scene::inventory();
         scene::exchange();
+        scene::book();
+        scene::location();
+        scene::savedTown();
         std::cout<<"OK  "<<preview::images<<" renders, "<<preview::checks<<" checks, "
                  <<preview::spriteReads<<" sprite reads\n";
     } catch(const std::exception& e) {

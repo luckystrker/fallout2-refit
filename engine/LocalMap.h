@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace refit {
+// This is the stock 1.02d flags word read by automap() and reset by the
+// engine on each entry. Use the native S handler so charges are never duplicated.
+constexpr DWORD automapFlagsWord=0x5108C4;
+struct LocalView final:View {
+    MapScene scene;
+    Rect viewport,keys;
+    bool full=false;
+    int listStart=0,rows=0,pressedX=0,pressedY=0;
+    int source()const override{return sfall::LoadGameHook::interfaceWID;}
+    bool available()const override{return inLocation() && lookup(source());}
+    Rect layout()const override{
+        int k=uiScale?uiScale:(screenW()>=2240 && screenH()>=1100?2000:1000);
+        return {0,0,limit((screenW()-6)*1000/k,792,1900),limit((screenH()-6)*1000/k,478,1100)};
+    }
+    bool activeSensor()const{return (world::getInt(automapFlagsWord)&4)!=0;}
+    Obj* detector()const{
+        for(int i:{1,2})if (auto* item=gear(player(),i))if(item->protoId==59)return item;
+        return nullptr;
+    }
+    void init() override {
+        auto& b=ui.background;
+        b.reset(canvas().w,canvas().h);
+        terminalFrame(b,{0,0,b.w,b.h});
+        scene=MapScene{};scene.zoom=limit(pref('M',1)-1,0,7);
+        if(!pref('M',1))scene.zoom=3;
+        full=pref('M',2)!=0;listStart=0;
+        scene.details=!pref('M',3);
+        scene.build(activeSensor());
+        if(!pref('M',1))scene.fit(b.w-80-(full?0:limit((b.w-80)*24/100,206,335)+14),b.h-190);
+        pressedX=pressedY=0;
+    }
+    void leave()override{scene=MapScene{};}
+    void tick(DWORD) override {
+        if (scene.sensor!=activeSensor() || scene.level!=mapNo()*3+floorNo()) {
+            scene.build(activeSensor());ui.dirty=true;
+        }
+        if(ui.pressed.v==Verb::Inspect && ui.dragging) {
+            scene.dx=limit(pressedX+ui.mx-ui.downX,-4600,4600);
+            scene.dy=limit(pressedY+ui.my-ui.downY,-3400,3400);
+        } else if(!ui.dragging) {pressedX=scene.dx;pressedY=scene.dy;}
+    }
+    void draw()override {
+        auto& c=canvas();int x=42,w=c.w-80;
+        int left=x+10;
+        int side=full?0:limit(w*24/100,206,335);
+        keys={x+w-side,88,side,c.h-194};
+        viewport={x,87,w-side-(side?14:0),c.h-190};
+        auto title=msg(8,200+mapNo()*3+floorNo());
+        if (title.empty())title=areaName(currentArea());
+        {
+            Font f(103);
+            c.text({x,41,w-280,28},upper(title),green);
+        }
+        c.text({x+w-277,43,277,25},"ЭТАЖ "+num(floorNo()+1)+"      МАСШТАБ "+num(scene.scale())+"%",soft,2);
+        scene.draw(c,viewport);
+        ui.add(viewport,{Verb::Inspect},"Колесо меняет масштаб, ЛКМ сдвигает карту, Home возвращает к герою");
+        if(side) {
+            int sy=keys.y;
+            c.text({keys.x,sy,side,20},"ОРИЕНТИРЫ",green);
+            c.line(keys.x,sy+26,keys.right(),sy+26,88,true);
+            rows=std::max(1,(keys.h-102)/27);
+            listStart=limit(listStart,0,int(scene.labels.size())-rows);
+            ui.add(keys,{Verb::Scroll});
+            for(int j=0;j<rows && j+listStart<int(scene.labels.size());++j) {
+                int i=j+listStart;auto& tag=scene.labels[i];
+                Rect row{keys.x,sy+32+j*27,side-9,25};
+                Act a{Verb::Select,i};
+                currentRow(row,i==scene.marker,ui.over==a);
+                c.text({row.x+4,row.y,24,25},markSigns[tag.kind],green,1);
+                c.text({row.x+31,row.y,row.w-34,25},tag.name,soft);
+                ui.add(row,a,"Показать на карте");
+            }
+            if(scene.labels.empty())c.paragraph({keys.x,sy+34,side-6,79},"Пока ничего не отмечено",olive);
+            rail({keys.right()-4,sy+32,3,rows*27},listStart,rows,int(scene.labels.size()));
+            c.line(keys.x,keys.bottom()-64,keys.right(),keys.bottom()-64,88,true);
+            c.text({keys.x,keys.bottom()-59,side,20},"^  Вы и отряд  [ ]",soft);
+            c.text({keys.x,keys.bottom()-36,side,21},scene.sensor?"Детектор включён":"Детектор выключен",scene.sensor?green:olive);
+        }
+        int y=c.h-86;
+        int x2=x;
+        int extra=std::max(0,w-822);
+        if(extra>0)x2+=extra/2;
+        int startX=x2;
+        auto button=[&](int bw,Act act,Str title,Str hint,bool lit=false,bool enabled=true){
+            tubeKey({x2,y,bw-5,27},act,title,lit,hint,enabled);x2+=bw;
+        };
+        button(43,{Verb::Minus},"-","Уменьшить",false,scene.zoom>0);
+        button(43,{Verb::Plus},"+","Увеличить",false,scene.zoom<7);
+        button(87,{Verb::Back},"К герою","Центрировать   [Home]");
+        button(w>870?174:126,{Verb::Display},full?"Легенда":"Во весь экран","Пробел",full);
+        button(w>870?142:117,{Verb::Toggle},"Детали","Показать текстуры и декорации",scene.details);
+        auto* device=detector();
+        button(133,{Verb::Button},"Детектор"+(device?" "+num(device->item.charges):""),"Детектор движения в одной из рук   [S]",scene.sensor,!scene.sensor);
+        button(x+w+5-x2-(startX-x),{Verb::Close},"Закрыть","Закрыть карту   [Tab / Esc]");
+        c.text({left,y+32,w-20,17},ui.status.empty()?"Перетаскивание сдвигает карту. Колесо меняет масштаб.":ui.status,ui.status.empty()?olive:green,1);
+    }
+    void scroll(Act a,int n)override{
+        if(a.v==Verb::Scroll || a.v==Verb::Select)listStart+=n;
+        else {scene.enlarge(-n,viewport.inside(ui.mx,ui.my)?Point{ui.mx-viewport.cx(),ui.my-viewport.cy()}:Point{});setPref('M',1,scene.zoom+1);}
+    }
+    void click(Act a,Event e,bool)override {
+        if(a.v==Verb::Display){full=!full;setPref('M',2,full);}
+        if(a.v==Verb::Back || (a.v==Verb::Inspect && e.code==1))scene.center();
+        if(a.v==Verb::Select)scene.center(a.n);
+        if(a.v==Verb::Toggle){scene.details=!scene.details;setPref('M',3,!scene.details);}
+        if(a.v==Verb::Minus || a.v==Verb::Plus){scene.enlarge(a.v==Verb::Plus?1:-1);setPref('M',1,scene.zoom+1);}
+        if(a.v==Verb::Button && !activeSensor()) {
+            Obj* device=detector();
+            if(!device || device->item.charges<=0)
+                ui.message(device?"У детектора кончился заряд":"Возьмите детектор движения в руку");
+            else sfall::TapKey(DIK_S);
+        }
+    }
+    void key(Event e)override {
+        switch(e.code){
+        case DIK_ESCAPE:case DIK_TAB:closeScreen();break;
+        case DIK_SPACE:click({Verb::Display},e,false);break;
+        case DIK_HOME:scene.center();break;
+        case DIK_EQUALS:case DIK_ADD:click({Verb::Plus},e,false);break;
+        case DIK_MINUS:case DIK_SUBTRACT:click({Verb::Minus},e,false);break;
+        case DIK_S:click({Verb::Button},e,false);break;
+        case DIK_LEFT:scene.dx+=36;break;
+        case DIK_RIGHT:scene.dx-=36;break;
+        case DIK_DOWN:scene.dy-=28;break;
+        case DIK_UP:scene.dy+=28;break;
+        case DIK_L:case DIK_H:
+            if (scene.details!=(e.code==DIK_H))click({Verb::Toggle},e,false);
+            break;
+        }
+    }
+};
+LocalView localView;
+struct QuickMap {
+    MapScene scene;
+    Surface surface;
+    int key=DIK_M;
+    bool held=false;
+    DWORD drawn=0;
+    void paint(Canvas& c) {
+        c.reset(c.w,c.h,0);
+        c.slit({0,0,c.w,28});
+        c.text({12,0,c.w-24,28},areaName(currentArea())+"   /   Этаж "+num(floorNo()+1),green,1);
+        scene.draw(c,{1,28,c.w-2,c.h-30},true);
+    }
+    void hide() {
+        if(surface.id>=0)surface.destroy();
+        scene.ready=false;drawn=0;
+    }
+    void update(bool worldView) {
+        if(!worldView || !held || !inLocation()) {hide();return;}
+        if(!surface.ready()) {
+            int w=std::min(640,screenW()-40),h=std::min(398,screenH()-120);
+            if(!surface.create(w,h,centerRect(w,h,uiScale),fo::WinFlags::Transparent|fo::WinFlags::MoveOnTop))return;
+        }
+        if(drawn && nowMs()-drawn<100)return;
+        if(!scene.ready || scene.anchor!=player()->tile || scene.level!=survey.floor || !drawn || nowMs()-drawn>480) {
+            scene.build(false);
+            scene.fit(surface.raster.w,surface.raster.h-30);
+            Font f;paint(surface.raster);surface.show();drawn=nowMs();
+        }
+    }
+};
+QuickMap quickMap;
+} // namespace refit

@@ -87,7 +87,7 @@ namespace var {
 #define VARD(name,type) type* name=nullptr;
 #define VARP(name,type) type* name=nullptr;
 #include "FalloutEngine/Variables_def.h"
-long getInt(DWORD) {return 0;}
+long getInt(DWORD a) {return a==FO_VAR_wmMaxMapNum?160:0;}
 }
 namespace util {
 using namespace fo::util;
@@ -167,3 +167,5 @@ DWORD GetLoopFlags(){return preview::flags;}
 }
 
 #include "GameItems.h"
+#include "GameDataMock.h"
+#include "SceneMock.h"

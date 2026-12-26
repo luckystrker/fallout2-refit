@@ -67,6 +67,14 @@ Edit-RefitSource 'Modules/HookScripts/MiscHs.cpp' @(
     @('bool barterIsParty =','if (refit::pricingForHero()) source = fo::var::obj_dude;'+$nl+'    bool barterIsParty ='),
     @('void BarterPriceHook_GetLastCosts(', $prices+$nl+'void BarterPriceHook_GetLastCosts(')
 )
+# Read the thresholds installed through sfall's set_quest_failure_value.
+$failure = @"
+bool RefitQuestFailed(long globalVarNum,long value) {
+    auto index=FindGVarQuestFailure(globalVarNum);
+    return index>=0 && value>=questFailures[index].failureVal;
+}
+"@
+Edit-RefitSource 'Modules/QuestList.cpp' @(, @('void QuestList::AddQuestFailureValue(', $failure+$nl+'void QuestList::AddQuestFailureValue('))
 $macroFile = 'FalloutEngine/Functions_def.h'
 $wrappers = [IO.File]::ReadAllText("$src/$macroFile",[Text.Encoding]::Latin1)
 Write-RefitSource "$dest/$macroFile" ($wrappers + $nl + '#include "../EngineCalls.inc"' + $nl) ([Text.Encoding]::Latin1)

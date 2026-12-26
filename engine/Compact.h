@@ -88,7 +88,8 @@ void slimExchange() {
     });
     pane(1,422);
     ui.keycap({26,480,148,27},{Verb::Compact},bag.drawer?"К спискам":trading()?"Сделка":"Осмотр","Пробел",bag.drawer);
-    if (trading())ui.push({177,480,145,27},{Verb::Deal},"Обменять","Заключить сделку",!offer.empty());
+    if (bag.drawer)ui.keycap({177,480,145,27},{Verb::Hand},bag.hand==1?"Правая рука":"Левая рука","Сравнить со второй рукой");
+    else if (trading())ui.push({177,480,145,27},{Verb::Deal},"Обменять","Заключить сделку",!offer.empty());
     else ui.push({177,480,145,27},{Verb::TakeAll},"Забрать всё");
     c.slit({326,479,307,29});
     Str desc=trading()?"Мы $"+num(offer.leftValue())+"   Они $"+num(offer.rightValue())+"   "+signedNum(offer.delta()):

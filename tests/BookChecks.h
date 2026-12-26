@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+namespace scene {
+using namespace refit;
+void beginView(Screen k,int w=1280,int h=720) {
+    world::scr_size.offx=w-1;world::scr_size.offy=h-1;
+    current=viewFor(k);
+    check(current!=nullptr,"Registered controller");
+    auto size=current->layout();
+    begin(k,size.w,size.h);ui.background.reset(size.w,size.h);
+    current->init();
+}
+void show(const Str& name) {
+    Font font;
+    ui.areas.clear();
+    canvas()=ui.background;
+    current->draw();
+    if(current->showHints())ui.tooltip();
+    save(name);
+}
+void press(int key,bool ctrl=false,bool shift=false,bool alt=false) {
+    process({0,key,0,0,ctrl,shift,alt});
+}
+void choose(Act a,bool twice=false,bool right=false) {
+    auto it=std::find_if(ui.areas.rbegin(),ui.areas.rend(),[&](const Hotspot& h){return h.enabled && h.action==a;});
+    check(it!=ui.areas.rend(),"Missing action "+statsPair(int(a.v),a.n));
+    int x=it->box.cx(),y=it->box.cy();
+    check(ui.hit(x,y).action==a,"Hitbox occluded by another action");
+    preview::mx=ui.surface.rect.x+x*ui.surface.rect.w/canvas().w;
+    preview::my=ui.surface.rect.y+y*ui.surface.rect.h/canvas().h;
+    ui.previous=twice?a:Act{};ui.lastClick=nowMs();
+    process({1,int(right),x,y});process({2,int(right),x,y});
+    ui.over={};ui.tip.clear();ui.mx=ui.my=-1;
+}
+void book() {
+    preview::loadMsg(8,"map");preview::loadMsg(12,"quests");preview::loadMsg(11,"pipboy");
+    check(!msg(8,1502).empty() && !msg(12,100).empty(),"RP localization");
+    static long vars[4096]{};
+    world::game_global_vars=vars;world::num_game_global_vars=4096;world::WorldMapCurrArea=2;
+    world::fallout_game_time=8*36000+34*600;
+    quests.load();
+    check(quests.entries.size()>=100,"Read the RP quest catalog");
+    int index=-1,secret=-1,fail=-1;
+    int n=0;
+    for(int i=0;i<int(quests.entries.size());i++) {
+        auto& q=quests.entries[i];
+        if(q.place==2 && q.show>0 && q.done>q.show+1 && index<0){index=i;continue;}
+        if (q.place>6 && q.show>0) {secret=i;break;}
+        if (q.place==2 && q.show>0 && fail<0){fail=i;continue;}
+        if ((q.place==0 || q.place==2 || q.place==3) && n<12) {
+            vars[q.gvar]=q.show;n++;
+        }
+    }
+    check(index>=0 && secret>=0 && fail>=0,"Quest test data");
+    beginView(Screen::Journal);
+    auto& j=pipView.journal;
+    check(!j.selection() || !j.selection()->unread(),"No invented history");
+    quests=Quests{};logbook=EventLog{};
+    preview::prefs.clear();quests.load();
+    check(!quests.unread && logbook.entries.empty(),"First load");
+    auto& q=quests.entries[index];
+    auto& hidden=quests.entries[secret];
+    check(!hidden.state && hidden.title().empty(),"Hidden title access");
+    j.query=msg(12,hidden.textId);j.filter=0;j.collect();
+    check(!j.selection(),"Search cannot reveal an undiscovered mission");
+    j.query.clear();j.filter=1;
+    vars[q.gvar]=q.show;quests.scan(true);
+    check(quests.unread==1 && q.unread() && q.recent(),"Discovered mission");
+    world::fallout_game_time+=4*36000+13*600;
+    vars[q.gvar]++;quests.scan(true);
+    check(quests.unread==1 && logbook.entries.size()==2 && (pref('E',q.textId)&7)==4,"Updated event");
+    j.collect();j.focus(index,false);j.toggleFav();
+    show("pipboy");
+    check(q.favorite(),"Favorite");
+    choose({Verb::Filter,4});show("favorites");
+    check(j.selection()==&q,"Pinned mission");
+    choose({Verb::Select,index});check(!quests.unread,"Read flag");
+    vars[q.gvar]=q.done;quests.scan(true);
+    check(q.state==2 && q.unread(),"Completed");
+    auto& other=quests.entries[fail];preview::failures[other.gvar]=other.show+1;
+    vars[other.gvar]=other.show+1;quests.scan(true);
+    check(other.state==3,"Failure threshold");
+    j.filter=3;j.collect();check(j.selection()==&other,"Failed filter");
+    j.filter=6;j.collect();
+    check(std::all_of(j.list.begin(),j.list.end(),[](auto l){return l.place==2;}),"Current location");
+    j.filter=5;j.collect();
+    check(j.list.size()==3,"Recent only");
+    int oldCount=int(logbook.entries.size());
+    quests=Quests{};quests.load();
+    check(logbook.entries.size()==oldCount && quests.unread==2,"History survives a reload");
+    beginView(Screen::Journal,800,600);
+    j.filter=0;j.focus(index);j.collect();j.focus(index);show("journal-small");
+    choose({Verb::Page,1});show("atlas");
+    if(!pipView.maps.known.empty()) {
+        check(pipView.maps.hasMap,"Read the private automap database");
+        for(int i=0;i<int(pipView.maps.known.size());i++) {
+            pipView.maps.choose(i);
+            check(pipView.maps.hasMap,"Decode archived map "+num(i));
+        }
+    }
+    Atlas broken;check(!broken.unpack({0,1}),"Reject truncated LZSS");
+    choose({Verb::Page,2});show("archive");
+    check(pipView.archive.records.size()==2,"Seen videos only");
+    choose({Verb::Confirm});check(preview::movieCode==1,"Archive index");
+    choose({Verb::Page,3});show("rest");
+    choose({Verb::Button,7});check(preview::restCode==11 && !ui.lock,"Alarm selected duration");
+    world::fallout_game_time+=8*864000;
+    check(!quests.entries[index].recent(),"Recent filter ages out");
+    world::scr_size.offx=1279;world::scr_size.offy=719;
+}
+}

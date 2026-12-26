@@ -4,6 +4,14 @@ namespace refit {
 bool enabled=false;
 bool inFrame=false;
 bool bypass=false;
+unsigned nextScreenKey=0;
+DWORD requestedAt=0,closeAt=0;
+View* viewFor(Screen k) {
+    if(k==Screen::Inventory || k==Screen::Loot || k==Screen::Trade)return &bagView;
+    if(k==Screen::Journal)return &pipView;
+    if(k==Screen::Area)return &localView;
+    return nullptr;
+}
 bool active() { return enabled && ui.kind!=Screen::None && !ui.lock; }
 bool captureMouse() {return active();}
 void enqueue(int type,int code) {
@@ -25,12 +33,21 @@ bool key(unsigned scanCode,bool down) {
     // A native key-down can open one of our screens before the key-up arrives.
     // Return each release to the same side that received its corresponding press.
     if (!down) {
+        if (scanCode==quickMap.key)quickMap.held=false;
         bool ours=swallowed[scanCode];
         swallowed[scanCode]=false;
         return ours;
     }
     swallowed[scanCode]=false;
-    if (!active()) return false;
+    if (!active()) {
+        if (scanCode==DIK_M && !ctrl() && !alt() && !shift() && sfall::IsGameLoaded() &&
+            !(sfall::GetLoopFlags() & ~(sfall::COMBAT|sfall::PCOMBAT))) {
+            quickMap.key=scanCode;quickMap.held=true;swallowed[scanCode]=true;return true;
+        }
+        if (scanCode==DIK_Z && !ctrl() && !alt() && !inFight() && !sfall::GetLoopFlags()) requestedRest=true;
+        else if(scanCode==DIK_P)requestedRest=false;
+        return false;
+    }
     if (scanCode==DIK_LCONTROL || scanCode==DIK_RCONTROL || scanCode==DIK_LSHIFT ||
         scanCode==DIK_RSHIFT || scanCode==DIK_LMENU || scanCode==DIK_RMENU ||
         (scanCode==DIK_F4 && alt())) return false;
@@ -50,15 +67,19 @@ void mouse(unsigned button,bool down) {
 void detach(bool restore) {
     if (ui.kind==Screen::None) return;
     ui.lock=true;
+    bool reveal=restore || (current && current->restoreOnExit());
+    if(current)current->leave();
+    current=nullptr;closeAt=0;
     ui.surface.destroy();
-    if (restore || ui.kind==Screen::Trade) ui.reveal();
+    if(reveal)ui.reveal();
     trace("close "+num(int(ui.kind)));
     ui=Panel{};
-    bag=Inventory{};offer.clear();
     sprites.prune();
 }
 Screen mode() {
     auto m=sfall::GetLoopFlags();
+    if (m&sfall::AUTOMAP)return Screen::Area;
+    if (m&sfall::PIPBOY) return Screen::Journal;
     if (m&sfall::BARTER) return Screen::Trade;
     if (m&sfall::INTFACELOOT) return Screen::Loot;
     if ((m&sfall::INVENTORY) && !(m&(sfall::INTFACEUSE|sfall::INTFACELOOT|sfall::BARTER))) return Screen::Inventory;
@@ -69,26 +90,26 @@ void changeMode(DWORD state) {
     auto k=mode();
     if (k==Screen::None) bypass=false;
     if (ui.kind!=Screen::None && k!=ui.kind) detach(false);
+    if (k!=Screen::None) {quickMap.held=false;quickMap.hide();}
 }
 void startScreen(Screen k) {
     if (k==Screen::None || !player() || screenW()<800 || screenH()<480) return;
-    if (!lookup(world::i_wid) || !world::inven_dude) return;
-    if (k!=Screen::Inventory && !exchangeAllowed(k)) return;
-    auto target=centerRect(inventoryWidth(),invH,uiScale);
-    if (!ui.surface.create(inventoryWidth(),invH,target)) {bypass=true;return;}
+    auto* view=viewFor(k);
+    if(!view)return;
     ui.kind=k;
-    ui.hide(world::i_wid);
-    bag.init();
-    if (exchangeOpen()) {
-        bag.focus=1;bag.recipient=0;
-        if (k==Screen::Trade) {
-            ui.hide(world::dialogueBackWindow);
-            ui.hide(world::getInt(FO_VAR_dialogueWindow));
-        }
-    }
-    itemBackdrop(ui.background);
+    if(!view->available()){ui.kind=Screen::None;return;}
+    auto r=view->layout();
+    auto target=centerRect(r.w,r.h,uiScale);
+    int flags=fo::WinFlags::MoveOnTop|(view->exclusive()?fo::WinFlags::Exclusive:0);
+    if (!ui.surface.create(r.w,r.h,target,flags)) {ui.kind=Screen::None;bypass=true;return;}
+    current=view;
+    int from=view->source();
+    if(from>0)ui.hide(from);
+    ui.background.reset(r.w,r.h);
+    view->init();
+    if (k==Screen::Trade && trading())survey.rememberService(contact(),Shop);
     ui.dirty=true;
-    trace("open "+num(int(k))+" "+statsPair(target.w,target.h)+" src="+num(world::i_wid)+" view="+num(ui.surface.id));
+    trace("open "+num(int(k))+" "+statsPair(target.w,target.h)+" src="+num(from)+" view="+num(ui.surface.id));
 }
 void fallback() {
     bypass=true;
@@ -96,17 +117,24 @@ void fallback() {
 }
 void closeScreen() {
     ui.lock=true;
-    sfall::TapKey(ui.kind==Screen::Trade?DIK_T:DIK_ESCAPE);
+    closeAt=nowMs();
+    if(current)current->close();else sfall::TapKey(DIK_ESCAPE);
+}
+void fieldAfterClose(unsigned scan) {
+    if (inFight() && (scan==DIK_P || scan==DIK_Z)) {ui.message("Недоступно во время боя");return;}
+    nextScreenKey=scan;requestedAt=nowMs();
+    closeScreen();
 }
 void paint() {
     if (ui.kind==Screen::None || !ui.surface.ready()) return;
     Font font;
     ui.areas.clear();
     canvas()=ui.background;
-    paintItems();
-    if (!exchangeOpen() || (!exchangeModal() && ui.over.v!=Verb::Select)) ui.tooltip();
+    if (!current)return;
+    current->draw();
+    if (current && current->showHints()) ui.tooltip();
     ui.surface.show();
-    if (diagnostics) {
+    if (diagnostics && current==&bagView && player()) {
         static Str last;
         auto z=bag.selected();
         auto marker="bag rows="+statsPair(int(bag.list[0].rows.size()),int(bag.list[1].rows.size()))+" index="+num(bag.focus)+" pid="+num(z.pid)+
@@ -118,22 +146,24 @@ void paint() {
     ui.dirty=false;
 }
 void hover(int x,int y) {
-    if (ui.mx==x && ui.my==y) return;
+    if (ui.mx==x && ui.my==y && ui.hit(x,y).action==ui.over)return;
     ui.mx=x; ui.my=y;
     if (ui.pressed.v!=Verb::None && std::abs(ui.downX-x)+std::abs(ui.downY-y)>5) ui.dragging=true;
     auto hot=ui.hit(x,y);
     if (hot.action!=ui.over || hot.hint!=ui.tip) {
         ui.over=hot.action;
         ui.tip=hot.hint;
+        if(current)current->hover(hot.action);
         ui.lastHover=nowMs();
         ui.dirty=true;
     }
     if (ui.dragging) ui.dirty=true;
 }
 void process(Event e) {
+    if(!current)return;
     if (!e.type) {
-        if (e.code==DIK_F8 && !bag.bind) {fallback();return;}
-        if (exchangeOpen()) exchangeKey(e); else itemKey(e);
+        if (e.code==DIK_F8 && !current->editing() && !current->modal()) {fallback();return;}
+        current->key(e);ui.dirty=true;
         return;
     }
     // sfall reports buttons before the engine applies this frame's mouse delta.
@@ -143,19 +173,18 @@ void process(Event e) {
     hover(e.x,e.y);
     auto target=ui.hit(e.x,e.y);
     if (e.type==3) {
-        if (exchangeOpen()) exchangeScroll(target.action,e.code); else itemScroll(target.action,e.code);
+        current->scroll(target.action,e.code);
     } else if (e.type==1) {
         ui.downX=e.x;ui.downY=e.y;ui.pressed=target.action;ui.dragging=false;
     } else {
         Act a=target.action;
         bool twice=ui.previous==a && nowMs()-ui.lastClick<370 && !e.code;
         if (ui.dragging && !e.code) {
-            if (exchangeOpen()) exchangeDrag(ui.pressed,a,e);else itemDrag(ui.pressed,a,e);
+            current->drag(ui.pressed,a,e);
         }
         else if (a==ui.pressed && target.enabled) {
             if (a.v==Verb::Close) closeScreen();
-            else if (exchangeOpen()) exchangeClick(a,e,twice);
-            else itemClick(a,e,twice);
+            else current->click(a,e,twice);
         } else if (!target.enabled && !target.hint.empty()) ui.message(target.hint);
         ui.lastClick=twice?0:nowMs();
         ui.previous=a;
@@ -165,14 +194,38 @@ void process(Event e) {
     ui.dirty=true;
 }
 void frame() {
-    if (!enabled || inFrame || bypass || ui.lock || !sfall::IsGameLoaded()) return;
+    if(!enabled || bypass)return;
+    if(inFrame) {
+        if (pipView.waiting && current==&pipView && nowMs()-pipView.lastClock>75) {
+            pipView.lastClock=nowMs();
+            paint();
+        }
+        return;
+    }
+    if(ui.lock) {
+        if (closeAt && nowMs()-closeAt>1250) {nextScreenKey=0;fallback();}
+        return;
+    }
+    if (!sfall::IsGameLoaded())return;
     if (sfall::GetLoopFlags() & (sfall::COUNTERWIN|sfall::SPECIAL)) return;
     inFrame=true;
+    if(player())quests.scan();
     Screen desired=mode();
+    bool inField=(sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))==0;
+    if (inField)survey.visit();
+    quickMap.update(inField);
+    if (nextScreenKey && desired==Screen::None) {
+        unsigned k=nextScreenKey;nextScreenKey=0;
+        if (nowMs()-requestedAt<1500 && !(sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))) {
+            if(k==DIK_Z)requestedRest=true;
+            sfall::TapKey(k);
+        }
+    }
     if (ui.kind!=desired) {
         detach(false);
         if (desired!=Screen::None) startScreen(desired);
     }
+    if (active() && (!current || !ui.surface.ready()))fallback();
     if (active()) {
         if (ui.dirty) paint();
         while (!ui.events.empty() && active()) {
@@ -186,11 +239,7 @@ void frame() {
             game::mouse_get_position(&x,&y);
             hover(ui.surface.localX(x),ui.surface.localY(y));
             auto now=nowMs();
-            if (ui.kind==Screen::Inventory && now>=bag.nextTurn) {
-                bag.rotation=(bag.rotation+1)%6;
-                bag.nextTurn=now+560;
-                ui.dirty=true;
-            }
+            if (current)current->tick(now);
             if (ui.changed && now-ui.changed>3700) {ui.status.clear();ui.changed=0;ui.dirty=true;}
             if (!ui.tip.empty() && now-ui.lastHover>=DWORD(tooltipDelay) &&
                 (int(ui.lastDraw-ui.lastHover)<tooltipDelay)) ui.dirty=true;
@@ -232,7 +281,12 @@ void install() {
     trace("Refit / native init");
     sfall::LoadGameHook::OnAfterGameInit() += fitGameWindow;
     sfall::LoadGameHook::OnGameModeChange() += changeMode;
-    sfall::LoadGameHook::OnGameReset() += []() {detach(false);bypass=false;sprites.clear();};
+    sfall::LoadGameHook::OnBeforeMapLoad() += []() {quickMap.held=false;quickMap.hide();survey=Survey{};};
+    sfall::LoadGameHook::OnGameReset() += []() {
+        quickMap.held=false;quickMap.hide();survey=Survey{};
+        detach(false);bypass=false;sprites.clear();quests=Quests{};logbook=EventLog{};
+        requestedRest=false;nextScreenKey=0;
+    };
     sfall::OnMouseClick() += mouse;
     sfall::OnInputLoop() += frame;
 }

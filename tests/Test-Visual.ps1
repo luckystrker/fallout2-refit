@@ -29,11 +29,33 @@ try {
         Get-Content build.log | Select-Object -First 20
         throw 'Offline renderer build failed'
     }
+    # Optional real map fixture. Inflate only the named map into a private
+    # test directory, never into the save folder. A fresh checkout can use
+    # the synthetic two-floor map if that slot is unavailable.
+    $savedMap=Join-Path $game 'data/savegame/slot01/kladwtwn.sav'
+    $mapFixture=Join-Path $out 'Klamath.map'
+    [IO.File]::WriteAllBytes($mapFixture,[byte[]]::new(0))
+    if (Test-Path -LiteralPath $savedMap) {
+        $inputFile=[IO.File]::OpenRead($savedMap)
+        $mapFile=[IO.File]::Create($mapFixture)
+        try {
+            if ($inputFile.ReadByte() -eq 31 -and $inputFile.ReadByte() -eq 139) {
+                $inputFile.Position=0
+                $zip=[IO.Compression.GzipStream]::new($inputFile,[IO.Compression.CompressionMode]::Decompress,$true)
+                try { $zip.CopyTo($mapFile) } finally {$zip.Dispose()}
+            } else {$inputFile.Position=0; $inputFile.CopyTo($mapFile)}
+        } finally { $inputFile.Dispose(); $mapFile.Dispose() }
+    }
     & "$out/Render.exe" $art $game
     if ($LASTEXITCODE) { throw "Renderer tests failed with $LASTEXITCODE" }
     Add-Type -AssemblyName System.Drawing
     foreach ($file in Get-ChildItem $out -Filter '*.bmp') {
         $bmp=[Drawing.Bitmap]::FromFile($file.FullName)
+        if ($file.BaseName -match '^(map-quick|mask-)') {
+            $pal=$bmp.Palette
+            $pal.Entries[0]=[Drawing.Color]::Transparent
+            $bmp.Palette=$pal
+        }
         try { $bmp.Save("$out/$($file.BaseName).png",[Drawing.Imaging.ImageFormat]::Png) } finally { $bmp.Dispose() }
     }
 } finally {Pop-Location}

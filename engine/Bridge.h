@@ -11,4 +11,5 @@ bool key(unsigned scanCode, bool down);
 
 namespace sfall {
 void RefitPrice(long& pc, long& npc);
+bool RefitQuestFailed(long globalVarNum,long value);
 }

@@ -8,6 +8,7 @@
 #include "Modules/ScriptExtender.h"
 #include "InputFuncs.h"
 #include "Modules/Interface.h"
+#include "Modules/Message.h"
 #undef min
 #undef max
 #include <array>
@@ -34,4 +35,15 @@
 #include "Exchange.h"
 #include "ExchangeScreen.h"
 #include "Compact.h"
+#include "GameData.h"
+#include "Terminal.h"
+#include "Journal.h"
+#include "Atlas.h"
+#include "Archive.h"
+#include "Views.h"
+#include "PipBoy.h"
+#include "SceneInfo.h"
+#include "Survey.h"
+#include "Terrain.h"
+#include "LocalMap.h"
 #include "Runtime.h"

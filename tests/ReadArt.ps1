@@ -59,11 +59,13 @@ public static class RefitLocalArt {
             }
             emit(-10,resolve("color.pal"));
             for(int i=0;i<=4;i++) emit(-100-i,resolve("font"+i+".aaf"));
-            foreach(var folder in new []{"intrface","inven","skilldex","critters","tiles"}) {
+            foreach(var folder in new []{"intrface","inven","skilldex","critters","tiles","walls","scenery"}) {
                 var dir=@"art\"+folder+@"\";
                 var raw=resolve(dir+folder+".lst"); if(raw==null) continue;
                 var rows=Encoding.ASCII.GetString(raw).Replace("\r","").Split('\n');
                 int kind=folder=="intrface"?6:(folder=="inven"?7:(folder=="skilldex"?10:(folder=="critters"?1:4)));
+                if(folder=="walls")kind=3;
+                if(folder=="scenery")kind=2;
                 for(int i=0;i<rows.Length;i++) {
                     var file=rows[i].Trim().Split(' ','\t',',',';')[0];
                     if (file.Length<2 || file.Contains("/") || file.Contains("\\") || file.Contains(":")) continue;
@@ -71,7 +73,7 @@ public static class RefitLocalArt {
                         if (i>90 && !file.ToLower().StartsWith("hm") && !file.ToLower().StartsWith("hf")) continue;
                         file+="aa.frm";
                     }
-                    if(folder=="tiles" && i>=500) break;
+                    if (i>=4096) break;
                     if (!file.EndsWith(".frm",StringComparison.OrdinalIgnoreCase)) continue;
                     emit((kind<<24)|i,resolve(dir+file));
                 }
