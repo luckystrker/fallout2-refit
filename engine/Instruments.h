@@ -103,7 +103,15 @@ struct DisplayLog {
         clipped=false;
         for(;index<count && free>0;++index){
             auto& entry=logbook.entries[index];
-            auto rows=wrap(entry.text,box.w-10);
+            int first=index;
+            // Collapse adjacent repeats only at the live end of the little
+            // monitor. Opening or scrolling always exposes the original log.
+            if(compactLog && !logbook.offset && !logbook.expanded){
+                while(index+1<count && logbook.entries[index+1].tone==entry.tone &&
+                      logbook.entries[index+1].text==entry.text)++index;
+            }
+            Str repeats=first==index?Str{}:"x"+num(index-first+1)+"  ";
+            auto rows=wrap(repeats+entry.text,box.w-10);
             int rowsToPrint=std::min(free,int(rows.size()));
             if(!rowsToPrint)continue;
             free-=rowsToPrint;

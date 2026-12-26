@@ -4,7 +4,13 @@ namespace refit {
 enum class Kind { Loose, Body, Cache, Door, Passage, Machine, Person, Unknown };
 Kind fieldKind(Obj* obj){
     if(!obj || obj==player() || obj->owner || !shown(obj))return Kind::Unknown;
-    if(obj->flags&fo::ObjectFlag::NoHighlight)return Kind::Unknown;
+    // Most fixed containers in Klamath disable the engine's own outline.
+    // Expose only discovered containers to our scanner. Visibility through
+    // roofs and walls is still checked by inspectable() before any hit.
+    if((obj->flags&fo::ObjectFlag::NoHighlight) &&
+       (!(obj->flags&fo::ObjectFlag::Seen) || !obj->IsItem() ||
+        (obj->flags&(fo::ObjectFlag::TransGlass|fo::ObjectFlag::TransEnergy)) ||
+        game::item_get_type(obj)!=container))return Kind::Unknown;
     if(obj->IsItem()){
         if(game::item_get_type(obj)==container)return Kind::Cache;
         if(obj->flags&fo::ObjectFlag::NoRemove)return Kind::Unknown;
@@ -19,15 +25,12 @@ Kind fieldKind(Obj* obj){
     return Kind::Unknown;
 }
 bool inspectable(Obj* obj){
-    if(!obj || !shown(obj) || obj->owner || obj==player() ||
-        (obj->flags&fo::ObjectFlag::NoHighlight))return false;
+    if(fieldKind(obj)==Kind::Unknown)return false;
     if(obj->IsCritter() && (obj->flags&(fo::ObjectFlag::TransGlass|fo::ObjectFlag::TransEnergy)))return false;
     if(exitTile(obj) && !(obj->flags&fo::ObjectFlag::Seen))return false;
     // Being on the same map does not make a container or a secret device
     // visible. Test both the map view and the engine line of sight.
-    if(!lineVisible(obj) || !intersects(screenBounds(obj),lens.transform.bounds))return false;
-    if(fieldKind(obj)==Kind::Unknown)return false;
-    return true;
+    return lineVisible(obj) && intersects(screenBounds(obj),lens.transform.bounds);
 }
 struct ObjectRef {
     int id=-1,tile=-1,level=-1,map=-1,pid=-1;

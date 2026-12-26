@@ -55,6 +55,8 @@ void tacticsChecks(){
     deck.pane.changed=true;deck.update(true);dumpField("field-compact");
     auto savedHP=hero->critter.health;
     hero->critter.health=4;
+    auto savedLog=logbook;
+    for(int n=0;n<5;++n)logbook.add(tr("Вам не удалось вскрыть замок на двери.","You fail to pick the lock on the door."),sand);
     auto* door=object((2<<24)|222,(2<<24)|4,tr("Дверь","Door"));
     auto& proto=preview::proto[door->protoId].scenery;
     proto.type=fo::ScenerySubType::DOOR;
@@ -66,6 +68,7 @@ void tacticsChecks(){
         std::any_of(objectsMenu.actions.begin(),objectsMenu.actions.end(),[](auto& a){return a.code==Interaction::Lock;}),
         "The same lock icon appears in place of the quick belt in a locked door menu");
     dumpField("field-door");
+    logbook=savedLog;
     objectsMenu.clear(deck.pane);
     hero->critter.health=savedHP;world::objectTable[20096]=previous;preview::shut=false;
     for(int i=0;i<10;++i)assign(hero,i,bound[i]);

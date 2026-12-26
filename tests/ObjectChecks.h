@@ -37,6 +37,19 @@ void contextChecks(){
     unknown->flags=fo::ObjectFlag::Hidden;
     auto& menu=objectsMenu;auto& glow=menu.labels;
     check(inspectable(cache),"Known container is initially visible");
+    cache->flags=fo::ObjectFlag::NoHighlight;
+    check(!inspectable(cache),"Undiscovered container with suppressed outline stays secret");
+    cache->flags|=fo::ObjectFlag::Seen;
+    unknown->flags=cache->flags;
+    glow.scan();
+    check(inspectable(cache) && !inspectable(unknown) &&
+          std::any_of(glow.seen.begin(),glow.seen.end(),[&](const auto& row){
+              return row.kind==Kind::Cache && row.ref.find()==cache;
+          }),"Only a discovered container may override the native outline suppression");
+    cache->flags|=fo::ObjectFlag::Hidden;
+    check(!inspectable(cache),"Scripts can hide even a previously seen container");
+    cache->flags=fo::ObjectFlag::NoHighlight|fo::ObjectFlag::Seen;
+    unknown->flags=fo::ObjectFlag::Hidden;
     preview::roofOpaque=true;
     glow.scan();
     check(glow.seen.empty() && !inspectable(cache) && !onScreen(vest),"A closed roof hides labels and click targets");

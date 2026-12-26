@@ -75,7 +75,7 @@ struct GroundLabels {
         for(int t=0;t<40000;++t){
             if(!world::objectTable[t])continue;
             tileObjects(t,[&](Obj* p){
-                if(p==player() || p->owner || p->flags&fo::ObjectFlag::NoHighlight)return;
+                if(p==player() || p->owner)return;
                 if(p->Type()!=fo::OBJ_TYPE_ITEM && p->Type()!=fo::OBJ_TYPE_CRITTER &&
                     p->Type()!=fo::OBJ_TYPE_SCENERY && !exitTile(p))return;
                 Rect box=screenBounds(p);
