@@ -142,12 +142,15 @@ $prices = @"
 void RefitPrice(long& pc, long& npc) {
     auto* source=fo::var::obj_dude;
     auto* target=fo::var::target_stack[0];
+    // Keep the player's negotiation skill separate from the final recipient
+    // even when RP has no price script. No dummy global script is loaded.
+    HookScripts::InjectingHook(HOOK_BARTERPRICE);
     if (HookScripts::HookHasScript(HOOK_BARTERPRICE)) {
         pc=lastTableCostPC=BarterPriceHook_Script(source,target,-1);
         npc=lastTableCostNPC=BarterPriceHook_Script(source,target,0);
     } else {
-        pc=fo::func::item_total_cost(fo::var::ptable);
-        npc=fo::func::barter_compute_value(source,target);
+        pc=lastTableCostPC=fo::func::item_total_cost(fo::var::ptable);
+        npc=lastTableCostNPC=fo::func::barter_compute_value(source,target);
     }
 }
 "@
@@ -188,17 +191,20 @@ try {
     $env:CL = $oldCL
 }
 $dll = "$dest/Release/ddraw.dll"
-if ($Install) {
-    if ((Get-FileHash "$base/fallout2.exe").Hash -ne '048684F802B05859E2B160FA358BE1B99075BF31B49A312A536645581AA16B5F') { throw 'Unsupported test game' }
-    if ((Get-Item "$base/ddraw.dll").VersionInfo.FileVersion -ne '4.5.2') { throw 'Tested with sfall 4.5.2 only' }
-    if (Get-Process -Name fallout2 -ErrorAction SilentlyContinue | Where-Object Path -eq "$base\fallout2.exe") { throw 'Close the test window first' }
-    if (!(Test-Path "$work/$Profile.ddraw.before-refit")) { Copy-Item "$base/ddraw.dll" "$work/$Profile.ddraw.before-refit" }
-    # The mod has its own filters and shortcuts. Do not load an extra column over them.
-    $order = "$base/mods/mods_order.txt"
-    $orders = [IO.File]::ReadAllText($order,[Text.Encoding]::Latin1)
-    $orders = $orders -replace '(?im)^[ \t]*InventoryFilter\.dat[ \t]*\r?\n?', ''
-    [IO.File]::WriteAllText($order,$orders,[Text.Encoding]::Latin1)
-    Copy-Item $dll "$base/ddraw.dll" -Force
-    if ((Get-FileHash $dll).Hash -ne (Get-FileHash "$base/ddraw.dll").Hash) { throw 'Engine verification failed' }
-}
-Get-Item $dll | Select-Object FullName,Length
+. "$PSScriptRoot/NativeFiles.ps1"
+$package = Join-Path $root 'build/native'
+$null = [IO.Directory]::CreateDirectory($package)
+Copy-Item -LiteralPath $dll -Destination "$package/ddraw.dll" -Force
+@('[Profile]','Native=1','FitWindow=1','','[Diagnostics]','ScreenLog=0','','[Extras]','GrowthPreview=0') |
+    Set-Content -LiteralPath "$package/Refit.ini" -Encoding ascii
+$stamp = Get-RefitBuildStamp $root
+[ordered]@{
+    format=1
+    target='Fallout 2 1.02d'
+    sfall='4.5.2'
+    sources=$stamp
+    library=(Get-FileHash -LiteralPath $dll).Hash
+    settings=(Get-FileHash -LiteralPath "$package/Refit.ini").Hash
+} | ConvertTo-Json | Set-Content -LiteralPath "$package/build.json" -Encoding utf8NoBOM
+if ($Install) { & "$PSScriptRoot/Install-Native.ps1" -Profile $Profile }
+Get-Item "$package/ddraw.dll" | Select-Object FullName,Length

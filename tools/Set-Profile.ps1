@@ -2,6 +2,10 @@
 [CmdletBinding()]
 param([ValidateSet('game','integration','native','play')][string]$Profile = 'play')
 $ErrorActionPreference = 'Stop'
+if ($Profile -in 'play','native') {
+    & "$PSScriptRoot/Install-Native.ps1" -Profile $Profile
+    return
+}
 $base = Join-Path (Split-Path $PSScriptRoot) ".local/$Profile"
 if (!(Test-Path -LiteralPath "$base/fallout2.exe")) { throw 'Missing test game' }
 $engine = (Get-FileHash "$base/fallout2.exe").Hash -eq '048684F802B05859E2B160FA358BE1B99075BF31B49A312A536645581AA16B5F' -and

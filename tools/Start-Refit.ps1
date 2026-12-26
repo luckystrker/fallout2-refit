@@ -1,12 +1,23 @@
 #Requires -Version 7.0
 [CmdletBinding()]
 param(
+    [ValidateSet('play','native','integration')][string]$Profile = 'play',
     [switch]$ManagedSaves,
     [switch]$Resume,
     [ValidateRange(1,30)][int]$AutoLimit=10,
     [ValidateRange(1,15)][int]$QuickLimit=5
 )
 $ErrorActionPreference = 'Stop'
+if ($Profile -in 'play','native') {
+    . "$PSScriptRoot/NativeFiles.ps1"
+    $root = Split-Path $PSScriptRoot
+    $base = Get-RefitProfile $root $Profile
+    if ($ManagedSaves -or $Resume) { throw 'Use the in-game save settings and Continue in native profiles.' }
+    $pending = @(& "$PSScriptRoot/Install-Native.ps1" -Profile $Profile -CheckOnly)
+    if ($pending.Count) { throw 'The local copy needs tools/Build.ps1 -TestGame' }
+    Start-Process -WindowStyle Normal -FilePath "$base/fallout2.exe" -WorkingDirectory $base
+    return
+}
 $base = Join-Path (Split-Path $PSScriptRoot) '.local/integration'
 $saveDir = Join-Path $base 'DATA/SAVEGAME'
 if (Get-Process -Name fallout2 -ErrorAction SilentlyContinue) { throw 'Fallout is already running' }

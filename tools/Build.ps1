@@ -8,6 +8,14 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
+if ($Profile -in 'native','play') {
+    if ($TestGame -and $Game -and [IO.Path]::GetFullPath($Game) -ne [IO.Path]::GetFullPath("$root/.local/$Profile")) {
+        throw 'Install is only supported in a project test copy.'
+    }
+    & "$PSScriptRoot/Build-Engine.ps1" -Profile $Profile -Install:$TestGame
+    return
+}
+# The historic script prototype is restricted to isolated, explicitly requested comparison profiles.
 if (!$Compiler) { $Compiler = (Get-Command sslc.exe -ErrorAction Stop).Source }
 $Compiler = (Resolve-Path -LiteralPath $Compiler).Path
 $stage = Join-Path $root 'build'

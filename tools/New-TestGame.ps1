@@ -47,5 +47,5 @@ Set-TestValue fallout2.cfg master_patches data
 Set-TestValue fallout2.cfg critter_patches data
 Set-TestValue fallout2.cfg master_dat master.dat
 Set-TestValue fallout2.cfg critter_dat critter.dat
-Set-TestValue fallout2.cfg master_volume 0
+if ($Profile -ne 'play') { Set-TestValue fallout2.cfg master_volume 0 }
 Write-Output "Test copy: $target"

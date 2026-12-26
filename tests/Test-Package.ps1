@@ -1,8 +1,12 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([switch]$TestGame,[ValidateSet('game','integration','native')][string]$Profile='integration')
+param([switch]$TestGame,[ValidateSet('game','integration','native','play')][string]$Profile='play')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
+if ($Profile -in 'native','play') {
+    & "$PSScriptRoot/Test-Native.ps1" -Profile $Profile -TestGame:$TestGame
+    return
+}
 $relative = 'mods/Refit.dat/scripts/gl_refit.int'
 $binary = "$root/build/$relative"
 $files = @(Get-ChildItem -LiteralPath "$root/build/mods" -Recurse -File -Force)

@@ -1,15 +1,21 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([switch]$Live)
+param([switch]$Live,[ValidateSet('play','native','integration')][string]$Profile='play')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
+if ($Profile -in 'native','play') {
+    if ($Live) { throw 'Use a separate manual game session for live checks. This suite runs offline.' }
+    & "$PSScriptRoot/Test-Native.ps1" -Profile $Profile -TestGame
+    & "$PSScriptRoot/Test-Visual.ps1" -Profile $Profile
+    return
+}
 $base = Join-Path $root '.local/integration'
 foreach ($script in Get-ChildItem "$root/tests","$root/tools" -Filter '*.ps1') {
     $errors = $null
     $null = [Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$null, [ref]$errors)
     if ($errors) { throw $errors[0] }
 }
-& "$PSScriptRoot/Test-Package.ps1" -TestGame
+& "$PSScriptRoot/Test-Package.ps1" -TestGame -Profile integration
 $body = Get-Content "$root/build/gl_refit.ssl" -Raw -Encoding 1251
 foreach ($script in Get-ChildItem "$root/src" -Filter '*.ssl') {
     $unit = (Get-Content $script.FullName -Raw).TrimEnd()
