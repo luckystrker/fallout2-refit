@@ -3,13 +3,14 @@
 namespace preview {
 bool noCost=false;
 bool denyUse=false;
+void (*onHandUse)()=nullptr;
 namespace func {
 long intface_is_enabled(){return 1;}
 long intface_is_hidden(){return 0;}
 void intface_update_items(long,long,long){}
 void intface_update_move_points(long,long){}
 void intface_update_hit_points(long){}
-void intface_use_item(){}
+void intface_use_item(){if(onHandUse)onHandUse();}
 long intface_toggle_items(long){whichHand=!whichHand;return 0;}
 void intface_toggle_item_state(){auto& state=var::itemButtonItems[whichHand];state.mode=state.mode%5+1;}
 long item_mp_cost(Obj*,long mode,long aim){return mode==6 || mode==7?2:5+aim;}

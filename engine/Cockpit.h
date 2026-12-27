@@ -146,7 +146,7 @@ struct Cockpit {
         else return pane.hover!=Dock::None || camera.wheel(delta);
         pane.changed=true;return true;
     }
-    long run(Gesture g){
+    long run(Gesture g,bool& useHand){
         auto a=g.a;
         if(a.v==Verb::WorldLabel && g.right)makeRoom();
         if(objectsMenu.action(pane,g))return -1;
@@ -196,7 +196,7 @@ struct Cockpit {
             if(!arm.active){activateHand(a.n);if(!g.right)return -1;}
             if(g.right){game::intface_toggle_item_state();return -1;}
             if(arm.mode==5){makeRoom();field.load(a.n);return -1;}
-            if(affordable(arm.current().cost))game::intface_use_item();
+            useHand=affordable(arm.current().cost);
         }
         if(a.v==Verb::Attack){
             Arm arm;arm.read(a.pane);
@@ -241,19 +241,23 @@ struct Cockpit {
         busy=true;
         if(!objectsMenu.open() && pending.empty() && field.queue.empty())trail.tick(crew.pauseUntil);
         int event=-1;
+        bool useHand=false;
         if(field.pendingRefill && !inFight() && canAct()){field.pendingRefill=false;refillTeam();}
         while(!pending.empty()){
             auto g=pending.front();pending.pop_front();
             if(!g.owner.matches() || nowMs()-g.when>450)continue;
             pane.changed=true;
-            event=run(g);
+            event=run(g,useHand);
             break;
         }
-        if(event<0 && !field.queue.empty() && worldInputAllowed()){
+        if(!useHand && event<0 && !field.queue.empty() && worldInputAllowed()){
             auto request=field.queue.front();field.queue.pop_front();
             if(request.owner.matches() && nowMs()-request.at<450){event=command(request.id);pane.changed=true;}
         }
         busy=false;
+        // A weapon click can run the entire combat loop before returning.
+        // Let nested polls handle the next turn and consume this click once.
+        if(useHand){game::intface_use_item();return -1;}
         return event>0?event:native;
     }
     bool paintBar(){

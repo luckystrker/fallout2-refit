@@ -14,6 +14,24 @@ void handoffs(){
         deck.update(true);
     };
     enterField();
+    // Fallout starts a nested combat loop from intface_use_item when the
+    // active hand is clicked during exploration. It polls before returning.
+    static int started=0;
+    started=0;
+    preview::onHandUse=[](){
+        ++started;
+        preview::flags=sfall::COMBAT|sfall::PCOMBAT;
+        world::combat_turn_obj=hero;
+        deck.update(true);
+        check(button(DIK_SPACE) && fieldInput(-1)==32,"End turn inside combat started by clicking a weapon");
+        check(tapAt(Dock::Bar,{Verb::Trigger,Bag})=='i',"Click inventory before the weapon call returns");
+        world::combat_turn_obj=nullptr;preview::flags=0;
+        deck.update(true);
+    };
+    world::itemButtonItems[activeHand()].mode=1;
+    tapAt(Dock::Bar,{Verb::Hand,activeHand()});
+    preview::onHandUse=nullptr;
+    check(started==1 && !deck.busy && field.queue.empty(),"Release hand once and discard no fresh combat input");
     shiftTo(hero);
     aimAt(Dock::Bar,{Verb::Trigger,Bag});mouse(0,true);
     check(deck.pane.left && deck.pane.capture==Dock::Bar,"Start bag click as player");
