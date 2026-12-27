@@ -14,7 +14,7 @@
 
 ## Чему учит Arcanum Renaissance
 
-[Описание и скриншоты автора](https://github.com/adraenor/arcanum-modern#screenshots) · [Трейлер](https://www.youtube.com/watch?v=O50LVRPCGFI) · [Функции и управление](https://github.com/adraenor/arcanum-modern#features)
+[Описание и скриншоты автора](https://github.com/adraenor/arcanum-modern#screenshots) · [Функции и управление](https://github.com/adraenor/arcanum-modern#features)
 
 Renaissance связывает поиск, сравнение, перенос стопок и управление спутниками. Поиск и избранное есть и в журнале. Масштаб текста можно менять отдельно. Автор менял исходный код Arcanum Community Edition. В Fallout 2 нужно отдельно проверять, какие действия поддерживает оригинальная игра с sfall.
 

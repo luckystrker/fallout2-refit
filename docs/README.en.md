@@ -1,91 +1,83 @@
+![Fallout 2 Refit. A new interface for Fallout 2](media/guide-en.jpg)
+
+<p align="center">
+  <strong><a href="https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Setup.exe">Download for Windows</a></strong> ·
+  <a href="https://github.com/luckystrker/fallout2-refit/releases/tag/v0.1.0">All 0.1.0 files</a> ·
+  <a href="guide.en.md">Controls</a>
+</p>
+
 # Fallout 2 Refit
 
-[Русский](../README.md) · [Test notes in Russian](status.md) · [Design in Russian](design.md)
+**A new interface for Fallout 2 with Restoration Project.** Found a rifle in a locker? Compare it with the weapon in your hand, choose who carries the loot and give the spare ammo to Sulik. When his turn comes, you decide what he does.
 
-Refit is a Windows interface mod for Fallout 2 with Restoration Project 2.3.3 and sfall 4.5.2. Search a container, compare its contents with Sulik's equipment and give him the items directly. In combat you can play each companion's turn. Character creation, traits, perks and automatic companion progression keep the game's rules.
+Refit draws its windows in the game using the original palette, bitmap fonts and item art. Character creation, traits, perks and automatic companion progression keep the original rules.
 
-**Test build for a separate copy of the game.** Refit is compiled into sfall. It uses the palette, bitmap fonts, artwork, item descriptions and quests from your own installation. The public repository contains source files, tools and tests.
+## Install
 
-## Playing
+Start with your own Windows installation of **Fallout 2 1.02d** with **Restoration Project 2.3.3**, **sfall 4.5.2** and the **High Resolution Patch**. Setup checks the exact `fallout2.exe` build. Other RP and sfall combinations remain untested.
 
-Once the copy is ready, double-click [Play-Refit.cmd](../Play-Refit.cmd). It starts `.local\play\fallout2.exe` in its own working directory. Playing a prepared copy does not require PowerShell or Visual Studio.
+1. Close the game. Download [Fallout2-Refit-Setup.exe](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Setup.exe) and point it to your original `fallout2.exe`.
+2. Select a **new or empty folder** outside the original game. Setup calculates the space required. The tested game with saves needed about 1.6 GiB.
+3. Pick a language and window size. Import old saves if you want to continue a playthrough. Portable mode skips the desktop shortcut and Windows registration.
+4. Click **Play**. Next time, use the shortcut or launch `Game\fallout2.exe`.
 
-**Language.** Select `RU` or `EN` in the main menu, press `Ctrl+L` there or change the language in Interface settings. Auto detects the language of actual game strings. Refit translates its own interface. Dialogue, place names, items, quests and engine messages follow the installed game. Cyrillic needs compatible game fonts. When editing a search, `Tab` changes the input layout independently.
+<details>
+<summary>Setup preview and system requirements</summary>
 
-### Your first five minutes
+![The installer shows separate source and destination folders](media/setup-en.png)
 
-1. Load a game or start a new one. The lower panel shows the log, HP, both hands and the current action. The Menu button opens character, map and party shortcuts. Click the current attack mode for more choices.
-2. Press `K`. Drag Lockpick to slot 1 and First Aid to slot 7. Close the panel. Only those two icons appear on the right. `Q` collapses the rail and keeps its keys active. Select Auto, All 10 or Collapsed in Interface settings.
-3. Press `I`, then `Ctrl+F` and type part of an item name. Click an item to select it or right-click for actions. Below 1122 pixels wide, use Space or Inspect for the card. Use the quick slot button or drag an item up to bind it.
-4. Click a companion portrait and choose Two packs. An arrow shows the direction of the transfer. While looting, choose who carries the items with the To button. Each body or container has its own list.
-5. In barter, put the items you want on each side. Automatic payment can draw on the party's cash. The protagonist determines prices. If you would overpay, Refit shows the difference and asks for confirmation.
+Setup runs on Windows with .NET Framework 4.8. A writable local folder with a short path and no symbolic links works without administrator access. The executable is unsigned. [SHA-256 checksums](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/SHA256SUMS.txt) · [Setup details](../installer/README.md).
 
-**Sharing money.** Select money in a pack and click Amount... to preview both balances. Type a number, then press `Enter` to transfer or `Esc` to cancel. Give moves one coin. Hold `Shift` and click Give to send the whole stack.
+</details>
 
-**Quick slots.** Each party member has separate bindings. Left-click a Stimpak to treat the character you control. Right-click to choose a target or drag it onto a portrait. If a companion is out of reach, the log explains why and you keep the dose. Empty slots remember the item until you restock. To clear a slot in the field, hold `Ctrl` and right-click it. In the assignment window, just right-click.
+## Inventory and barter
 
-**In the field.** Outside combat, right-click a door or a container to open its actions in the modern and custom profiles. If several objects overlap, choose one from the list. From the movement cursor in combat or in the classic profile, use `Alt` + right-click.
+![Equipment, item list and weapon comparison with English controls](media/inventory-en.png)
 
-### Modern defaults
+Press `I` and search with `Ctrl+F`. Equipment stays on the left, the list shows weight and quantity in the middle, and item details appear on the right. In a narrow window, press Space to inspect. Drag a weapon into your hand or bind an item to a quick slot.
 
-| Keys | Action |
+| [Two packs](media/two-packs.png) | [Loot](media/loot.png) |
 | --- | --- |
-| `F1` | Help with current bindings and quick slot contents |
-| `I`, `C`, `K` | Inventory, character, skills |
-| `P`, `Z` | Pip-Boy journal, rest |
-| `Tab` then Space · hold `M` | Local map, full screen and quick view |
-| `WASD`, wheel, `Home` | Pan, zoom at the cursor from 100 to 200%, center on the character |
-| `Shift`, `Alt` | Object outlines and item labels |
-| Right-click ground or `Y` | Cycle the cursor mode |
-| `1–0` · `Ctrl+1–8` | Quick slots and eight field skills |
-| `Q`, `H`, `J` | Fold the quick slots, hide panels, expand the log |
-| `F` or right-click in the quest log | Toggle a favorite |
-| `G` · right-click a portrait | Party or individual orders |
-| Double-click · `Shift` + click · `Ctrl` + click | Transfer one item, a whole stack or a chosen quantity |
-| `F`, `B`, `X`, `R` | Start combat, switch hands, change attack, reload |
-| Hold `V` · Space · `Enter` | Movement range, end turn, end combat |
-| `F4`, `F5`, `F6`, `F7` | Save, load, quicksave, quickload |
-| `O` or `Esc` in the field · `Ctrl+Enter` in settings | Open the game menu, apply settings |
+| ![Trading items with Sulik](media/two-packs.png) | ![Picking the recipient of an item](media/loot.png) |
+| Choose a companion by portrait, then send one item, a stack or an exact amount. | Pick a recipient at the container. Every body or locker keeps its own list. |
+| **[Dialogue](media/dialogue.png)** | **[Barter](media/barter.png)** |
+| ![Conversation history](media/dialogue.png) | ![An offer and payment from party cash](media/barter.png) |
+| Look back over the conversation before replying. | The protagonist sets prices. Cover the difference using party cash and review any overpayment before accepting. |
 
-## First build on Windows
+## Pip-Boy and maps
 
-Use the supported Fallout 2 1.02d executable with RP 2.3.3, sfall 4.5.2 and the high-resolution patch. Install Git, PowerShell 7.3 or newer, Visual Studio 2022 or Build Tools with C++ for Win32 (v143) and a Windows SDK. Keep the project outside the game folder. The first dependency download needs GitHub access.
+| [Quest journal](media/quests.png) | [Klamath](media/automap.png) |
+| --- | --- |
+| ![Quest list, filters and progress](media/quests.png) | ![An explored area with a list of exits and services](media/automap.png) |
+| Press `P`, star a quest with `F` and filter the list to see your favorites. | Press `Tab` for the local map, Space to expand it or hold `M` for a quick look. |
 
-Run the following from the repository root in PowerShell. Substitute the directory containing your `fallout2.exe`. The first command checks your game and build tools without writing files.
+On the world map, check the estimated travel time and fuel use before you leave. Encounters can change the journey. The journal only knows about past quest stages recorded in the save.
 
-```powershell
-.\tools\Prepare-Refit.ps1 -Game 'D:\Games\Fallout2' -CheckOnly
-.\tools\Prepare-Refit.ps1 -Game 'D:\Games\Fallout2'
-```
+## Companions and combat
 
-- To bring over one save on the **first** build, append e.g. `-Slot SLOT03`. Choose an existing folder in `DATA\SAVEGAME`. It becomes `SLOT01` under Old saves in the copy. Omit the option to start with an empty list.
-- [Setup](../tools/Prepare-Refit.ps1) fetches pinned [sfall](https://github.com/sfall-team/sfall/tree/82f6b04e3b9f3bbaa177fc66b1231dd8f7c25377) and [DirectX dependencies](https://github.com/NovaRain/DXSDK_Collection/tree/61827822ad945fac5acb3123ab00c378654bfcd7), creates the copy, builds `ddraw.dll`, installs it and runs tests. It leaves the game closed.
-- In the private copy, Refit handles highlighting and inventory filters. The installer removes Inventory Filter and the early Refit script from that copy's load order. It enables extra saves and initially sets full party control. The original installation and its saves stay untouched.
-- The default window is 1440 × 800. Use `-Width` and `-Height` on first setup or choose the resolution in game. To change it from outside the game, close the copy and run `.\tools\Set-Window.ps1 -Width 1280 -Height 720`.
+![Both hands, ammo, Sulik and the side-mounted skill slots](media/field-en.png)
 
-### Updating and testing
+The lower panel shows both hands, ammunition and action costs. Open `K` to drag a skill onto the right rail, or add an item from inventory. Press `Q` to fold the rail. The `1–0` keys stay active.
 
-Close the game in `.local\play` and run `.\tools\Prepare-Refit.ps1 -Offline`. This uses the cached dependencies and existing copy without importing the profile or saves again. Backups of files replaced by the installer go to `.local\install`.
+| [Skills](media/skills.png) | [Sulik](media/sulik.png) |
+| --- | --- |
+| ![Skill icons and quick slot assignments](media/skills.png) | ![Companion panel](media/sulik.png) |
+| **[Tactical view](media/combat-en.png)** | **[Called shot](media/aim-en.png)** |
+| ![Turn order and movement cost](media/combat-en.png) | ![Hit chances by body part](media/aim-en.png) |
 
-```powershell
-.\tests\Test-Package.ps1 -TestGame
-.\tests\Test-Integration.ps1 -Profile play
-```
+Press `G` or use a portrait to issue orders. Take direct control of each companion on their turn. Hold `V` to inspect movement range, aim with the mouse or number keys and expand the combat log with `J`. The party can reload after combat. When multiple ammo types fit, you choose which one to use.
 
-The second command also creates the local bilingual review at `.local\visual\index.html`. These are controlled scenes drawn using the game's resources and Refit's renderer. The review, builds and game files stay local.
+## Before your first playthrough
 
-### Saves and limits
+- **Language.** Press `Ctrl+L` or use the RU and EN buttons on the main menu. Refit translates its controls. Dialogue and item names retain their original language. Cyrillic needs compatible fonts. During search, `Tab` switches the input layout.
+- **Saves.** Imported slots retain their numbers. Old saves are protected from automatic overwrites. Each playthrough starts with a limit of five quicksaves and ten autosaves. Back up `Game\DATA\SAVEGAME` and `Game\RefitRecords.ini` together.
+- **Preferences.** Open `O` for scaling, camera and key bindings. `F1` lists the current controls. Stealing, looting during combat and certain scripted actions use the game's own windows.
+- **Maintenance.** Run setup again for this folder to repair or remove Refit. Saves, settings and changed files remain in `Recovery` after removal. The original game stays separate.
 
-Keep backups before a long campaign. Back up `.local\play\DATA\SAVEGAME` and `.local\play\RefitRecords.ini` together. The latter tracks which saves the mod created. Unverified saves are treated as old saves and excluded from automatic overwrites. Refit preferences live in `RefitPrefs.ini`.
+Both interface languages were tested on a Russian installation. A full campaign and a separate English installation remain unverified. [Test results and limits in Russian](status.md).
 
-By default each playthrough keeps five quicksaves and ten autosaves. Only the oldest eligible save of the same type and playthrough rotates out. Manual saves stay separate. Continue selects the latest save of the active playthrough.
+## Project
 
-The game was tested on a Russian installation with both interface languages. A complete campaign, an independent English installation and other mod combinations remain unverified. Stealing, combat looting and certain scripted situations use the game's own interface. In supported views `F8` returns to the stock interface for that visit.
+[All controls](guide.en.md) · [Release notes](../CHANGELOG.md) · [Build from source](build.en.md) · [Russian guide](../README.md) · [Report a bug](https://github.com/luckystrker/fallout2-refit/issues/new)
 
-## Source
-
-- [engine](../engine) contains Refit and its engine integration. [Build-Engine.ps1](../tools/Build-Engine.ps1) works on a separate source tree.
-- [tests](../tests) covers input, behavior, layout, rendering and package contents.
-- [src](../src) preserves the earlier script prototype. The default `play` build does not load it.
-
-Refit source is distributed under [GPL-3.0-or-later](../LICENSE). Fallout 2, Restoration Project and third-party components retain their own terms. You need an installed copy of the game.
+Refit builds on [sfall 4.5.2](https://github.com/sfall-team/sfall/tree/82f6b04e3b9f3bbaa177fc66b1231dd8f7c25377). Refit code is licensed under [GPL-3.0-or-later](../LICENSE). [Corresponding source including modified sfall](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Source.zip) is available alongside setup. Fallout 2, Restoration Project and third-party components retain their own terms.

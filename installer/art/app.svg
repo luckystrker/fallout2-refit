@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">
+<title>Refit</title>
+<defs>
+<linearGradient id="trim" x2=".3" y2="1"><stop stop-color="#fde7a7"/><stop offset=".36" stop-color="#b79157"/><stop offset="1" stop-color="#493526"/></linearGradient>
+<linearGradient id="metal" x2="0" y2="1"><stop stop-color="#344945"/><stop offset="1" stop-color="#081515"/></linearGradient>
+<linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff1c0"/><stop offset=".53" stop-color="#ffbf65"/><stop offset="1" stop-color="#df852f"/></linearGradient>
+</defs>
+<path d="M5 40L42 5H214L251 40V216L214 251H42L5 216Z" fill="url(#trim)" stroke="#16180e" stroke-width="8"/>
+<path d="M17 45L47 18H209L239 45V211L209 238H47L17 211Z" fill="url(#metal)" stroke="#23211e" stroke-width="5"/>
+<path d="M69 44H165L186 65V129L164 148 193 215H145L124 156H112V215H69ZM112 81V119H137L144 113V87L138 81Z" fill="url(#gold)" fill-rule="evenodd"/>
+<path d="M69 136H112" stroke="#815622" stroke-width="5"/>
+<g fill="#c19d5f">
+<circle cx="45" cy="49" r="7"/><circle cx="211" cy="49" r="7"/><circle cx="45" cy="207" r="7"/><circle cx="211" cy="207" r="7"/>
+</g>
+</svg>
