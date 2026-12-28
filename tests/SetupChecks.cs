@@ -15,7 +15,7 @@ namespace Refit
     internal sealed partial class Wizard
     {
         protected override bool ShowWithoutActivation { get { return true; } }
-        public void CapturePages(Plan source, string output, string prefix)
+        public int CapturePages(Plan source, string output, string prefix)
         {
             ShowInTaskbar = false;
             Opacity = 0;
@@ -23,14 +23,22 @@ namespace Refit
             plan = source;
             record = new Receipt();
             result = @"D:\Fallout 2 Refit\Recovery\20261227-120000-remove";
-            foreach (Page next in Enum.GetValues(typeof(Page)))
+            string[] views = Enum.GetNames(typeof(Page)).Concat(new [] { "UpdateReady", "Newer", "Updating", "Updated" }).ToArray();
+            foreach (string view in views)
             {
-                Navigate(next);
+                updating = view == "Updating" || view == "Updated";
+                record.Version = view == "Newer" ? "999.0.0" : view == "UpdateReady" || updating ? "0.1.0" : Stamp.Version;
+                Navigate(view == "UpdateReady" || view == "Newer" ? Page.Manage :
+                    view == "Updating" ? Page.Busy : view == "Updated" ? Page.Finished : (Page)Enum.Parse(typeof(Page),view));
+                if (view == "UpdateReady" && !((Control)AcceptButton).Text.Contains(Stamp.Version))
+                    throw new Exception("Missing upgrade action");
+                if (view == "Newer" && !((Control)AcceptButton).Text.Contains("GitHub"))
+                    throw new Exception("A downgrade must not be offered");
                 if (page == Page.Busy)
                 {
                     percent = 68;
                     number.Text = "68 %";
-                    status.Text = @"DATA\TEXT\ENGLISH\GAME\PRO_ITEM.MSG";
+                    status.Text = updating ? Library : @"DATA\TEXT\ENGLISH\GAME\PRO_ITEM.MSG";
                 }
                 using (var b = new Bitmap(Width, Height))
                 {
@@ -43,7 +51,7 @@ namespace Refit
                         for (int x = client.Width/2; x < client.Width; x+=2)
                             if (client.GetPixel(x,y).R > 135) lit++;
                         if (lit < 400) throw new Exception("Blank controls");
-                        client.Save(Path.Combine(output,prefix + "-" + page + ".png"), ImageFormat.Png);
+                        client.Save(Path.Combine(output,prefix + "-" + view + ".png"), ImageFormat.Png);
                     }
                 }
                 foreach (Control c in Controls)
@@ -54,7 +62,7 @@ namespace Refit
                         Size need = TextRenderer.MeasureText(c.Text, c.Font, new Size(c.Width,4096),
                             TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
                         if (need.Height > c.Height + 2)
-                            throw new Exception(prefix + " " + page + " clipped " + c.Text + " needs " + need.Height + " vs " + c.Height);
+                            throw new Exception(prefix + " " + view + " clipped " + c.Text + " needs " + need.Height + " vs " + c.Height);
                     }
                     if (c is Switch || c is KeyButton)
                     {
@@ -64,6 +72,33 @@ namespace Refit
                     }
                 }
             }
+            return views.Length;
+        }
+
+        public void CheckRoute(string game)
+        {
+            ShowInTaskbar = false;
+            Opacity = 0;
+            Show();
+            Controls.OfType<KeyButton>().Single(b => b.Text == T("Обновить Refit","Update Refit")).PerformClick();
+            if (page != Page.Existing) throw new Exception("Missing update path");
+            Controls.OfType<Well>().Single().Edit.Text = game;
+            ((KeyButton)AcceptButton).PerformClick();
+            if (page != Page.Manage || record.CompareToSetup >= 0 || !Names.Equals(job.Game,game))
+                throw new Exception("Cannot find existing portable copy");
+        }
+
+        public void ConfirmUpdate()
+        {
+            ((KeyButton)AcceptButton).PerformClick();
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            while (busy && timer.ElapsedMilliseconds < 30000)
+            {
+                Application.DoEvents();
+                Thread.Sleep(10);
+            }
+            if (busy || page != Page.Finished || !updating || repaired || !Directory.Exists(result) || warning.Length != 0)
+                throw new Exception("Update wizard did not finish normally");
         }
     }
 
@@ -81,6 +116,7 @@ namespace Refit
             catch (IOException) { checks++; return; }
             catch (InvalidDataException) { checks++; return; }
             catch (OperationCanceledException) { checks++; return; }
+            catch (InvalidOperationException) { checks++; return; }
             throw new Exception(what);
         }
         static void Test(string source, string temp, string outDir)
@@ -154,16 +190,81 @@ namespace Refit
             var again = new Setup(job,none,(a,b,c) => {});
             again.Repair();
             Require(again.Backup == null, "repair should be idempotent");
+            CheckUpdate(job);
             CheckIntegration(job);
+            int views = 0;
             var o = new Job { Source=@"C:\Games\Fallout 2",Root=@"D:\Fallout 2 Refit",Desktop=true };
             foreach (bool ru in new [] { true,false })
             foreach (double s in new [] { 1.0, 1.25, 1.5, 0.86 })
             {
                 Russian = ru;
                 using (var w = new Wizard(o,false,s))
-                    w.CapturePages(plan,outDir,(ru ? "RU" : "EN") + (int)Math.Round(s * 100));
+                    views += w.CapturePages(plan,outDir,(ru ? "RU" : "EN") + (int)Math.Round(s * 100));
             }
-            Console.WriteLine("Setup checks passed: " + checks + " and 48 wizard views (2 languages, 4 sizes).");
+            Console.WriteLine("Setup checks passed: " + checks + " and " + views + " wizard views (2 languages, 4 sizes).");
+        }
+        static void CheckUpdate(Job job)
+        {
+            var none = CancellationToken.None;
+            var old = Receipt.Load(job);
+            string dll = Child(job.Game, Library), manifest = Child(job.Game, Index);
+            string prefs = Child(job.Game, Prefs), config = Child(job.Game, Config);
+            string order = Child(job.Game, @"mods\mods_order.txt");
+            string saves = Child(job.Game, @"DATA\SAVEGAME\SLOT501");
+            Directory.CreateDirectory(saves);
+            var save = Path.Combine(saves, "SAVE.DAT");
+            File.WriteAllText(save, "current save");
+            string history = Child(job.Game, "RefitRecords.ini");
+            File.WriteAllText(history, "[Records]\r\nRun=19");
+            File.AppendAllText(config, "\r\n;custom user choice\r\n");
+            File.AppendAllText(order, "\r\nThirdParty.dat");
+            string[] preserved = { prefs, config, order, save, history, Child(job.Game, "ddraw.ini"), Child(job.Game, "f2_res.ini") };
+            string[] original = preserved.Select(HashFile).ToArray();
+            old.Version = "0.1.0";
+            File.WriteAllText(dll, "old engine");
+            old.Set(Library, HashFile(dll));
+            File.WriteAllBytes(manifest, old.Data(job));
+            string previous = HashFile(manifest);
+            var game = new Job { Root = job.Game };
+            Require(Receipt.ForUpdate(game).Id == old.Id && Names.Equals(job.Root, game.Root), "accept Game subfolder");
+            using (var form = new Wizard(new Job { Root = job.Root + "-empty", Source = "" }, false))
+                form.CheckRoute(job.Game);
+            Require(HashFile(manifest) == previous, "preview must not update without confirmation");
+            Refuse(() => Receipt.ForUpdate(new Job { Root = job.Source }), "original game is not a Refit copy");
+            Func<Setup> fresh = () => new Setup(job, none, (a,b,c) => {});
+            Refuse(() => fresh().Repair(), "no implicit upgrade through repair");
+            bool replaced = false;
+            var broken = new Setup(job,none,(pct,detail,allow) => {
+                if (detail == Index)
+                {
+                    replaced = HashFile(dll) == Stamp.Library;
+                    throw new IOException("before writing new version");
+                }
+            });
+            Refuse(() => broken.Update(), "failed upgrade");
+            Require(replaced && HashFile(manifest) == previous && HashFile(dll) == old.Owned[Library], "upgrade rollback");
+            using (var form = new Wizard(new Job { Root = job.Root + "-empty", Source = "" }, false))
+            {
+                form.CheckRoute(job.Game);
+                form.ConfirmUpdate();
+            }
+            var current = Receipt.Load(job);
+            Require(current.Id == old.Id && current.Portable && current.Version == Stamp.Version, "keep ID and type");
+            Require(HashFile(dll) == Stamp.Library && current.Owned[Library] == Stamp.Library, "installed and recorded payload");
+            string backup = Directory.GetDirectories(job.Recovery, "*-update").Single(d => File.Exists(Path.Combine(d,"before",Index)));
+            Require(HashFile(Path.Combine(backup,"before",Library)) == old.Owned[Library] &&
+                HashFile(Path.Combine(backup,"before",Index)) == previous,"backup previous installed version");
+            Require(original.SequenceEqual(preserved.Select(HashFile)), "keep player files and mod list");
+            var again = fresh();
+            Require(!again.Update() && again.Backup == null, "same version update is a no-op");
+            current.Version = "999.0.0";
+            File.WriteAllBytes(manifest, current.Data(job));
+            string future = HashFile(manifest);
+            Refuse(() => fresh().Update(), "downgrade");
+            Refuse(() => fresh().Repair(), "downgrade through repair");
+            Require(HashFile(manifest) == future && HashFile(dll) == Stamp.Library, "newer version untouched");
+            current.Version = Stamp.Version;
+            File.WriteAllBytes(manifest, current.Data(job));
         }
         static void CheckIntegration(Job job)
         {
@@ -188,6 +289,28 @@ namespace Refit
                 dynamic shortcut = shell.CreateShortcut(Desktop.TestLink);
                 Require(Names.Equals((string)shortcut.TargetPath,Child(job.Game,Exe)), "shortcut target");
                 Require(Names.Equals((string)shortcut.WorkingDirectory, job.Game), "shortcut working directory");
+                // Use the private test key to verify registered installs keep their
+                // identity, size and shortcut as the maintenance executable changes.
+                record.Version = "0.1.0";
+                record.Set(Exe, GameId);
+                File.WriteAllText(Child(job.Game, Library), "old release");
+                record.Set(Library, HashFile(Child(job.Game, Library)));
+                File.WriteAllBytes(Child(job.Game,Index), record.Data(job));
+                using (var k = Registry.CurrentUser.OpenSubKey(Desktop.Key,true))
+                {
+                    k.SetValue("DisplayVersion",record.Version);
+                    k.SetValue("ModifyPath","old installer");
+                }
+                var installer = new Setup(job,CancellationToken.None,(a,b,c) => {});
+                Require(installer.Update() && installer.Warnings.Length == 0, "registered update");
+                using (var k = Registry.CurrentUser.OpenSubKey(Desktop.Key))
+                {
+                    Require((string)k.GetValue("RefitId") == record.Id && (string)k.GetValue("DisplayVersion") == Stamp.Version,
+                        "update the registered version for the same installation");
+                    Require(((string)k.GetValue("ModifyPath")).Contains(job.Recovery) &&
+                        (int)k.GetValue("EstimatedSize") == 2000000 / 1024 && (string)k.GetValue("LinkSHA256") == HashFile(Desktop.TestLink),
+                        "maintain recovery command, size and shortcut");
+                }
                 Refuse(() => Desktop.Available(job,other), "unrelated installation conflict");
                 Desktop.Unregister(job,other);
                 Require(Names.Equals(Desktop.Registered(),job.Root), "another installation removed a registration");

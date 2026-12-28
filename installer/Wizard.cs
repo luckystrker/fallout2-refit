@@ -13,7 +13,7 @@ using static Refit.Pack;
 
 namespace Refit
 {
-    internal enum Page { Locations, Options, Busy, Manage, Confirm, Finished }
+    internal enum Page { Locations, Existing, Options, Busy, Manage, Confirm, Finished }
     internal sealed partial class Wizard : Form
     {
         const int X = 398, Area = 556, Edge = X + Area, Width0 = 1000, Height0 = 632, Side = 352;
@@ -25,7 +25,7 @@ namespace Refit
         Plan plan;
         Receipt record;
         CancellationTokenSource stop;
-        bool busy, committed, installing, removed, repaired;
+        bool busy, committed, installing, removed, repaired, updating;
         string result, warning = "";
         Label status, number;
         KeyButton cancel;
@@ -166,6 +166,7 @@ namespace Refit
             switch (page)
             {
                 case Page.Locations: Locations(); break;
+                case Page.Existing: Existing(); break;
                 case Page.Options: Options(); break;
                 case Page.Manage: Manage(); break;
                 case Page.Confirm: Confirm(); break;
@@ -219,6 +220,7 @@ namespace Refit
             Caption(T("Refit создаст отдельную копию. Исходная игра и все\nсохранения останутся на месте.",
                 "Refit will create a separate copy. Your original game and\nall its saves will remain untouched."), X-2,436,Area,63,16,false,Ink.Green);
             Key(T("Лицензия", "License"), X-10,565,104,45,Style.Quiet, License);
+            Key(T("Обновить Refit", "Update Refit"), X+143,565,192,45,Style.Neutral, () => Navigate(Page.Existing));
             Primary(T("Проверить", "Check files"), Inspect);
         }
         void Options()

@@ -1,8 +1,8 @@
 ![Fallout 2 Refit. A new interface for Fallout 2](media/guide-en.jpg)
 
 <p align="center">
-  <strong><a href="https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Setup.exe">Download for Windows</a></strong> ·
-  <a href="https://github.com/luckystrker/fallout2-refit/releases/tag/v0.1.0">All 0.1.0 files</a> ·
+  <strong><a href="https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Setup.exe">Download for Windows</a></strong> ·
+  <a href="https://github.com/luckystrker/fallout2-refit/releases/tag/1.0.1">All 1.0.1 files</a> ·
   <a href="guide.en.md">Controls</a>
 </p>
 
@@ -12,11 +12,17 @@
 
 Refit draws its windows in the game using the original palette, bitmap fonts and item art. Character creation, traits, perks and automatic companion progression keep the original rules.
 
-## Install
+## Update to 1.0.1
+
+Close the game and run the [new installer](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Setup.exe). If setup finds your copy, click **Update to 1.0.1**. For a portable copy, choose **Update Refit**, select the folder containing `Game` and `Recovery` or `Game` itself, then click **Check version**.
+
+Your saves, preferences and mod order stay in place. Setup backs up the replaced files in `Recovery`. [Update preview](media/update-en.png) · [What changed](../CHANGELOG.md)
+
+## First install
 
 Start with your own Windows installation of **Fallout 2 1.02d** with **Restoration Project 2.3.3**, **sfall 4.5.2** and the **High Resolution Patch**. Setup checks the exact `fallout2.exe` build. Other RP and sfall combinations remain untested.
 
-1. Close the game. Download [Fallout2-Refit-Setup.exe](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Setup.exe) and point it to your original `fallout2.exe`.
+1. Close the game. Download [Fallout2-Refit-Setup.exe](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Setup.exe) and point it to your original `fallout2.exe`.
 2. Select a **new or empty folder** outside the original game. Setup calculates the space required. The tested game with saves needed about 1.6 GiB.
 3. Pick a language and window size. Import old saves if you want to continue a playthrough. Portable mode skips the desktop shortcut and Windows registration.
 4. Click **Play**. Next time, use the shortcut or launch `Game\fallout2.exe`.
@@ -26,7 +32,7 @@ Start with your own Windows installation of **Fallout 2 1.02d** with **Restorati
 
 ![The installer shows separate source and destination folders](media/setup-en.png)
 
-Setup runs on Windows with .NET Framework 4.8. A writable local folder with a short path and no symbolic links works without administrator access. The executable is unsigned. [SHA-256 checksums](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/SHA256SUMS.txt) · [Setup details](../installer/README.md).
+Setup runs on Windows with .NET Framework 4.8. A writable local folder with a short path and no symbolic links works without administrator access. The executable is unsigned. [SHA-256 checksums](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/SHA256SUMS.txt) · [Setup details](../installer/README.md).
 
 </details>
 
@@ -71,6 +77,7 @@ Press `G` or use a portrait to issue orders. Take direct control of each compani
 
 - **Language.** Press `Ctrl+L` or use the RU and EN buttons on the main menu. Refit translates its controls. Dialogue and item names retain their original language. Cyrillic needs compatible fonts. During search, `Tab` switches the input layout.
 - **Saves.** Imported slots retain their numbers. Old saves are protected from automatic overwrites. Each playthrough starts with a limit of five quicksaves and ten autosaves. Back up `Game\DATA\SAVEGAME` and `Game\RefitRecords.ini` together.
+- **Dialogue.** Under Interface → Dialogue text, Auto doubles the original font for speech, replies and history. You can set other labels separately.
 - **Preferences.** Open `O` for scaling, camera and key bindings. `F1` lists the current controls. Stealing, looting during combat and certain scripted actions use the game's own windows.
 - **Maintenance.** Run setup again for this folder to repair or remove Refit. Saves, settings and changed files remain in `Recovery` after removal. The original game stays separate.
 
@@ -80,4 +87,4 @@ Both interface languages were tested on a Russian installation. A full campaign 
 
 [All controls](guide.en.md) · [Release notes](../CHANGELOG.md) · [Build from source](build.en.md) · [Russian guide](../README.md) · [Report a bug](https://github.com/luckystrker/fallout2-refit/issues/new)
 
-Refit builds on [sfall 4.5.2](https://github.com/sfall-team/sfall/tree/82f6b04e3b9f3bbaa177fc66b1231dd8f7c25377). Refit code is licensed under [GPL-3.0-or-later](../LICENSE). [Corresponding source including modified sfall](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Source.zip) is available alongside setup. Fallout 2, Restoration Project and third-party components retain their own terms.
+Refit builds on [sfall 4.5.2](https://github.com/sfall-team/sfall/tree/82f6b04e3b9f3bbaa177fc66b1231dd8f7c25377). Refit code is licensed under [GPL-3.0-or-later](../LICENSE). [Corresponding source including modified sfall](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Source.zip) is available alongside setup. Fallout 2, Restoration Project and third-party components retain their own terms.

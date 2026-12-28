@@ -2,13 +2,31 @@
 #pragma once
 namespace refit {
 void detach(bool restore);
-void clearConversation(){
-    if(current==&conversation)detach(true);
-    conversation=Conversation{};
-}
-#ifndef REFIT_PREVIEW
 bool needReply=true;
 long extraChoice=-1;
+// The engine is about to delete its reply windows and slide the original
+// controls away. They must stay hidden even if a script just showed them.
+// A handoff to barter or to the native controls uses resumeDialogue instead.
+void finishReplies(){
+    conversation.armed=false;
+    needReply=true;extraChoice=-1;
+    if(current!=&conversation)return;
+    for(auto& hidden:ui.hidden){
+        auto* w=lookup(hidden.first);
+        if(w && w==hidden.second && !(w->flags&fo::WinFlags::Hidden))game::win_hide(hidden.first);
+    }
+    detach(false);
+}
+void clearConversation(){
+    finishReplies();
+    conversation=Conversation{};
+}
+void resumeDialogue(){
+    conversation.armed=false;
+    needReply=true;extraChoice=-1;
+    if(current==&conversation)detach(true);
+}
+#ifndef REFIT_PREVIEW
 static __declspec(naked) void resolveReply(){
     __asm {
         cmp extraChoice, 0
@@ -19,15 +37,10 @@ standard:
         jmp fo::funcoffs::gdProcessChoice_
     }
 }
-void resumeDialogue(){
-    conversation.armed=false;
-    needReply=true;
-    if(current==&conversation)detach(true);
-}
 static __declspec(naked) void endReplies(){
     __asm {
         pushad
-        call resumeDialogue
+        call finishReplies
         popad
         jmp fo::funcoffs::gdProcessExit_
     }

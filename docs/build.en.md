@@ -4,7 +4,7 @@
 
 ## Release source bundle
 
-[Fallout2-Refit-Source.zip](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Source.zip) includes the integrated sfall source tree in `patched/sfall`. For an offline build, use Visual Studio 2022 with C++ for Win32, Windows SDK, Roslyn, .NET Framework 4.8, PowerShell 7.3+ and a prepared DirectX SDK. The `Lib\x86` folder needs `dinput.lib` and `ddraw.lib` alongside `d3dx9.lib`. The standard [Get-EngineSdk.ps1](../tools/Get-EngineSdk.ps1) prepares that tree during a normal checkout build.
+[Fallout2-Refit-Source.zip](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Source.zip) includes the integrated sfall source tree in `patched/sfall`. For an offline build, use Visual Studio 2022 with C++ for Win32, Windows SDK, Roslyn, .NET Framework 4.8, PowerShell 7.3+ and a prepared DirectX SDK. The `Lib\x86` folder needs `dinput.lib` and `ddraw.lib` alongside `d3dx9.lib`. The standard [Get-EngineSdk.ps1](../tools/Get-EngineSdk.ps1) prepares that tree during a normal checkout build.
 
 ```powershell
 .\tools\Build-FromArchive.ps1 -Sdk 'D:\SDK\DXSDK_Jun2010'
@@ -50,6 +50,8 @@ Install the Roslyn compiler as part of Visual Studio Build Tools. The wizard use
 ```
 
 The full check installs a portable copy in a fresh directory under `.local\setup-tests`, exercises repair and removes the copy through the installer. Backups including imported saves stay in the test directory. The shortcut test uses a build-local file and a temporary current-user key, cleaned up at the end of the test.
+
+To test an upgrade, add `-PreviousSetup 'D:\Downloads\0.1.0\Fallout2-Refit-Setup.exe'` to the full check. The test verifies the installer against the published 0.1.0 checksum, installs that version, updates it and compares every other game file, timestamp and attribute.
 
 For packaging, compile setup. Run `.\tools\New-Release.ps1` in a clean checkout. It checks the embedded payload and creates the source archive and `SHA256SUMS.txt`. Publishing is separate.
 

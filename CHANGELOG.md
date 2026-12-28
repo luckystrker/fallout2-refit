@@ -1,5 +1,28 @@
 # Fallout 2 Refit
 
+## [1.0.1](https://github.com/luckystrker/fallout2-refit/releases/tag/1.0.1) · 2026-12-28
+
+[Установщик для Windows](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Setup.exe) · [Как обновиться](installer/README.md) · [Все изменения в коде](https://github.com/luckystrker/fallout2-refit/compare/v0.1.0...1.0.1)
+
+### Обновление установленного Refit
+
+- В мастере появилась отдельная кнопка **Обновить Refit**. Укажите папку установки или её подпапку `Game`. Перед подтверждением мастер покажет установленную и предлагаемую версии.
+- При переходе с 0.1.0 сохраняются прохождения, настройки, клавиши и порядок загрузки модов. Предыдущие файлы попадают в `Recovery`. При ошибке замены мастер возвращает их на место.
+- Команда `--update --to DIR` обновляет существующую копию. Повторный запуск с той же версией ничего не меняет. Понижение версии заблокировано.
+
+### Диалоги
+
+- «Авто» увеличивает оригинальный шрифт реплик, ответов и истории до 200%. Доступны дополнительные размеры 175% и 200%. Выбранный вручную размер сохранится.
+- На широких экранах в окне разговора больше места для текста. Исправлены переносы и отступы для длинных ответов и двузначных номеров.
+- После выхода из диалога, в том числе через торговлю, штатное меню больше не дублирует нижнюю панель Refit. Скрытая клавишей `H` панель остаётся скрытой.
+
+### English
+
+- Choose **Update Refit** in the [Windows installer](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Setup.exe) and select your existing Refit folder or its `Game` subfolder. Setup shows both versions and backs up the replaced files in `Recovery`. Saves, preferences, bindings and mod order stay in place.
+- Use `--update --to DIR` for an unattended upgrade. Repeating the same version leaves the installation unchanged. Downgrades are blocked.
+- Auto now doubles the original dialogue font. Manual choices include 175% and 200%. Wider text panels, improved wrapping and room for two-digit reply numbers make long conversations easier to read.
+- Fixed the original bottom bar reappearing after dialogue or barter. The `H` setting survives the transition.
+
 ## [0.1.0](https://github.com/luckystrker/fallout2-refit/releases/tag/v0.1.0) · 2026-12-27
 
 Первый выпуск для Windows. [Установка и скриншоты](README.md) · [Управление](docs/guide.md) · [Что проверено](docs/status.md)

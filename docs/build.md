@@ -4,7 +4,7 @@
 
 ## Готовое дерево исходников
 
-В [Fallout2-Refit-Source.zip](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Source.zip) каталог `patched/sfall` содержит уже внесённые изменения и исходники использованной версии sfall. Для работы без интернета достаточно Visual Studio 2022 с C++ для Win32, Windows SDK, компилятором Roslyn, .NET Framework 4.8, PowerShell 7.3+ и подготовленного DirectX SDK. В `Lib\x86` должны присутствовать `dinput.lib` и `ddraw.lib` наряду с `d3dx9.lib`. Нужный комплект собирает [Get-EngineSdk.ps1](../tools/Get-EngineSdk.ps1) при обычной подготовке проекта.
+В [Fallout2-Refit-Source.zip](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Source.zip) каталог `patched/sfall` содержит уже внесённые изменения и исходники использованной версии sfall. Для работы без интернета достаточно Visual Studio 2022 с C++ для Win32, Windows SDK, компилятором Roslyn, .NET Framework 4.8, PowerShell 7.3+ и подготовленного DirectX SDK. В `Lib\x86` должны присутствовать `dinput.lib` и `ddraw.lib` наряду с `d3dx9.lib`. Нужный комплект собирает [Get-EngineSdk.ps1](../tools/Get-EngineSdk.ps1) при обычной подготовке проекта.
 
 ```powershell
 .\tools\Build-FromArchive.ps1 -Sdk 'D:\SDK\DXSDK_Jun2010'
@@ -50,6 +50,8 @@
 ```
 
 Полная проверка создаёт отдельную папку в `.local\setup-tests`, устанавливает переносную копию, проверяет восстановление после повреждений и удаляет эту копию через сам установщик. В каталоге проверки останутся резервные копии, включая импортированные сохранения. Тест ярлыка использует файл в папке сборки и временную запись текущего пользователя, которая удаляется после проверки.
+
+Для проверки обновления добавьте к полной проверке `-PreviousSetup 'D:\Downloads\0.1.0\Fallout2-Refit-Setup.exe'`. Тест сверит файл с опубликованной контрольной суммой установщика 0.1.0, установит прежнюю версию, обновит её и сравнит содержимое, время изменения и атрибуты остальных файлов игры.
 
 Для подготовки выпуска соберите установщик. Из чистой рабочей копии выполните `.\tools\New-Release.ps1`. Команда проверит встроенные файлы, создаст архив и `SHA256SUMS.txt`. Публикация выполняется отдельно.
 

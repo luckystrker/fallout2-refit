@@ -97,8 +97,23 @@ void dialogue(){
     sampleTalk(options);
     check(t.available() && mode()==Screen::Talk,"Active reply loop");
     check(t.answers[0].text[0]!='1' && t.answers[1].text[0]!=' ' && t.answers[0].tone==green,"Do not duplicate numbering or reveal hidden checks");
-    beginView(Screen::Talk);show("talk");
+    {
+        Font other(103);
+        beginView(Screen::Talk);
+        check(game::text_curr()==103,"Measuring a scripted reply restores its previous font");
+    }
+    check(t.textScale()==200 && t.wordsBox().w>=500,"Double the original pixels and use spare width");
+    auto lines=t.speech.lines.size();auto offsets=t.offsets;
+    t.arrange();
+    check(int(t.speech.lines.size())==int(lines) && offsets==t.offsets,"A script font cannot change dialogue wrapping");
+    show("talk");
     check(t.memory.empty(),"Reading a line does not add a choice");
+    for(int i=1;i<=optionDefs[SpeechScale].high;++i){
+        settings.value[SpeechScale]=i;
+        check(settings.format(SpeechScale)==num(t.textScale())+"%","Dialogue size labels match existing preference values");
+    }
+    settings.value[SpeechScale]=0;
+    check(textPercent==100,"Dialogue type size does not leak to the rest of the interface");
     press(DIK_ESCAPE);press(DIK_0);check(t.pending==-1,"Cannot bypass the dialogue");
     choose({Verb::Select,2});check(t.pending==2 && !t.confirm(3),"Reject stale response count");
     check(t.confirm(4) && t.memory.size()==1,"Record committed lines");
@@ -107,9 +122,16 @@ void dialogue(){
     t.stage(longText,options,30,true);
     t.ally=true;t.speaker=tr("Сулик","Sulik");
     check(t.answers[0].tone==soft && t.answers[2].tone==red,"Empathy follows native reaction");
-    settings.value[SpeechScale]=4;
+    settings.value[SpeechScale]=6;
     beginView(Screen::Talk,800,480);
+    {
+        TextSize scale(t.textScale());
+        check(widthOf("[30]")<=t.gutter()-9 && t.gutter()<t.optionsBox().w,"Room for two-digit choice numbers");
+        for(auto& line:t.speech.lines)check(widthOf(line.text)<=t.wordsBox().w,"Speech fits without shrinking");
+        for(auto& line:t.review.lines)check(widthOf(line.text)<=t.optionsBox().w-t.gutter(),"Reply fits without shrinking");
+    }
     check(t.speech.end()>0 && t.shown>0,"Long speech and answer scrolling");
+    check(t.page>=6 && t.speech.rows>=6,"Room for six lines in each pane even on the smallest window");
     show("talk-small");
     press(DIK_NEXT);check(t.speech.top>0 && t.first==0,"Independent scrolling");
     for(int n=0;n<29;++n){

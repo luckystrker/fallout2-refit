@@ -1,6 +1,6 @@
 # Fallout 2 Refit Setup
 
-[Скачать для Windows](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Setup.exe) · [Инструкция для игроков](../README.md) · [English guide](../docs/README.en.md)
+[Скачать для Windows](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Setup.exe) · [Инструкция для игроков](../README.md) · [English guide](../docs/README.en.md)
 
 ![Мастер Refit](../docs/media/setup-ru.png)
 
@@ -14,6 +14,18 @@
 - По умолчанию выбран оконный режим 1440 × 800. Переключатель языков вверху меняет язык самого мастера. Поле «Язык интерфейса» на втором шаге задаёт язык Refit в игре.
 - При импорте копируется содержимое `DATA\SAVEGAME\SLOT…`, включая расширения sfall. Номера слотов и время изменения файлов сохраняются. Копии старых слотов видны в отдельной категории. Отказ от импорта оставляет пустую папку сохранений.
 - Обычная установка добавляет запись для текущего пользователя в «Установленные приложения». Существующий чужой ярлык остаётся на месте. Переносной режим обходится без записи и ярлыка.
+
+## Обновление Refit
+
+1. Закройте игру и скачайте [установщик нового выпуска](https://github.com/luckystrker/fallout2-refit/releases/latest/download/Fallout2-Refit-Setup.exe). Он содержит нужную версию мода целиком. После скачивания подключение к интернету для обновления не требуется.
+2. Если мастер открыл экран «Доступно обновление», проверьте путь и версии. Если на экране выбор исходной игры, нажмите **Обновить Refit** и укажите папку установленной копии или её подпапку `Game`. Нажмите **Проверить версию**.
+3. Нажмите **Обновить до 1.0.1**. После завершения можно сразу продолжить игру или открыть резервную копию.
+
+![Обновление установленного Refit с 0.1.0 до 1.0.1](../docs/media/update-ru.png)
+
+При переходе с 0.1.0 мастер заменяет в `Game` только `ddraw.dll` и опись `Refit.install`. Прежние файлы остаются в `Recovery\<дата>-update\before`. Сохранения, история прохождений, параметры окна, клавиши и порядок загрузки модов остаются на месте. При ошибке замены мастер возвращает прежние файлы.
+
+Мастер сравнивает установленную версию с версией внутри запущенного файла. Если они совпадают, доступно восстановление. Если установленная версия новее, мастер предложит открыть страницу выпусков на GitHub. Для обновления переносной копии нужна её исходная папка с описью. Копии разработчика, собранные через PowerShell, обновляются [скриптами сборки](../docs/build.md).
 
 ## Восстановление и удаление
 
@@ -35,7 +47,8 @@ Windows with .NET Framework 4.8. The GUI is bilingual. Choose a writable, non-ne
 | `--size 1280x720` | Select 1280×720, 1440×800, 1600×900, 1920×1080 or 2560×1440 |
 | `--import-saves` | Copy existing slot directories with timestamps |
 | `--portable` or `--desktop` | Skip Windows integration or request a desktop shortcut |
-| `--repair --to DIR` | Restore the Refit module and required configuration. Keep backups in Recovery |
+| `--update --to DIR` | Upgrade an older installation using this installer. Accepts the Refit root or its Game subfolder. Equal versions are left alone. Downgrades are refused. |
+| `--repair --to DIR` | Restore the current version and required configuration. Keep backups in Recovery |
 | `--remove --to DIR` | Open the graphical removal confirmation |
 | `--uninstall --to DIR` | Remove this installed copy without prompting. Retain saves, settings and changed files in Recovery |
 | `--ru` or `--en` | Select the language used by setup |

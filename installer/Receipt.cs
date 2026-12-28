@@ -18,6 +18,21 @@ namespace Refit
         public readonly Dictionary<string,string> Owned = new Dictionary<string,string>(Names);
         public string Id = Guid.NewGuid().ToString("N"), Version = Stamp.Version;
         public bool Portable, Desktop;
+        public int CompareToSetup { get { return new System.Version(Version).CompareTo(new System.Version(Stamp.Version)); } }
+
+        // Accept the folder containing Game and Recovery, or Game itself.
+        // Never guess from a DLL or from the name of a game directory alone.
+        public static Receipt ForUpdate(Job job)
+        {
+            string root = Folder(job.Root);
+            if (Names.Equals(Path.GetFileName(root), "Game") && File.Exists(Child(root, Index)))
+                root = Path.GetDirectoryName(root);
+            if (!File.Exists(Child(root, Path.Combine("Game", Index))))
+                throw new IOException(T("Выберите установленную копию Refit с папками Game и Recovery.",
+                    "Choose an installed Refit copy containing Game and Recovery."));
+            job.Root = root;
+            return Load(job);
+        }
         public void Set(string name, string sha)
         {
             if (!Keep(name)) Owned[name] = sha;
@@ -69,6 +84,7 @@ namespace Refit
                 !Regex.IsMatch(rows[3], "^[0-9a-f]{32}$") || !Regex.IsMatch(rows[4], @"^[0-9]+\.[0-9]+\.[0-9]+$") ||
                 (rows[5] != "registered" && rows[5] != "portable") || (rows[6] != "desktop" && rows[6] != "folder"))
                 throw Invalid();
+            if (!System.Version.TryParse(rows[4], out _)) throw Invalid();
             var r = new Receipt { Id = rows[3], Version = rows[4], Portable = rows[5] == "portable", Desktop = rows[6] == "desktop" };
             for (int i = 7; i < rows.Length-1; i++)
             {

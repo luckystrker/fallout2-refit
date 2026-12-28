@@ -1,8 +1,15 @@
 #Requires -Version 7.3
 # Run after tools/Build.ps1. All game writes are confined to a new test directory.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Game, [switch]$Full)
+param([Parameter(Mandatory)][string]$Game, [switch]$Full, [string]$PreviousSetup)
 $ErrorActionPreference = 'Stop'
+if ($PreviousSetup) {
+    if (!$Full) { throw 'Use -Full to test migration from an earlier installer.' }
+    $PreviousSetup = (Resolve-Path -LiteralPath $PreviousSetup).Path
+    if ((Get-FileHash -LiteralPath $PreviousSetup).Hash -ne '4C8D9A9BBD4B9ECA837FF3B170D66FAE086B407E8B68CFA78856CF301FBE7904') {
+        throw 'Expected the original Refit v0.1.0 release installer.'
+    }
+}
 $project = Split-Path $PSScriptRoot
 $original = (Resolve-Path -LiteralPath $Game).Path
 & "$project/tools/Build-Setup.ps1" -TestBuild
@@ -20,10 +27,10 @@ $logs = Join-Path $work "output-$id"
 $null = [IO.Directory]::CreateDirectory($logs)
 if ((Test-Path -LiteralPath $folder) -or $folder.Contains('"')) { throw 'Expected a fresh target' }
 $script:run = 0
-function Invoke-RefitSetupCheck([string]$Options,[int]$Expected = 0) {
+function Invoke-RefitSetupCheck([string]$Options,[int]$Expected = 0,[string]$Program = $exe) {
     $script:run++
     $output = "$logs\$script:run"
-    $p = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru -Wait -ArgumentList $Options -RedirectStandardOutput "$output.out" -RedirectStandardError "$output.err"
+    $p = Start-Process -FilePath $Program -WindowStyle Hidden -PassThru -Wait -ArgumentList $Options -RedirectStandardOutput "$output.out" -RedirectStandardError "$output.err"
     if ($p.ExitCode -ne $Expected) {
         Get-Content -LiteralPath "$output.err","$output.out" | Write-Host
         throw "Setup returned $($p.ExitCode), expected $Expected for $Options"
@@ -64,7 +71,50 @@ $opts = "$from $target --portable --language en --size 1280x720 --import-saves"
 Invoke-RefitSetupCheck "--check $opts"
 if (Test-Path -LiteralPath $folder) { throw 'Check created a folder' }
 $script:before = @(Get-RefitSlotInventory $original)
-Invoke-RefitSetupCheck "--install $opts"
+Invoke-RefitSetupCheck "--update $target" 1
+Invoke-RefitSetupCheck "--update $target --import-saves" 2
+if ($PreviousSetup) {
+    Invoke-RefitSetupCheck "--install $opts" -Program $PreviousSetup
+    if ((Split-Path $folder) -ne $work -or (Get-Content -LiteralPath "$copy/Refit.install")[4] -ne '0.1.0') {
+        throw 'Expected a disposable 0.1.0 installation'
+    }
+    # Make the old copy look like a playthrough with custom settings and an extra mod.
+    [IO.File]::AppendAllText("$copy/RefitPrefs.ini","SpeechScale=4" + [Environment]::NewLine)
+    [IO.File]::WriteAllText("$copy/RefitRecords.ini","[Records]" + [Environment]::NewLine + "Run=421")
+    [IO.File]::WriteAllText("$copy/mods/TestMod.dat","user mod")
+    [IO.File]::AppendAllText("$copy/mods/mods_order.txt",[Environment]::NewLine + 'TestMod.dat')
+    function Get-RefitOtherFiles {
+        foreach ($file in Get-ChildItem -LiteralPath $copy -File -Recurse -Force | Sort-Object FullName) {
+            $name = [IO.Path]::GetRelativePath($copy,$file.FullName)
+            if ($name -in 'ddraw.dll','Refit.install') { continue }
+            "$name $((Get-FileHash -LiteralPath $file.FullName).Hash) $($file.LastWriteTimeUtc.Ticks) $($file.Attributes)"
+        }
+    }
+    $keep = @(Get-RefitOtherFiles)
+    $former = (Get-FileHash -LiteralPath "$copy/ddraw.dll").Hash
+    $manifest = (Get-FileHash -LiteralPath "$copy/Refit.install").Hash
+    $oldId = (Get-Content -LiteralPath "$copy/Refit.install")[3]
+    $version = (Get-Content -LiteralPath "$project/VERSION" -Raw).Trim()
+    Invoke-RefitSetupCheck "--repair $target" 1
+    Invoke-RefitSetupCheck ('--update --ru --to "' + $copy + '"')
+    $record = Get-Content -LiteralPath "$copy/Refit.install"
+    if ($record[4] -ne $version -or $record[3] -ne $oldId -or $record[5] -ne 'portable') { throw 'Wrong updated receipt' }
+    $snap = @(Get-ChildItem -LiteralPath "$folder/Recovery" -Directory -Filter '*-update')
+    if ($snap.Count -ne 1 -or (Get-FileHash -LiteralPath "$($snap[0].FullName)/before/ddraw.dll").Hash -ne $former -or
+        (Get-FileHash -LiteralPath "$($snap[0].FullName)/before/Refit.install").Hash -ne $manifest) { throw 'Missing backup' }
+    if (Compare-Object -ReferenceObject $keep -DifferenceObject @(Get-RefitOtherFiles) -CaseSensitive) {
+        throw 'Update touched files other than ddraw.dll and Refit.install'
+    }
+    Invoke-RefitSetupCheck "--repair $target" 1 -Program $PreviousSetup
+    Write-Host "Verified 0.1.0 -> $version. Kept all $($keep.Count) other files, timestamps and attributes."
+} else {
+    Invoke-RefitSetupCheck "--install $opts"
+}
+$beforeNoOp = (Get-FileHash -LiteralPath "$copy/Refit.install").Hash
+$recoveryCount = @(Get-ChildItem -LiteralPath "$folder/Recovery" -Force).Count
+Invoke-RefitSetupCheck "--update --en $target"
+if ($beforeNoOp -ne (Get-FileHash -LiteralPath "$copy/Refit.install").Hash -or
+    $recoveryCount -ne @(Get-ChildItem -LiteralPath "$folder/Recovery" -Force).Count) { throw 'Repeated update made changes' }
 Assert-RefitSameSlots $copy
 Assert-RefitPrototypes $copy
 Invoke-RefitSetupCheck "--install $opts" 1

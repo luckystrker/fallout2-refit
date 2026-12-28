@@ -30,7 +30,7 @@ constexpr Phrase colors={"Нет|Зеленый|Янтарный|Белый|Кр
 constexpr Phrase scales={"Авто|100%|125%|150%|175%|200%","Auto|100%|125%|150%|175%|200%"};
 constexpr Phrase fonts={"Авто|100%|110%|125%|150%","Auto|100%|110%|125%|150%"};
 constexpr int sizes[]={100,100,125,150,175,200};
-constexpr int fontSizes[]={100,100,110,125,150};
+constexpr int fontSizes[]={100,100,110,125,150,175,200};
 constexpr int resolutions[][2]={{0,0},{800,600},{1024,768},{1280,720},{1280,800},{1366,768},{1440,800},{1600,900},{1920,1080},{1920,1200},{2560,1440},{3440,1440},{3840,2160}};
 constexpr OptionDef optionDefs[]={
     {Play,"game_difficulty",Phrase{"Сложность игры","Game difficulty"},0,2,1,1,EngineInt,0x6639BC,Phrase{"Легко|Нормально|Сложно","Easy|Normal|Hard"}},
@@ -56,7 +56,10 @@ constexpr OptionDef optionDefs[]={
                "Changes Refit labels. In-game content and dialogue keep their installed language."}},
     {Display,"UiScale",Phrase{"Окна и панели","Windows and panels"},0,5,1,0,RefitSetting,0,scales,Phrase{"Размер ограничен доступным местом. Авто подбирает масштаб по экрану.","Limited by screen size. Auto fits the interface to the screen."}},
     {Display,"FontScale",Phrase{"Основной текст","Main text"},0,4,1,0,RefitSetting,0,fonts},
-    {Display,"SpeechScale",Phrase{"Текст диалогов","Dialogue text"},0,4,1,0,RefitSetting,0,fonts},
+    {Display,"SpeechScale",Phrase{"Текст диалогов","Dialogue text"},0,6,1,0,RefitSetting,0,
+        Phrase{"Авто|100%|110%|125%|150%|175%|200%","Auto|100%|110%|125%|150%|175%|200%"},
+        Phrase{"Авто удваивает размер букв в репликах, ответах и истории разговора.",
+               "Auto doubles the lettering in speech, replies and dialogue history."}},
     {Display,"Belt",Phrase{"Быстрые слоты справа","Quick slots on the right"},0,2,1,0,RefitSetting,0,Phrase{"Авто|Все 10|Свёрнуты","Auto|All 10|Collapsed"},Phrase{"Авто показывает только назначенные слоты и сохраняет их номера. Клавиши работают и при свёрнутой панели.","Auto shows assigned slots with their original numbers. Hotkeys also work when the panel is collapsed."}},
     {Display,"text_base_delay",Phrase{"Время показа текста","Text duration"},100,600,50,350,EngineReal,0x6638E0},
     {Display,"Hints",Phrase{"Задержка подсказок","Tooltip delay"},100,1200,50,400},

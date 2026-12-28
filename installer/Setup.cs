@@ -201,14 +201,36 @@ namespace Refit
         {
             return Child(job.Recovery, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + action);
         }
-        public void Repair()
+        Receipt CheckCopy(bool update)
         {
-            Receipt r = Receipt.Load(job);
+            Receipt r = update ? Receipt.ForUpdate(job) : Receipt.Load(job);
+            if (r.CompareToSetup > 0)
+                throw new InvalidOperationException(T("В этой папке уже стоит более новая версия.", "A newer version is already installed."));
+            if (!update && r.CompareToSetup < 0)
+                throw new InvalidOperationException(T("Для перехода на новую версию выберите «Обновить Refit» или --update.",
+                    "Choose Update Refit or use --update to upgrade an older version."));
             Desktop.Available(job, r);
             Closed(job.Game);
-            if (new Version(r.Version) > new Version(Stamp.Version))
-                throw new InvalidOperationException(T("В этой папке уже стоит более новая версия.", "A newer version is already installed."));
             if (HashFile(Child(job.Game, Exe)) != GameId) throw new InvalidDataException(Exe);
+            return r;
+        }
+
+        public bool Update()
+        {
+            Report(0, T("Проверка версии Refit", "Checking Refit version"), false, true);
+            Receipt r = CheckCopy(true);
+            if (r.CompareToSetup == 0) return false;
+
+            // Both versions use the same profile format. Do not regenerate any
+            // INI, mod list or save metadata when installing the new engine.
+            Report(5, T("Подготовка обновления", "Preparing the update"), false, true);
+            Apply(r, new Dictionary<string,byte[]>(Names) { { Library, Resource("engine", Stamp.Library) } }, "update");
+            return true;
+        }
+
+        public void Repair()
+        {
+            Receipt r = CheckCopy(false);
             Report(5, T("Проверка настроек", "Checking settings"), false, true);
             foreach (var pair in r.Owned.Where(p => Prototype(p.Key)))
             {
@@ -219,7 +241,11 @@ namespace Refit
                         "A base game file is missing. Install a fresh copy. ") + pair.Key);
                 if ((File.GetAttributes(file) & FileAttributes.ReadOnly) == 0 && HashFile(file) == pair.Value) Protect(file);
             }
-            var changes = Settings.Build(job.Game, job, false);
+            Apply(r, Settings.Build(job.Game, job, false), "repair");
+        }
+
+        void Apply(Receipt r, Dictionary<string,byte[]> changes, string operation)
+        {
             r.Version = Stamp.Version;
             r.Set(Library, Stamp.Library);
             changes[Index] = r.Data(job);
@@ -233,14 +259,14 @@ namespace Refit
                     throw new IOException(T("Файл только для чтения. ", "Read-only file. ") + path);
                 replace.Add(pair.Key);
             }
-            if (replace.Count > 0) Replace(replace, changes);
+            if (replace.Count > 0) Replace(replace, changes, operation);
             Integration(r, 0);
             Report(100, T("Готово", "Ready"), false, true);
         }
-        void Replace(List<string> replace, Dictionary<string,byte[]> changes)
+        void Replace(List<string> replace, Dictionary<string,byte[]> changes, string operation)
         {
             Space(job.Root, 16 * 1024 * 1024L);
-            Backup = RecoveryDir("repair");
+            Backup = RecoveryDir(operation);
             if (Directory.Exists(Backup)) throw new IOException(Backup);
             string temp = Child(Backup, "next");
             string prev = Child(Backup, "before");

@@ -23,7 +23,7 @@ $stamp = @"
 using System.Reflection;
 [assembly: AssemblyTitle("Fallout 2 Refit Setup")]
 [assembly: AssemblyProduct("Fallout 2 Refit")]
-[assembly: AssemblyDescription("Refit installer and recovery")]
+[assembly: AssemblyDescription("Fallout 2 Refit installation, update and recovery")]
 [assembly: AssemblyVersion("$version.0")]
 [assembly: AssemblyFileVersion("$version.0")]
 [assembly: AssemblyInformationalVersion("$version")]
@@ -38,8 +38,11 @@ namespace Refit
 }
 "@
 [IO.File]::WriteAllText("$build/Stamp.cs", $stamp, [Text.UTF8Encoding]::new($false))
+[xml]$manifest = Get-Content -LiteralPath "$root/installer/app.manifest" -Raw
+$manifest.assembly.assemblyIdentity.SetAttribute("version", "$version.0")
+$manifest.Save("$build/app.manifest")
 $resources = @(
-    "/win32manifest:$root/installer/app.manifest"
+    "/win32manifest:$build/app.manifest"
     "/win32icon:$root/installer/art/refit.ico"
     "/resource:$root/installer/art/wasteland.jpg,wasteland"
     "/resource:$root/installer/art/wordmark.png,wordmark"

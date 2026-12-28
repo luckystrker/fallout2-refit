@@ -63,7 +63,16 @@ struct Conversation final:View {
     DWORD refreshed=0;
     Frame live;
     Rect layout()const override{
-        return {0,0,screenW()>=1010?982:792,screenH()>=642?604:(screenH()>=556?542:468)};
+        // Give longer lines the spare width without forcing the automatic
+        // window scale down a step on narrower displays.
+        int w=screenW()>=1010?982:792,h=screenH()>=642?604:(screenH()>=556?542:468);
+        auto target=placement({0,0,w,h});
+        if(target.w>=w){
+            int room=(screenW()-16)*w/target.w;
+            // Keep each 2x glyph on an integer grid at 150% panel size.
+            w=limit(room-room%2,w,1160);
+        }
+        return {0,0,w,h};
     }
     int source()const override{return backdrop;}
     bool available()const override{
@@ -71,16 +80,20 @@ struct Conversation final:View {
         return armed && w && w->surface && w->width>=640 && w->height>=224 &&
             lookup(controls) && lookup(reply) && lookup(choices) && !answers.empty();
     }
-    bool restoreOnExit()const override{return true;}
+    bool restoreOnExit()const override{return armed;}
     bool modal()const override{return record || tactics.active;}
     int textScale()const{
-        return option(SpeechScale)?fontSizes[option(SpeechScale)]:(screenW()>=1000?125:110);
+        // 2x on the original AAF grid is exact at all automatic panel
+        // scales (1x, 1.5x and 2x). Manual choices still take priority.
+        int selected=option(SpeechScale);
+        return selected?fontSizes[selected]:200;
     }
-    int band()const{return canvas().w>=900?554:418;}
-    Rect wordsBox()const{return {band()+22,63,canvas().w-band()-63,147};}
-    Rect optionsBox()const{return {53,281,canvas().w-146,canvas().h-323};}
-    Rect historyBox()const{return {53,281,canvas().w-146,canvas().h-323};}
-    int leading()const{return fontHeight()+6;}
+    int band()const{return limit(canvas().w-550,418,554);}
+    Rect wordsBox()const{return {band()+30,66,canvas().w-band()-72,144};}
+    Rect optionsBox()const{return {60,286,canvas().w-170,canvas().h-330};}
+    Rect historyBox()const{return optionsBox();}
+    int leading()const{return fontHeight()+(canvas().h<604?3:4);}
+    int gutter()const{return std::max(53,widthOf("[00]")+12);}
     void stage(const Str& statement,const DialogChoice* list,int n,bool empathy){
         words=statement;
         answers.clear();
@@ -95,6 +108,9 @@ struct Conversation final:View {
         ui.dirty=true;
     }
     void arrange(){
+        // The script can still have a different font selected when it
+        // supplies a new reply. Measure in the same face as draw().
+        Font font;
         TextSize scale(textScale());
         int w=wordsBox().w;
         speech.lines.clear();
@@ -102,7 +118,7 @@ struct Conversation final:View {
         speech.set(wordsBox(),leading());
         offsets.clear();
         review.lines.clear();
-        int room=optionsBox().w-53;
+        int room=optionsBox().w-gutter();
         for(auto& a:answers){
             offsets.push_back(int(review.lines.size()));
             review.append(a.text,room,a.tone);
@@ -151,6 +167,7 @@ struct Conversation final:View {
     void history(){
         ui.status.clear();record=!record;
         if(!record){arrange();return;}
+        Font font;
         TextSize scale(textScale());
         auto r=historyBox();
         review={};
@@ -236,6 +253,7 @@ struct Conversation final:View {
     void showAnswers(Rect r,int step) {
         auto& c=canvas();
         ui.add(r,{Verb::Scroll});
+        int indent=gutter();
         for(int i=0;i<int(answers.size());++i){
             int start=offsets[i],end=offsets[i+1]-1;
             int a=std::max(first,start),b=std::min(end,first+page);
@@ -243,10 +261,10 @@ struct Conversation final:View {
             Rect box={r.x-4,r.y+(a-first)*step-1,r.w+8,(b-a)*step+2};
             Act pick={Verb::Select,i};
             currentRow(box,choice==i,ui.over==pick);
-            c.text({r.x,box.y,43,step},a==start?Str("[")+num(i+1)+"]":"...",brass,1);
+            c.text({r.x,box.y+1,indent-9,step},a==start?Str("[")+num(i+1)+"]":"...",brass,1);
             for(int y=a;y<b;++y){
                 auto& line=review.lines[y];
-                c.text({r.x+53,r.y+(y-first)*step,r.w-53,step},line.text,line.tone);
+                c.text({r.x+indent,r.y+(y-first)*step,r.w-indent,step},line.text,line.tone);
             }
             ui.add(box,pick);
         }

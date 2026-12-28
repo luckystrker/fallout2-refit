@@ -14,12 +14,13 @@ namespace Refit
         const string Usage = "Fallout2-Refit-Setup.exe [--ru|--en] [--to DIR] [--game DIR]\n" +
             "  --check|--install --game DIR --to DIR [--portable | --desktop] [--import-saves]\n" +
             "                   [--language auto|ru|en] [--size 1440x800]\n" +
+            "  --update --to DIR   (existing Refit folder or its Game subfolder)\n" +
             "  --repair|--uninstall --to DIR\n" +
             "  --remove --to DIR   (confirm in the wizard)";
         [STAThread]
         public static int Main(string[] args)
         {
-            bool interactive = !args.Any(s => new [] { "--check", "--install", "--repair", "--uninstall", "--help" }.Contains(s));
+            bool interactive = !args.Any(s => new [] { "--check", "--install", "--update", "--repair", "--uninstall", "--help" }.Contains(s));
             try
             {
                 if (!interactive)
@@ -45,7 +46,7 @@ namespace Refit
                         };
                         switch (key)
                         {
-                            case "--check": case "--install": case "--repair": case "--uninstall": case "--remove":
+                            case "--check": case "--install": case "--update": case "--repair": case "--uninstall": case "--remove":
                                 if (action != "") throw new ArgumentException(Usage);
                                 action = key;
                                 break;
@@ -60,6 +61,8 @@ namespace Refit
                             default: throw new ArgumentException(Usage);
                         }
                     }
+                    if (action == "--update" && used.Any(k => k != "--update" && k != "--to" && k != "--ru" && k != "--en"))
+                        throw new ArgumentException(Usage);
                     if (job.Language < 0 || !Job.Sizes.Contains(job.Window) || (job.Portable && job.Desktop) ||
                         (used.Contains("--ru") && used.Contains("--en")) || (action != "" && job.Root == null))
                         throw new ArgumentException(Usage);
@@ -81,6 +84,12 @@ namespace Refit
                         Desktop.Available(job, new Receipt { Portable = job.Portable });
                         Console.WriteLine("Fallout 2 1.02d / RP 2.3.3 / sfall 4.5.2 / " + plan.Slots + " saves / " + plan.Required + " bytes");
                         if (action == "--install") setup.Install(plan);
+                    }
+                    else if (action == "--update")
+                    {
+                        bool updated = setup.Update();
+                        Console.WriteLine(updated ? T("Refit обновлён до ", "Refit updated to ") + Stamp.Version :
+                            T("Эта версия уже установлена. Refit ", "This version is already installed. Refit ") + Stamp.Version);
                     }
                     else if (action == "--repair") setup.Repair();
                     else if (action == "--uninstall") setup.Remove();

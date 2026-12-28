@@ -29,6 +29,57 @@ int sourceWindow(int w=320,int h=240){
 bool hiddenWindow(int id){
     return lookup(id) && (lookup(id)->flags&fo::WinFlags::Hidden);
 }
+void dialogueReturn(bool nativeFallback,bool hidden,bool barter=false){
+    if(hidden)deck.command(HideHud);
+    frame();
+    int bar=deck.pane[Dock::Bar].surface.id;
+    pollMode(sfall::DIALOG);
+    check(deck.dialogueBar && deck.frozen && !deck.live && hiddenWindow(world::interfaceWindow),
+          "No stock HUD while the dialogue opens");
+    DialogChoice options[30]{};
+    sampleTalk(options);
+    auto& t=conversation;
+    t.actor=trader->id;
+    int ids[]={t.backdrop,t.controls,t.reply,t.choices};
+    frame();
+    check(active() && current==&t && deck.pane[Dock::Bar].areas.empty(),"Dialogue owns input instead of the passive dashboard");
+    for(int id:ids)check(hiddenWindow(id),"Stock conversation is hidden");
+    if(nativeFallback){
+        button(DIK_F8);frame();
+        check(!current && t.skip && !hiddenWindow(t.controls) && !hiddenWindow(t.choices),"F8 still hands the dialogue back to the game");
+    }else if(barter){
+        button(DIK_B);frame();
+        check(t.pending==Conversation::Trade,"Barter selected from dialogue");
+        resumeDialogue();
+        check(!current && !hiddenWindow(t.controls),"Explicit handoff to barter restores native controls");
+        pollMode(sfall::DIALOG|sfall::SPECIAL);
+        world::i_wid=sourceWindow();world::target_stack[0]=trader;
+        pollMode(sfall::DIALOG|sfall::BARTER);
+        check(current==&bagView && deck.dialogueBar && hiddenWindow(world::interfaceWindow),"Barter retains the passive strip");
+        game::win_delete(world::i_wid);pollMode(sfall::DIALOG);
+        t.armed=true;t.pending=Conversation::Waiting;frame();
+        check(current==&t && active(),"Replies resume after barter");
+    }
+    if(!nativeFallback){
+        game::win_show(t.controls);
+        finishReplies();
+        check(!current && !ui.surface.ready() && !backdrop.shade.ready(),"Release the dialogue without a stale overlay");
+        for(int id:ids)check(hiddenWindow(id),"Do not show legacy answers during exit animation");
+    }
+    game::win_show(world::interfaceWindow);
+    pollMode(sfall::SPECIAL|(hidden?sfall::COMBAT:0));
+    check(!deck.live && deck.frozen && deck.dialogueBar && hiddenWindow(world::interfaceWindow),
+          "sfall drops DIALOG before the stock panel slides away");
+    for(auto id:ids)game::win_delete(id);
+    pollMode(0);
+    check(deck.live && !deck.frozen && !deck.dialogueBar && hiddenWindow(world::interfaceWindow) &&
+          deck.pane[Dock::Bar].surface.id==bar && deck.pane.exists(Dock::Bar)!=hidden,
+          "Return to the same dashboard once, respecting H");
+    if(hidden){deck.command(HideHud);frame();}
+    game::win_show(world::interfaceWindow);frame();
+    check(hiddenWindow(world::interfaceWindow) && !deck.pane[Dock::Bar].areas.empty(),
+          "Re-hide a late stock HUD even between dashboard paints");
+}
 void flows(){
     setup();settings.defaults();settings.apply();session.reset();
     preview::flags=0;world::map_elevation=0;
@@ -151,6 +202,10 @@ void flows(){
     frame();check(!deck.live && !button(DIK_I),"Field fallback passes native commands");
     check(button(DIK_F8) && !deck.off,"Enable dashboard");
     frame();check(deck.live && hiddenWindow(world::interfaceWindow),"Reattach field");
+    dialogueReturn(false,false);
+    dialogueReturn(false,false,true);
+    dialogueReturn(false,true);
+    dialogueReturn(true,false);
     check(refit::key(DIK_I,true) && fieldInput(-1)=='i',"Field command to stock inventory");
     world::i_wid=sourceWindow();
     pollMode(sfall::INVENTORY);

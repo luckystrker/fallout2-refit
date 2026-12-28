@@ -166,7 +166,13 @@ struct Sample {
         auto& talk=conversation;
         check(talk.available(),"Loaded dialogue source");
         start(Screen::Talk);checkPanel("talk",true);
-        talk.record=true;checkPanel("talk-history");
+        if(!uiSize && !font){
+            auto& target=ui.surface.rect;
+            check((target.w*2)%canvas().w==0 && (target.h*2)%canvas().h==0,
+                "Automatic dialogue text maps each source pixel to a whole number of pixels");
+        }
+        talk.memory.push_back({talk.speaker,talk.words,talk.answers.back().text});
+        talk.history();checkPanel("talk-history");
         ui.reveal();
         for(auto win:{talk.choices,talk.reply,talk.controls,talk.backdrop})game::win_delete(win);
         clearConversation();game::allowWindows=false;
@@ -217,6 +223,7 @@ void screens(){
         {1024,768,2,3,"classic",false},{1080,720,0,0,"narrow",false},
         {1280,720,1,4,"wide-type",true},{1440,800,0,0,"regular",false},
         {1920,1080,3,2,"full-hd",false},{2560,1080,4,3,"ultrawide",false},
+        {2736,1065,0,0,"windowed",true},{3440,1440,0,0,"wide-native",false},
         {3840,2160,5,4,"uhd",false}};
     for(bool en:{false,true}){
         preview::englishPass=gameEnglish=en;

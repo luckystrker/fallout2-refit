@@ -15,6 +15,14 @@ struct Cockpit {
     FieldOwner owner;
     fo::Window* saved=nullptr;
     bool live=false,off=false,hidden=false,busy=false,swallow=false,frozen=false;
+    // sfall clears DIALOG before the original exit animation. Hold the
+    // inert Refit bar through that SPECIAL interval as well as barter.
+    bool dialogueBar=false;
+    bool keepDialogueBar(DWORD flags)const{
+        flags&=~(sfall::COMBAT|sfall::PCOMBAT);
+        return ((flags&sfall::DIALOG) || (dialogueBar && flags==sfall::SPECIAL)) &&
+            !(flags&(sfall::LOADGAME|sfall::WORLDMAP));
+    }
     DWORD drawn=0;
     int barY() {return pane.exists(Dock::Bar)?pane.box(Dock::Bar).y:screenH();}
     void hideOriginal(){
@@ -32,6 +40,7 @@ struct Cockpit {
     void leave(bool snapshot=false){
         // A confirmation, a quick save or an aimed attack can keep the current
         // strip as a passive backdrop. With H, keep both dashboards hidden.
+        dialogueBar=false;
         frozen=snapshot && (live || frozen) && !off && original>0 && (hidden || pane.exists(Dock::Bar));
         if(live && !off)backdrop.remember(pane,hidden);
         trail.reset();objectsMenu.reset(pane);tactics.reset(frozen);camera.cancel(frozen);
@@ -298,6 +307,12 @@ struct Cockpit {
             !game::intface_is_hidden() && world::interfaceWindow>0 && lookup(world::interfaceWindow);
         bool prompt=showing && blockedByGame();
         if(frozen){
+            if(dialogueBar && !inField && keepDialogueBar(sfall::GetLoopFlags()) &&
+               original==world::interfaceWindow && saved==lookup(original)){
+                hideOriginal();
+                return;
+            }
+            dialogueBar=false;
             if(ui.kind==Screen::Aim || (prompt && saved==lookup(original) && original==world::interfaceWindow))return;
             if(!inField && !saveView.picking &&
                 (sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT))==sfall::SAVEGAME)return;
@@ -322,7 +337,8 @@ struct Cockpit {
         camera.begin(pane,hidden?screenH():screenH()-dashboardHeight*fieldZoom()/1000);
         tactics.update(pane,board,camera.height,hidden);
         lens.refresh();
-        if(hidden){hideOriginal();return;}
+        if(hidden || pane.exists(Dock::Bar))hideOriginal();
+        if(hidden)return;
         if(!pane.changed && !logbook.changed && nowMs()-drawn<88){pane.hint();pane.showDrag();return;}
         Font f;
         if(!paintBar()){leave();return;}

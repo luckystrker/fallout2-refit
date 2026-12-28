@@ -22,6 +22,7 @@ namespace Refit
         static string Link { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Name + ".lnk"); } }
 #endif
         const string Site = "https://github.com/luckystrker/fallout2-refit";
+        public const string Releases = Site + "/releases/latest";
         public static string Registered()
         {
             using (var k = Registry.CurrentUser.OpenSubKey(Key))

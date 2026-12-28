@@ -184,13 +184,19 @@ void changeMode(DWORD state) {
     // During a field save, keep the unclickable instrument strip in view.
     auto flags=sfall::GetLoopFlags()&~(sfall::COMBAT|sfall::PCOMBAT);
     if (k!=Screen::None || flags) {
-        if(deck.live || deck.original!=-1)deck.leave((flags==sfall::SAVEGAME && k==Screen::None) || k==Screen::Aim);
+        if(deck.live || deck.original!=-1){
+            if(deck.keepDialogueBar(flags)){
+                if(!deck.frozen)deck.leave(true);
+                deck.dialogueBar=deck.frozen;
+                if(deck.dialogueBar)deck.hideOriginal();
+            }else deck.leave((flags==sfall::SAVEGAME && k==Screen::None) || k==Screen::Aim);
+        }
         quickMap.held=false;quickMap.hide();
     }
 }
 void startScreen(Screen k) {
     if (k==Screen::None || (k!=Screen::Saves && k!=Screen::Title && k!=Screen::Settings && !player()) || screenW()<800 || screenH()<480) return;
-    if(deck.frozen && k!=Screen::Aim)deck.leave();
+    if(deck.frozen && !deck.dialogueBar && k!=Screen::Aim)deck.leave();
     auto* view=viewFor(k);
     if(!view)return;
     ui.kind=k;

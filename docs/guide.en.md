@@ -18,6 +18,12 @@ Select `RU` or `EN` in the main menu, press `Ctrl+L` there or change the languag
 
 **In the field.** Outside combat, right-click a door or a container to open its actions in the modern and custom profiles. If several objects overlap, choose one from the list. From the movement cursor in combat or in the classic profile, use `Alt` + right-click.
 
+## Dialogue
+
+Under Settings → Interface → Dialogue text, choose a size from 100% to 200%. Auto doubles the original font for speech, replies and conversation history. Other screens use separate settings.
+
+Hover over the speaker’s text or your replies and use the mouse wheel to scroll each independently. `PgUp` and `PgDn` page through speech. Use the arrow keys to select a reply and `Enter` to confirm. Press `R` to toggle conversation history or `B` to trade when available.
+
 ## Modern defaults
 
 | Keys | Action |

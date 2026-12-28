@@ -1,8 +1,8 @@
 ![Fallout 2 Refit. Новый интерфейс для Fallout 2](docs/media/guide-ru.jpg)
 
 <p align="center">
-  <strong><a href="https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Setup.exe">Скачать установщик для Windows</a></strong> ·
-  <a href="https://github.com/luckystrker/fallout2-refit/releases/tag/v0.1.0">Все файлы 0.1.0</a> ·
+  <strong><a href="https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Setup.exe">Скачать установщик для Windows</a></strong> ·
+  <a href="https://github.com/luckystrker/fallout2-refit/releases/tag/1.0.1">Все файлы 1.0.1</a> ·
   <a href="docs/guide.md">Управление</a>
 </p>
 
@@ -12,11 +12,17 @@
 
 Refit рисует окна внутри игры и использует её палитру, шрифты и предметы. Создание персонажа, особенности, перки и автоматический рост спутников сохраняют исходные правила.
 
-## Установка
+## Обновление до 1.0.1
+
+Закройте игру и запустите [новый установщик](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Setup.exe). Если мастер нашёл установленную копию, нажмите **Обновить до 1.0.1**. Для переносной копии выберите **Обновить Refit**, укажите папку с `Game` и `Recovery` или саму `Game` и нажмите **Проверить версию**.
+
+Сохранения, настройки и порядок модов останутся на месте. Мастер сделает резервную копию заменяемых файлов в `Recovery`. [Как выглядит обновление](docs/media/update-ru.png) · [Что изменилось](CHANGELOG.md)
+
+## Первая установка
 
 Понадобится своя игра на Windows с **Fallout 2 1.02d**, **Restoration Project 2.3.3**, **sfall 4.5.2** и **патчем высокого разрешения**. Мастер проверит, подходит ли ваш `fallout2.exe`. Совместимость с другими версиями Restoration Project и sfall пока не подтверждена.
 
-1. Закройте игру. Скачайте [Fallout2-Refit-Setup.exe](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Setup.exe) и укажите папку с исходным `fallout2.exe`.
+1. Закройте игру. Скачайте [Fallout2-Refit-Setup.exe](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Setup.exe) и укажите папку с исходным `fallout2.exe`.
 2. Выберите **новую или пустую папку** вне исходной игры. Мастер подсчитает нужное место. На проверенной сборке с сохранениями потребовалось около 1,6 ГиБ.
 3. Выберите язык, размер окна и при желании импорт сохранений. Чтобы обойтись без ярлыка и регистрации в Windows, включите переносную установку.
 4. Нажмите **Играть**. Дальше можно пользоваться ярлыком или запускать `Game\fallout2.exe`.
@@ -26,7 +32,7 @@ Refit рисует окна внутри игры и использует её �
 
 ![Первый экран мастера с выбором исходной игры и папки для Refit](docs/media/setup-ru.png)
 
-Мастер работает на Windows с .NET Framework 4.8. Права администратора для установки в свою папку не нужны. Выберите локальную папку без ссылок, с коротким путём и доступом на запись. EXE выпущен без цифровой подписи. [Контрольные суммы SHA-256](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/SHA256SUMS.txt) и [подробности установки](installer/README.md).
+Мастер работает на Windows с .NET Framework 4.8. Права администратора для установки в свою папку не нужны. Выберите локальную папку без ссылок, с коротким путём и доступом на запись. EXE выпущен без цифровой подписи. [Контрольные суммы SHA-256](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/SHA256SUMS.txt) и [подробности установки](installer/README.md).
 
 </details>
 
@@ -71,6 +77,7 @@ Refit рисует окна внутри игры и использует её �
 
 - **Язык.** `Ctrl+L` переключает интерфейс между русским и английским. Язык можно изменить и в главном меню. Реплики и названия предметов остаются на языке игры. Для кириллицы нужны русские шрифты. В поиске `Tab` переключает раскладку.
 - **Сохранения.** Импорт сохраняет номера слотов. «Старые сохранения» защищены от автоматической замены. По умолчанию на прохождение отведены пять быстрых и десять автоматических записей. Держите резервную копию `Game\DATA\SAVEGAME` вместе с `Game\RefitRecords.ini`.
+- **Диалоги.** В разделе «Интерфейс → Текст диалогов» режим «Авто» увеличивает реплики, ответы и историю до 200%. Размер остальных подписей выбирается отдельно.
 - **Настройки.** Откройте `O` для выбора масштаба, камеры и клавиш. `F1` показывает текущие назначения. При краже, обыске в бою и некоторых особых действиях открывается штатный экран.
 - **Восстановление.** Снова запустите мастер для этой папки. При удалении сохранения, настройки и изменённые файлы останутся в `Recovery`. Исходная установка живёт отдельно.
 
@@ -80,4 +87,4 @@ Refit рисует окна внутри игры и использует её �
 
 [Все клавиши](docs/guide.md) · [История версий](CHANGELOG.md) · [Сборка из исходников](docs/build.md) · [Руководство на английском](docs/README.en.md) · [Сообщить об ошибке](https://github.com/luckystrker/fallout2-refit/issues/new)
 
-Refit основан на [sfall 4.5.2](https://github.com/sfall-team/sfall/tree/82f6b04e3b9f3bbaa177fc66b1231dd8f7c25377). Код Refit доступен по [лицензии GPL версии 3 или новее](LICENSE). [Исходники релиза с изменённым sfall](https://github.com/luckystrker/fallout2-refit/releases/download/v0.1.0/Fallout2-Refit-Source.zip) доступны вместе с установщиком. Fallout 2, Restoration Project и сторонние компоненты сохраняют свои условия использования.
+Refit основан на [sfall 4.5.2](https://github.com/sfall-team/sfall/tree/82f6b04e3b9f3bbaa177fc66b1231dd8f7c25377). Код Refit доступен по [лицензии GPL версии 3 или новее](LICENSE). [Исходники релиза с изменённым sfall](https://github.com/luckystrker/fallout2-refit/releases/download/1.0.1/Fallout2-Refit-Source.zip) доступны вместе с установщиком. Fallout 2, Restoration Project и сторонние компоненты сохраняют свои условия использования.
